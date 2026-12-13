@@ -39,15 +39,19 @@ ApplyResult applyPlace(Scene& s, const PlaceParts& c) {
     r.error = "nothing to place";
     return r;
   }
-  if (!addAll(s, c.parts, r.error)) return r;
+  PlaceParts done = c;
+  for (PartInstance& p : done.parts)
+    if (p.id == kGround) p.id = s.allocateId();
+  if (!addAll(s, done.parts, r.error)) return r;
   std::vector<PartId> ids;
-  for (const PartInstance& p : c.parts) ids.push_back(p.id);
+  for (const PartInstance& p : done.parts) ids.push_back(p.id);
   if (c.requireConnection && !connectsOutside(s, ids)) {
     for (auto it = ids.rbegin(); it != ids.rend(); ++it) s.removePart(*it);
     r.error = "not connected to anything";
     return r;
   }
   r.ok = true;
+  r.applied = std::move(done);
   r.inverse = RemoveParts{ids};
   return r;
 }
@@ -138,42 +142,54 @@ ApplyResult execute(Scene& scene, const Command& cmd) {
       },
       cmd);
   if (!r.ok) scene.dropEventsSince(mark);
+  else if (!std::holds_alternative<PlaceParts>(cmd)) r.applied = cmd;
   return r;
 }
 
-bool History::run(Scene& scene, std::vector<Command> cmds, std::string* error) {
-  Transaction t;
-  for (Command& c : cmds) {
+bool runTransaction(Scene& scene, std::vector<Command>& cmds, std::vector<Command>& inverses, std::string* error) {
+  std::vector<Command> applied;
+  inverses.clear();
+  for (const Command& c : cmds) {
     ApplyResult r = execute(scene, c);
     if (!r.ok) {
-      for (auto it = t.inverse.rbegin(); it != t.inverse.rend(); ++it) execute(scene, *it);
+      for (auto it = inverses.rbegin(); it != inverses.rend(); ++it) execute(scene, *it);
+      inverses.clear();
       if (error) *error = r.error;
       return false;
     }
-    t.forward.push_back(std::move(c));
-    t.inverse.push_back(std::move(r.inverse));
+    applied.push_back(std::move(r.applied));
+    inverses.push_back(std::move(r.inverse));
   }
-  if (t.forward.empty()) return false;
+  cmds = std::move(applied);
+  return !cmds.empty();
+}
+
+bool History::run(Executor& ex, std::vector<Command> cmds, std::string* error) {
+  Transaction t;
+  if (cmds.empty() || !ex.submit(cmds, t.inverse, error)) return false;
+  t.forward = std::move(cmds);
   done_.push_back(std::move(t));
   undone_.clear();
   return true;
 }
 
-bool History::undo(Scene& scene) {
+bool History::undo(Executor& ex, std::string* error) {
   if (done_.empty()) return false;
   Transaction t = std::move(done_.back());
   done_.pop_back();
-  for (auto it = t.inverse.rbegin(); it != t.inverse.rend(); ++it) execute(scene, *it);
+  std::vector<Command> back(t.inverse.rbegin(), t.inverse.rend()), unused;
+  if (!ex.submit(back, unused, error)) return false;  // someone else changed those parts; the step is dropped
   undone_.push_back(std::move(t));
   return true;
 }
 
-bool History::redo(Scene& scene) {
+bool History::redo(Executor& ex, std::string* error) {
   if (undone_.empty()) return false;
   Transaction t = std::move(undone_.back());
   undone_.pop_back();
-  t.inverse.clear();
-  for (const Command& c : t.forward) t.inverse.push_back(execute(scene, c).inverse);
+  std::vector<Command> again = t.forward;
+  if (!ex.submit(again, t.inverse, error)) return false;
+  t.forward = std::move(again);
   done_.push_back(std::move(t));
   return true;
 }

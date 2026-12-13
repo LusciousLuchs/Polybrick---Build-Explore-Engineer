@@ -19,6 +19,10 @@ if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/foundry/CMakeLists.txt)
   add_executable(command_tests tests/command_tests.cpp)
   target_link_libraries(command_tests PRIVATE pb_core)
   add_test(NAME command_tests COMMAND command_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(net_tests tests/net_tests.cpp)
+  target_link_libraries(net_tests PRIVATE pb_net)
+  add_test(NAME net_tests COMMAND net_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 set(FOUNDRY_BUILD_TESTS OFF CACHE BOOL "Build Foundry's own tests" FORCE)
 add_subdirectory(external/foundry)
@@ -39,6 +43,10 @@ add_library(pb_core STATIC
 target_include_directories(pb_core PUBLIC src)
 target_link_libraries(pb_core PUBLIC foundry_core PRIVATE pb_yyjson)
 
+# pb_net: client/server over a Transport (loopback now; a network transport in Phase 7).
+add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
+target_link_libraries(pb_net PUBLIC pb_core)
+
 if(POLYBRICK_BUILD_TESTS)
   enable_testing()
   add_executable(core_tests tests/core_tests.cpp)
@@ -56,4 +64,8 @@ if(POLYBRICK_BUILD_TESTS)
   add_executable(command_tests tests/command_tests.cpp)
   target_link_libraries(command_tests PRIVATE pb_core)
   add_test(NAME command_tests COMMAND command_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(net_tests tests/net_tests.cpp)
+  target_link_libraries(net_tests PRIVATE pb_net)
+  add_test(NAME net_tests COMMAND net_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
