@@ -13,7 +13,7 @@ Cross-compile with `external/foundry/cmake/mingw-gcc-toolchain.cmake` and run Wi
 
 - Lower layers never include higher ones: `pb_core` (construction) knows nothing of world, life, economy or survival.
 - Every change to the world is a validated command, so it can be saved, undone and replicated.
-- Lattice positions are integers: ticks for parts (stud = 5, plate = 2), stud × plate cells for terrain. See `src/core/Lattice.hpp`.
+- Lattice positions are integers: ticks for parts (0.8 mm at toy scale: stud = 10, plate = 4), stud × plate cells for terrain. See `src/core/Lattice.hpp`.
 - Engine features that any game could use belong in Foundry, not here.
 
 ## 3D models

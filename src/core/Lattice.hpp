@@ -8,15 +8,17 @@
 namespace pb {
 
 // ---- Units -------------------------------------------------------------------------------------------------------
-// A tick is the smallest lattice step: 1.6 mm at toy scale. A stud is 5 ticks and a plate is 2, so the tick grid is the
-// same in every direction and a part turned onto its side still lands on whole ticks.
-inline constexpr std::int64_t kTicksPerStud = 5;
-inline constexpr std::int64_t kTicksPerPlate = 2;
+// A tick is the smallest lattice step: 0.8 mm at toy scale. A stud is 10 ticks and a plate is 4. The grid is the same
+// in every direction, so a part turned onto its side still lands on whole ticks. Every connection point is a whole
+// number of ticks too: stud centres sit half a stud (5 ticks) in from a part's edge, and offset parts such as jumper
+// plates shift them by another half stud.
+inline constexpr std::int64_t kTicksPerStud = 10;
+inline constexpr std::int64_t kTicksPerPlate = 4;
 inline constexpr int kPlatesPerBrick = 3;
 
-inline constexpr double kToyTickMm = 1.6;     // part models in art/bricks are built at toy scale
+inline constexpr double kToyTickMm = 0.8;     // part models in art/bricks are built at toy scale
 inline constexpr double kWorldScale = 37.5;   // toy millimetres to game millimetres
-inline constexpr double kTickM = kToyTickMm * kWorldScale / 1000.0;  // 0.06 m
+inline constexpr double kTickM = kToyTickMm * kWorldScale / 1000.0;  // 0.03 m
 inline constexpr double kStudM = kTickM * kTicksPerStud;              // 0.30 m
 inline constexpr double kPlateM = kTickM * kTicksPerPlate;            // 0.12 m
 

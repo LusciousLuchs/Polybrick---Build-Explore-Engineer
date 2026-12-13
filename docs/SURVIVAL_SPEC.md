@@ -2,7 +2,7 @@
 
 Developed by OAB Foundry
 
-*Requirements as provided by the project owner, formatted as Markdown. The architecture that answers them is in [ARCHITECTURE.md](ARCHITECTURE.md).*
+*Requirements as provided by the project owner, formatted as Markdown. They expand the survival mode of [GAME_SPEC.md](GAME_SPEC.md). The architecture that answers both is in [ARCHITECTURE.md](ARCHITECTURE.md).*
 
 ## Expanded Survival Mode
 

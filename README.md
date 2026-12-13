@@ -6,8 +6,10 @@
 PolyBrick uses real toy-scale bricks (8 mm stud pitch) with its own figures and branding. One construction engine serves
 Creative, Career, Free Roam, Survival and Multiplayer, and the sandbox is meant to work as a framework for building more games.
 
-- [docs/SURVIVAL_SPEC.md](docs/SURVIVAL_SPEC.md): the survival mode specification.
-- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the game is built: modules, the brick lattice, world, simulation, roadmap.
+- [docs/GAME_SPEC.md](docs/GAME_SPEC.md): the game specification.
+- [docs/SURVIVAL_SPEC.md](docs/SURVIVAL_SPEC.md): the expanded survival mode specification.
+- [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the game is built: technology, modules, data structures, roadmap.
+- [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md): the step-by-step plan for Phase 1, the construction foundation.
 
 ## Platform
 

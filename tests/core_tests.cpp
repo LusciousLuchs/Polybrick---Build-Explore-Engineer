@@ -30,13 +30,15 @@ static void testUnits() {
   CHECK(near(kStudM, 0.30));
   CHECK(near(kPlateM, 0.12));
   CHECK(near(kPlateM * kPlatesPerBrick, 0.36));
+  // Stud centres (half a stud in from an edge) and half-stud offsets are whole ticks.
+  CHECK(kTicksPerStud % 2 == 0);
   // Two studs are exactly five plates: the step that makes sideways building line up.
   CHECK(2 * kTicksPerStud == 5 * kTicksPerPlate);
 
   DVec3 m = toMeters(ticksOf(Cell{1, 1, 1}));
   CHECK(near(m.x, 0.30) && near(m.y, 0.12) && near(m.z, 0.30));
-  CHECK((nearestTick({0.30, -0.12, 0.029}) == IVec3{5, -2, 0}));
-  CHECK((nearestTick({-0.031, 0.031, 0}) == IVec3{-1, 1, 0}));
+  CHECK((nearestTick({0.30, -0.12, 0.014}) == IVec3{10, -4, 0}));
+  CHECK((nearestTick({-0.031, 0.031, 0.016}) == IVec3{-1, 1, 1}));
 }
 
 static void testFloorDivision() {
@@ -120,21 +122,21 @@ static void testOrientations() {
 static void testPlacement() {
   // A 1 x 2 brick: 1 stud wide, 3 plates tall, 2 studs deep.
   TickBox brick = partBox(1, 2, kPlatesPerBrick);
-  CHECK((brick.size() == IVec3{5, 6, 10}));
+  CHECK((brick.size() == IVec3{10, 12, 20}));
 
   // Turned a quarter about Y: footprint swaps, height stays.
   TickBox yawed = place(brick, Orientation::yaw(1), {0, 0, 0});
-  CHECK((yawed.size() == IVec3{10, 6, 5}));
+  CHECK((yawed.size() == IVec3{20, 12, 10}));
 
-  // Tipped onto its side about X: now 2 studs tall (10 ticks = 5 plates) and 3 plates deep. Still whole ticks.
+  // Tipped onto its side about X: now 2 studs tall (20 ticks = 5 plates) and 3 plates deep. Still whole ticks.
   TickBox tipped = place(brick, Orientation::about(Axis::X, 1), {100, 0, 0});
-  CHECK((tipped.size() == IVec3{5, 10, 6}));
+  CHECK((tipped.size() == IVec3{10, 20, 12}));
   CHECK(tipped.min.x == 100);
   CHECK(tipped.size().y % kTicksPerPlate == 0);  // its height is a whole number of plates
 
   // Moving the result keeps its size.
   TickBox moved = place(brick, Orientation::yaw(3), {-7, 4, 9});
-  CHECK((moved.size() == IVec3{10, 6, 5}));
+  CHECK((moved.size() == IVec3{20, 12, 10}));
 
   // A part placed back with the inverse turn comes back where it started.
   Orientation o = Orientation::about(Axis::Z, 1) * Orientation::yaw(1);

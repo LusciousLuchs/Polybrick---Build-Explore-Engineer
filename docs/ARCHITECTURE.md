@@ -1,265 +1,439 @@
 # PolyBrick architecture
 
-How PolyBrick is built on Foundry so that Creative, Career, Free Roam, Survival and Multiplayer share one construction engine.
-This document answers [SURVIVAL_SPEC.md](SURVIVAL_SPEC.md). The original PolyBrick specification (construction, mechanical,
-electrical, career, multiplayer and creative systems) is not in the repo yet, so this document covers it only where the
-survival spec depends on it.
+How PolyBrick is built on the Foundry engine so that Creative, Free Roam, Career, Survival and Multiplayer share one
+construction and simulation core. It answers two specifications:
 
-## The decisions that shape everything
+- [GAME_SPEC.md](GAME_SPEC.md): the game as a whole (construction, physics, mechanics, electrical, vehicles, modes, blueprints,
+  modding, roadmap).
+- [SURVIVAL_SPEC.md](SURVIVAL_SPEC.md): the expanded survival mode (world generation, biomes, materials, manufacturing, wildlife,
+  NPCs, energy).
 
-1. **One lattice for everything.** Positions are whole numbers on the brick grid. Terrain cells are 1 stud × 1 plate × 1 stud.
-   Parts sit on a finer grid of **ticks** (a fifth of a stud, half a plate), so a part turned on its side still lands exactly.
-   Terrain, placed parts, blueprints and navigation all share this grid. World scale is 37.5 : 1, so **1 stud = 0.30 m and
-   1 plate = 0.12 m**, and a 15-plate figure stands about 1.8 m tall.
-2. **The ground is brick-built.** Terrain is a voxel field on the same lattice, one cell per stud × plate, with studs on every
-   exposed top. You can build straight onto the landscape, and the world never looks like 1 m cubes.
-3. **Construction is the core and knows nothing about survival.** The construction core takes parts from a `PartSource`.
-   Creative gives unlimited parts, Survival draws from inventory and storage, and Career charges a budget. Building, the
-   editor, blueprints, mechanisms and vehicles are written once.
-4. **The server is authoritative, even in single player.** Single player runs the same server in-process. Every change is
-   a validated command, the way Foundry's scene editor already works. Multiplayer is then a transport added later, not
-   a rewrite.
-5. **Simulation has levels.** Full physics and AI run only near players. Farther away things run cheaper (slower ticks, then
-   rates and population counts), and unloaded areas catch up from timestamps when they load again.
+The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md).
 
-## Layers
+**Status labels.** Every section says what exists. **Built** means it's in the repo with tests. **Planned** means it's design only.
+
+## Status today
+
+| Area | Status |
+|---|---|
+| Foundry engine: Windows x64, Vulkan 1.3 renderer, window and input, Dear ImGui, OBJ loading, raylib-style API, scene editor | Built (in Foundry) |
+| Brick kit: Blender generator, 41 parts at toy scale with the OAB stud logo, `.glb` and `.obj` exports | Built (`art/bricks`) |
+| Three original figure designs | Built (`art/figures`) |
+| Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
+| Everything else in this document | Planned |
+
+## Technology stack
+
+The spec asks for an engine recommendation if none is chosen. One is: **Foundry**, the studio's own C++ engine. It's the right
+base for this game for three reasons:
+
+- **The construction model is custom in any engine.** Connection graphs, assemblies that split and merge, and lattice snapping
+  aren't things Unity, Unreal or Godot provide. The hard part gets written either way.
+- **Brick-scale rendering is a special case.** Most studs are hidden inside other bricks, and builds are huge numbers of
+  repeated parts. Owning the renderer lets PolyBrick cull and instance around that directly.
+- **There's no licence or runtime fee,** and the engine can grow into the framework the game is meant to become.
+
+The cost is engine work that a commercial engine would include: GPU instancing, physics integration and networking. Section 17
+lists it per phase. Nothing is bought or bolted on before a phase needs it.
+
+| Layer | Choice | When |
+|---|---|---|
+| Language | C++20 | Now |
+| Engine | Foundry (git submodule in `external/foundry`) | Now |
+| Graphics | Vulkan 1.3, through Foundry | Now |
+| Platform | Windows x64 only. Linux and Steam Deck through Proton (decided) | Now |
+| Build | CMake 3.24+. MSVC or MinGW-w64 on Windows; MinGW-w64 cross-compile plus Wine on Linux | Now |
+| Editor and tool UI | Dear ImGui (vendored in Foundry) | Phase 1 |
+| Data files | JSON, with one small vendored parser (yyjson, MIT) | Phase 1 |
+| 3D content | Blender 4.2 LTS, driven by build scripts, exporting `.obj` now and glTF once Foundry loads it | Now |
+| Physics | Jolt Physics (MIT), double-precision build | Phase 2 |
+| Job system | A small one in Foundry, or enkiTS (zlib) | Phase 2 |
+| glTF with skins and animation | cgltf (MIT) | Phase 4 |
+| Networking | ENet (MIT) behind a transport interface; Steam's transport can be added later | Phase 7 |
+| Modding scripts | Data packs from Phase 1. Script language decided in Phase 3, with the logic system | Phase 3 |
+
+No entity-component system library is planned. Assemblies use their own compact data structures (section 3). Whether world
+entities (players, animals, NPCs) need an ECS gets decided at the start of Phase 4.
+
+## Key decisions
+
+1. **One construction core under every mode.** Parts come from a swappable **part source**: unlimited in Creative, a stock
+   of parts in Survival, a purchasing budget in Career. The editor, blueprints, physics, mechanics and vehicles are written once.
+2. **Everything is on an integer lattice, but not one global grid.** Inside a construction, parts sit at whole-number
+   **tick** positions (0.8 mm at toy scale) in one of 24 orientations. Each construction, and each part of it that turns on a
+   hinge or turntable, has its own **frame** that can sit at any position and angle in the world. That's how the spec's
+   "assemblies that do not necessarily conform to a single global grid" works without losing exact snapping.
+3. **Construction data, render data and physics data are separate.** The construction model is the only thing that's edited
+   or saved. Render batches and physics bodies are derived from it and updated from its change events.
+4. **Every change is a command.** Placing, removing, painting and pasting are validated commands with exact inverses. The same
+   commands give undo and redo, autosave journals, replay tests and, later, multiplayer replication.
+5. **Parts are data.** Part shapes, connectors, materials, colours and connection rules are data files, generated with the
+   meshes by the Blender build scripts. Adding a part never changes engine or game code, and mods add parts the same way.
+6. **Rigidly connected bricks simulate as one body.** Physics bodies are connected groups of rigidly joined parts, rebuilt only
+   when connections change. Structural failure splits a group.
+7. **Studs are drawn separately, and covered studs aren't drawn at all.** Part bodies and studs are separate instanced meshes.
+   A stud that's plugged into another part is invisible and skipped. In a typical build that's most of them.
+8. **Faraway things run cheaper** (simulation levels, section 10), and the server is authoritative even in single player
+   (section 14).
+
+## Modules
+
+The spec's suggested modules map onto these libraries. Each sits in `src/<folder>` and builds as its own CMake target.
+
+| Spec module | Library (folder) | First phase |
+|---|---|---|
+| Brick Definition Database | `pb_core` (`core/parts`) | 1 |
+| Connection System | `pb_core` (`core/connect`) | 1 |
+| Assembly Manager | `pb_core` (`core/assembly`) | 1 |
+| Blueprint Manager | `pb_core` (`core/blueprint`) | 1 |
+| Construction Editor | `pb_editor` (`editor`) | 1 |
+| User Interface | `pb_ui` (`ui`); Phase 1 uses Dear ImGui directly in the editor | 1 |
+| (rendering of constructions) | `pb_render` (`render`) | 1 |
+| Physics Manager, Structural Simulation | `pb_physics` (`physics`) | 2 |
+| Mechanical Simulation | `pb_mech` (`mech`) | 3 |
+| Electrical Simulation, Logic and Automation | `pb_electric` (`electric`), `pb_logic` (`logic`) | 3 |
+| Vehicle Controller | `pb_vehicle` (`vehicle`) | 3 |
+| World Manager | `pb_world` (`world`) | 4 |
+| Save System | `pb_core` blueprints plus `pb_world` world saves | 1 and 4 |
+| Game Mode Manager | `pb_game` (`game`) | 4 |
+| Inventory, Manufacturing, Economy | `pb_economy` (`economy`) | 5 |
+| Contract System | `pb_career` (`career`) | 5 |
+| Survival (needs, wildlife, NPCs) | `pb_survival` (`survival`), `pb_life` (`life`) | 6 |
+| Multiplayer Replication | `pb_net` (`net`) | 7, designed for from 1 |
+| Modding API | `pb_mod` (`mod`); data packs work from Phase 1 | 7 |
 
 ```mermaid
 flowchart TB
-  subgraph Modes["Game modes (rules + module sets)"]
-    Creative; Survival; Career; FreeRoam["Free Roam"]
-  end
-  subgraph Gameplay["Gameplay modules"]
-    Surv["survival: needs, difficulty"]
-    Econ["economy: items, inventory, manufacturing, energy, logistics, agriculture, trade"]
-    Life["life: wildlife, ecosystems, NPCs, factions, navigation"]
-  end
-  World["world: lattice terrain, generation, chunks, streaming, climate, persistence, simulation levels"]
-  Core["construction core: parts, materials, connections, assemblies, structure, mechanisms, electrical, blueprints, editor"]
-  Net["net: commands, replication, server / client"]
-  Foundry["Foundry engine: platform, render, physics (Jolt), audio, jobs, ECS, assets"]
-  Modes --> Gameplay --> World --> Core --> Foundry
-  Gameplay --> Core
-  Net --- Core
-  Net --- World
-  Net --- Gameplay
+  App["polybrick.exe: modes, menus, input mapping"]
+  Editor["pb_editor"]
+  Gameplay["pb_career · pb_survival · pb_life · pb_economy"]
+  World["pb_world: terrain, generation, streaming, world saves, simulation levels"]
+  Sim["pb_physics · pb_mech · pb_electric · pb_logic · pb_vehicle"]
+  Render["pb_render: instanced bricks, studs, LOD, culling"]
+  Core["pb_core: lattice, part library, connections, assemblies, commands, blueprints"]
+  Foundry["Foundry: platform, Vulkan renderer, ImGui, audio, assets, jobs, Jolt wrapper"]
+  App --> Editor & Gameplay
+  Editor --> Render & Core
+  Gameplay --> World --> Sim --> Core
+  Render --> Core
+  Core --> Foundry
+  Render --> Foundry
+  Sim --> Foundry
 ```
 
-| Module | Owns | May use |
-|---|---|---|
-| `foundry` | Window, input, Vulkan renderer, Jolt physics wrapper, audio, job system, ECS, glTF assets | nothing PolyBrick-specific |
-| `pb_core` | Part and material catalog, lattice maths, connectors, assemblies, structural analysis, mechanisms, electrical networks, blueprints, construction commands | `foundry` |
-| `pb_world` | Terrain voxels, generator (a pure function of seed and coordinates), chunks, streaming, save files, climate and weather, simulation-level scheduler | `pb_core`, `foundry` |
-| `pb_life` | Species behaviour, population model, NPCs, factions, settlements, navigation | `pb_world`, `pb_core` |
-| `pb_economy` | Items, inventory, processes, machines, logistics graph, energy networks, agriculture, markets | `pb_world`, `pb_core` |
-| `pb_survival` | Player needs, injury, durability rules, difficulty presets | everything above |
-| `pb_net` | Command and state serialization, replication, interest management | every module's commands and state |
-| `polybrick` (the app) | Modes, game UI, input mapping, menus | everything |
+**Rules:**
+- **Nothing points upward.** `pb_core` includes nothing from any other PolyBrick library, and the simulation libraries
+  know nothing of world, career or survival.
+- **Modules talk through commands and events.** A module changes the construction only by issuing commands. It learns about
+  changes from the event queue (section 4), never by reaching into another module's data.
+- **Engine features any game could use go into Foundry,** such as instanced drawing or the physics wrapper. Brick-specific
+  code stays in PolyBrick.
 
-The rule that keeps modes separate: **nothing points upward.** `pb_core` never includes a world or survival header. Creative
-mode can run with no `pb_world` generator at all (a flat baseplate world), and the construction editor is the same in every mode.
+## 1. The lattice and world coordinates (built)
 
-## 1. The lattice and world coordinates
-
-| Unit | Ticks | Toy scale | World |
+| Unit | Ticks | Toy scale | World (37.5 : 1) |
 |---|---|---|---|
-| Tick | 1 | 1.6 mm | 0.06 m |
-| Plate (Y) | 2 | 3.2 mm | 0.12 m |
-| Stud (X, Z) | 5 | 8 mm | 0.30 m |
-| Brick | 6 (3 plates) | 9.6 mm | 0.36 m |
-| Chunk | 320 × 320 (64 × 64 studs), in sections 64 plates tall | 51.2 cm square | 19.2 m square, sections 7.68 m tall |
-| Region (save file) | 16 × 16 chunks | 8.2 m square | 307 m square |
+| Tick | 1 | 0.8 mm | 0.03 m |
+| Plate (height) | 4 | 3.2 mm | 0.12 m |
+| Stud (pitch) | 10 | 8 mm | 0.30 m |
+| Brick (3 plates) | 12 | 9.6 mm | 0.36 m |
+| Terrain cell (Phase 4) | 10 × 4 × 10 | 8 × 3.2 × 8 mm | 0.30 × 0.12 × 0.30 m |
+| Chunk (Phase 4) | 64 × 64 cells, in sections 64 cells tall | 51.2 cm square | 19.2 m square, sections 7.68 m tall |
 
-- **Why ticks:** a stud is 2.5 plates, so a brick tipped onto its side would not land on a stud/plate grid. Two studs are exactly
-  five plates, and the tick (1.6 mm at toy scale) divides both. Upright building snaps to studs and plates, as players expect.
-  Sideways building snaps to ticks. Code: `src/core/Lattice.hpp`.
-- **Positions:** world positions are 64-bit (`int64` chunk coordinates plus a lattice offset for parts, `double` for free
-  entities). Rendering is camera-relative and Jolt is built with double precision, so a 16 km world has no jitter at its edges.
-- **Orientations:** placed parts use one of the 24 axis-aligned orientations, which are exact on the tick grid. Anything that turns freely (wheels, hinged
-  doors, crane arms) belongs to a sub-assembly with its own lattice frame, joined by a mechanical connection.
-- **Today's brick kit already fits:** `art/bricks` parts are modelled at real toy size (8 mm studs). The game scales them by 37.5.
+- **Why 0.8 mm ticks:**
+  - A stud is 2.5 plates, so a brick tipped onto its side wouldn't land on a stud/plate grid. Two studs are exactly five
+    plates, and the tick divides both.
+  - Stud centres sit half a stud in from a part's edge, and offset parts move them by a further half stud. Both are whole ticks.
+- **Orientations:** a part's orientation is one of the 24 axis-aligned rotations, exact in integers. Upright, inverted and
+  sideways building all use the same arithmetic.
+- **World scale:** parts are modelled at real toy size (8 mm studs) and the game scales them by 37.5, so a figure stands
+  about 1.8 m tall. Large worlds use 64-bit positions (section 9).
 
-## 2. Construction core (shared by every mode)
+Code: `src/core/Lattice.hpp`, tests in `tests/core_tests.cpp`.
 
-### Parts and materials are data
+## 2. Parts and the part library (planned, Phase 1)
 
-```
-PartDef     id, name, shape (mesh + LODs from Blender), lattice footprint, connectors[], mass per material,
-            allowed materials[], manufacturing class (cast, carved, molded, machined, forged...)
-Connector   type (stud, anti-stud, pin hole, axle hole, axle, pin, hinge, ball, rail, belt, pipe, wire),
-            lattice position, axis, strength class
-Material    density, hardness, toughness, brittleness, tensile and compressive strength, friction, wear rate,
-            corrosion resistance, electrical and thermal conductivity, melt or burn temperature, workability
-PartInstance  def, material, colour, lattice position, orientation, wear, owner
-```
+A **part definition** is data, loaded from `data/parts/*.json`:
 
-Every part can, in principle, come in several materials. A wooden gear, a bronze bearing, a steel axle and a plastic beam share
-geometry rules but differ in mass, strength, friction and wear. Mechanical parts follow the same lattice: 8 mm hole pitch for
-perforated beams (one stud), so beams, bricks and axles line up. Names, shapes and details are our own, following the spec.
+| Field | Meaning |
+|---|---|
+| `id` | Stable, namespaced string: `pb:brick_2x4`; a mod uses `modname:part` |
+| `name`, `category`, `tags` | For the browser and search |
+| `size` | Bounding box in ticks |
+| `connectors` | Connection points (below) |
+| `collision` | Solid boxes in ticks, used for placement checks now and physics shapes in Phase 2 |
+| `mesh` | Body mesh (no studs) with levels of detail; studs are drawn from the connector list |
+| `mass` | Grams at toy scale, or computed from volume and material density |
+| `materials` | Allowed materials, with the default first |
+| `colors` | Allowed colour set (a palette name, or a list) |
+| `strength` | Strength class, which sets connector capacity in Phase 2 |
+| `cost` | Manufacturing cost inputs, used from Phase 5 |
+| `mirror` | The part that is this part's mirror image, for the mirror tool (for example, left and right wedges) |
 
-### Assemblies
+A **connector** is a point on a part: type, position in ticks (part-local), direction (one of six axis directions, pointing
+out of the part) and, for axles and holes, a length along that direction.
 
-An **assembly** is a set of part instances plus the connection graph between them. Connections are found automatically by
-matching connector types at coincident lattice positions, exactly like the `place` command now in Foundry's scene model.
+**Connector types and the rules between them are data too** (`data/connectors.json`). A rule says which pairs connect, what
+kind of joint they make (rigid, revolute, prismatic, spherical) and how strong it is. Examples:
 
-- **Rigid connections** (stud in anti-stud, pin in a fixed hole, axle in a cross hole) merge parts into one **rigid group**.
-  Each rigid group is one physics body with a compound collider built from part boxes.
-- **Joint connections** (axle in a round hole, hinge, ball, slider, gear mesh, rack, pulley, belt, chain) become physics
-  constraints between rigid groups.
-- **Static constructions** attach to the terrain's studs and sleep. A house costs nothing to simulate until something hits it.
-- **Dismantling** removes parts back to a `PartSource` with their wear. Recovering parts is part of the design.
+| Pair | Joint |
+|---|---|
+| stud + anti-stud | rigid |
+| axle + cross hole | rigid, transmits torque |
+| axle + round hole | revolute (turns freely) |
+| friction pin + pin hole | rigid until a torque limit |
+| ball + socket | spherical |
+| hinge knuckle + hinge knuckle | revolute about the shared axis |
 
-### Structural physics without simulating every brick
+A new kind of connection is a new connector type plus rules, not new code. The exception is a genuinely new joint behaviour,
+which belongs in physics or mechanics.
 
-Each connection has a capacity from its type, count and materials (plastic stud grip is weaker than a steel pin). When an
-assembly changes, or a large load or impact arrives, a load-path solver runs over the connection graph: it routes weight
-to supports and compares forces with capacities. Connections over their limit break, the graph splits, and the pieces
-become separate bodies. This runs on edits and impacts only, on a worker thread, never every frame for every brick.
+**Materials and colours** are separate libraries (`data/materials.json`, `data/colors.json`). A material has density,
+strength, friction, wear and electrical and thermal properties, plus render settings (roughness, metallic, transparency).
+That covers both specs: the toy-plastic finishes in GAME_SPEC section 11 and the wood-to-steel tiers in the survival spec.
+Colours are PolyBrick's own palette with our own names.
 
-### Mechanisms and vehicles
+**One source of truth:** `art/bricks/build_bricks.py` already knows every part's geometry. It will also write each part's
+JSON, with sizes, connectors and collision boxes computed from the same numbers that build the mesh. A test then checks
+every definition against its mesh.
 
-Jolt's constraints cover what the spec lists: hinge and slider with motors and limits, gear, rack-and-pinion, pulley, and
-the six-degrees-of-freedom constraint for universal joints. Wheels and tyres use Jolt's wheel constraints, with friction
-from the tyre material. Differentials, gearboxes and drivetrains are solved as a **mechanical network**: connected shafts and
-gears with ratios, fed by motors, engines and animals, so torque and speed are computed before they reach the physics bodies.
-Springs and shock absorbers are spring constraints. Buoyancy and aerodynamics are forces per rigid group, computed from
-part volumes and exposed surfaces. Boats, aircraft and submarines need no special vehicle types.
-
-### Electrical and control
-
-- **Power networks:** connected wires, batteries, generators and machines form one network, solved each tick as supply against
-  demand with priorities and storage. That's enough for gameplay. Full circuit simulation is not planned.
-- **Signals:** a separate low-rate logic network carries sensor and switch values.
-- **Programmable controllers** run a visual node program on a small sandboxed VM with an instruction budget per tick. Lua
-  stays available for modders.
-
-### Blueprints and the editor
-
-- A **blueprint** is an assembly saved to a file. Its bill of materials is the count of parts by (part, material).
-- **Two ways to build:**
-  - Direct placement: the player puts one part into the world from their hands.
-  - Editor: the player designs a blueprint and drops it as a **construction site**. The site shows ghost parts, which fill
-    in as parts arrive from inventory, storage, hired workers or the player's own machines. A big build can therefore be
-    assembled a bit at a time.
-- **One validation path:** every edit, from a person, a worker or a machine, is a construction command (`place`, `remove`,
-  `connect`, `paint`...) validated against the mode's rules and its `PartSource`. The same commands are what get saved,
-  replicated and undone.
-
-## 3. World
-
-### Generation pipeline (deterministic)
-
-The generator is a pure function: `generate(seed, settings, generatorVersion, chunkCoord) -> chunk`. Every random choice
-uses `hash(seed, feature, coordinates)`, never a shared random stream. Chunks therefore come out identical in any order,
-on any thread, on server or client.
-
-1. **Continents and ocean depth:** low-frequency noise, shaped by the land fraction setting, gives continents, archipelagos
-   and island chains.
-2. **Relief:** ridged noise for mountain ranges along continent plates, plus erosion-shaped detail for valleys.
-3. **Climate:**
-   - Temperature comes from latitude, minus a lapse rate with height.
-   - Moisture comes from distance to ocean, with rain shadows behind mountains (the side the prevailing wind leaves).
-   - Seasons shift both.
-4. **Rivers and lakes:** water flow is computed on a coarse per-region height grid (with neighbour margins, so region edges
-   agree). Rivers carve their channels and lakes fill the hollows.
-5. **Biomes:** temperature, moisture, height and special fields (volcanic hot spots) blend into biome weights per column,
-   so forest fades into savannah and taiga climbs into tundra. There are no random patches, because biome follows climate.
-6. **Geology and resources:** rock strata by depth and region. Ores sit where geology says they should: copper and tin near
-   mountains and volcanic zones, iron in sedimentary bands, coal in old swamps. Abundance comes from settings.
-7. **Caves:** 3D noise caverns and tunnels that wind through the rock, kept out of the ocean floor.
-8. **Surface:** soil, sand, snow and ice by biome. Vegetation (trees, grass, crops) is placed from deterministic point sets
-   and built from parts, so a tree is a small brick assembly you can take apart.
-9. **Structures:** settlements, ruins and abandoned machines are placed on a jittered grid per region, using blueprint
-   templates. They are real assemblies, which is why players can salvage them.
-
-### Chunks, streaming and persistence
-
-- **Storage:** a chunk section stores cell materials with a per-section palette (bit-packed, then zstd). Sections that are all
-  air or all rock take almost nothing.
-- **Streaming:** worker threads generate, load and mesh chunks around each player, by priority (distance and view direction).
-- **Saving changes:** only what players changed is saved, as modified sections plus assemblies and entity state, in region files.
-  Unmodified chunks are regenerated from the seed. A world records its generator version and keeps using that version,
-  so a game update never reshapes a saved world.
+## 3. Connections and assemblies (planned, Phase 1)
 
 ```
-worlds/<name>/
-  world.json          seed, settings, generator version, world clock
-  regions/r.X.Z.pbr   modified chunk sections, assemblies, entities for 16 × 16 chunks
-  players/<id>.json   inventory, needs, position, knowledge
-  economy.json        factions, settlements, markets, contracts
+Assembly    id, world transform (64-bit position, rotation), frames[], parts[], connections[], groups[], metadata
+Frame       id, parent frame, transform relative to the assembly (any position and angle)
+PartInstance  id (stable, never reused), part definition, frame, tick position, orientation, colour, material, flags
+Connection  part A + connector index, part B + connector index, joint kind (from the rules)
 ```
 
-### Time, weather and seasons
+- **An assembly** is one construction: a house, a car, a crane. Its parts and the connections between them form the
+  **connection graph**.
+- **Frames:**
+  - Most assemblies have one frame.
+  - A hinge, turntable or ball joint starts a child frame at whatever angle the joint is set to. Parts beyond the joint
+    snap to that frame's lattice exactly.
+  - Two frames that end up exactly aligned (same orientation family, whole-tick offset) merge into one.
+- **Connection detection:**
+  - Each frame keeps a hash map from tick position to the free connectors at that position.
+  - A part being placed looks up each of its connectors: same position, opposite direction, and a rule for the pair means
+    a connection.
+  - The cost is proportional to the connectors on the part, not the size of the build.
+  - Connectors in different frames are matched in world space with a small tolerance.
+- **Intersection checks:**
+  - Each frame keeps a spatial hash of the parts' solid boxes.
+  - A placement is valid if no solid boxes overlap, and every stud that reaches into another part does so through a matched
+    anti-stud.
+  - That blocks impossible placements and allows real techniques: inverted plates, sideways studs, offset jumper plates, clips.
+  - Solid boxes are conservative for curved and sloped parts. Where that blocks a legitimate build, the part's box list gets
+    finer, without code changes.
+- **Separate constructions:** a scene holds any number of assemblies. Placing a part that connects two of them merges them
+  (one command, undoable). Splitting, after deletion or breakage, is the reverse.
+- **Groups** are named sets of parts inside an assembly, for selection and reuse ("suspension, left"). Groups have no
+  effect on physics.
 
-- **Clock:** one world clock drives day and night and the seasons. Both lengths are settings.
-- **Weather:** fronts and storms are simulated on a coarse 2D grid (one cell per 16 chunks) at a low rate, moved by
-  prevailing winds and shaped by biome. Weather is server state and is saved, not generated from the seed.
+Derived from the graph, not stored:
+- **Rigid groups** (Phase 2): the connected parts when only rigid connections count. Each becomes one physics body.
+- **Mechanical networks** (Phase 3): axles, gears and belts that turn together.
+- **Electrical networks** (Phase 3): parts joined by wires.
+- **Covered studs:** studs plugged into another part, so the renderer can skip them.
 
-## 4. Simulation levels
+## 4. Commands, undo, events and determinism (planned, Phase 1)
+
+- **Commands** are small structs: `PlaceParts`, `RemoveParts`, `MoveParts`, `SetColor`, `SetMaterial`, `Group`,
+  `MergeAssemblies`, and so on.
+  - Each one is validated against the construction model, the mode's rules and the part source before it applies.
+  - Applying a command records its exact inverse.
+  - A **transaction** groups commands (a paste of 2,000 parts is one undo step).
+- **Undo and redo** walk the transaction history. Undo is unlimited, bounded only by memory, and stored compactly.
+- **Events** (`PartsAdded`, `PartsRemoved`, `PartsChanged`, `ConnectionsChanged`, `AssemblyMerged`, `AssemblySplit`) are
+  queued as commands apply and handed out once per frame. The renderer, physics, UI and audio update their own data from
+  them, which keeps construction, render and physics data separate.
+- **Text form:** every command also has a one-line text form, like Foundry's scene commands. That gives scripted tests, a
+  readable autosave journal, and a console in the editor.
+- **Determinism:**
+  - Construction data is integers and stable ids, and applying the same commands to the same state gives the same state,
+    bit for bit.
+  - A **state hash** checks this in tests, and later detects multiplayer desyncs.
+
+## 5. Blueprints and saves (planned, Phase 1)
+
+A blueprint is a saved assembly: a JSON file, extension `.pbb`.
+
+```json
+{
+  "format": "polybrick.blueprint", "version": 1, "game": "0.1.0",
+  "meta":  { "name": "Hand cart", "author": "", "category": "vehicles", "tags": ["cart"], "created": "2026-12-13T00:00:00Z" },
+  "parts_table":     ["pb:brick_2x4", "pb:plate_2x8"],
+  "colors_table":    ["pb:signal_red", "pb:slate_grey"],
+  "materials_table": ["pb:abs"],
+  "frames":      [{ "id": 0, "parent": -1, "pos": [0, 0, 0], "rot": [0, 0, 0, 1] }],
+  "parts":       [[1, 0, 0, 0, 0, 0, 0, 0, 0], [2, 1, 0, 0, 12, 0, 1, 1, 0]],
+  "connections": [[1, 4, 2, 0]],
+  "groups":      [{ "name": "deck", "parts": [2] }],
+  "sections":    { }
+}
+```
+
+- **Parts** are compact rows: `[id, part, frame, x, y, z, orientation, colour, material]`, with names stored once in the
+  tables. 50,000 parts come to about 2 MB and load in milliseconds.
+- **Every field the spec lists has a place.**
+  - Part IDs, positions, rotations, colours, materials, connections and metadata are in the format from version 1.
+  - Mechanical and electrical configuration, programming logic and control mappings go in `sections`, added in Phase 3.
+- **Compatibility:**
+  - Every file carries a format version, and loading runs any needed upgrade steps in order.
+  - Renamed parts are mapped through `data/parts/renames.json`.
+  - A part that no longer exists, such as one from an uninstalled mod, is kept as a placeholder and saved back unchanged.
+    It's never silently dropped.
+  - Unknown sections are carried through untouched.
+  - Test fixtures from every released version stay in `tests/fixtures` forever and must keep loading.
+- **World saves** (Phase 4) store assemblies the same way, plus terrain and entities (section 9).
+
+## 6. Construction editor (planned, Phase 1 onward)
+
+The editor is a mode of the game, not a separate tool. It runs inside a world (an empty baseplate world in Phase 1) and
+issues commands like everything else. So the same editor works in Creative, in Survival on a construction site, and in
+multiplayer.
+
+| Spec feature | Phase |
+|---|---|
+| Part browser, search, categories and filters | 1 |
+| Drag-and-drop placement, automatic snapping, rotation | 1 |
+| Selection (click, add, box, all connected), deletion | 1 |
+| Undo and redo | 1 |
+| Blueprint save and load, importing saved assemblies | 1 |
+| Colour picker | 1 |
+| Manual positioning (nudge by tick, stud or plate; type exact values) | 1 |
+| Copy and paste, bill of materials, connection visualization | 1 (if time allows, otherwise early 2) |
+| Grid controls, part hiding and isolation, transparent construction view | 2 |
+| Material selection | 2 (Phase 1 has plastic and transparent plastic only) |
+| Assembly grouping UI | 2 (the data supports groups from Phase 1) |
+| Mirroring, symmetry tools | 3 (needs the mirror-part table filled in for asymmetric parts) |
+| Construction cost | 5 (needs prices) |
+
+**Placement:**
+- The part in hand follows the cursor as a ghost. The ray hits a part, or the ground's endless stud grid.
+- The editor picks the held part's connector closest to the hit, and a target connector on the surface that has a rule
+  with it. It aligns the two, checks for intersections, and shows the ghost green or red.
+- R turns the part about the hit face's axis. T tips it to put another face down. Tab cycles which connector leads.
+  Every candidate is an exact lattice pose.
+
+## 7. Physics and structure (planned, Phase 2)
+
+- **Bodies:**
+  - Every rigid group (section 3) is one Jolt body with a compound shape built from its parts' collision boxes.
+  - Mass and centre of mass are summed from part masses.
+  - Bodies sleep when still. A building that nothing touches costs nothing.
+- **Joints:** revolute, prismatic and spherical connections between rigid groups become Jolt constraints.
+- **Merging and splitting:** when connections change, only the affected groups are rebuilt, from the connection graph.
+  Jolt's broad phase gives the spatial partitioning.
+- **Structure:**
+  - Each connection has a capacity from its rule and the materials involved.
+  - When a group gets a big impulse or load, a load-path pass over its connection graph compares forces with capacities,
+    on a worker thread.
+  - Connections over their limit break, and the graph splits into new bodies.
+- **Buoyancy and aerodynamics:** forces per body, from part volumes and exposed faces (Phase 3, with vehicles).
+- **Creative options:** gravity, destruction and other physics settings come from the mode's rules (section 13).
+- **Fidelity by distance:** physics fidelity falls with distance (section 10).
+
+## 8. Mechanics, electrical, logic and vehicles (planned, Phase 3)
+
+- **Mechanical networks:**
+  - Axles, gears (spur, bevel, worm, rack), pulleys, belts, chains, clutches and differentials that turn together form a
+    network.
+  - It's solved as ratios, torque and speed, with friction and efficiency losses, then fed to the physics joints as
+    motor targets and limits.
+  - Springs and shock absorbers are spring constraints. Hydraulic and pneumatic parts are linear actuators fed by a
+    pressure network.
+  - A debug view shows speed, torque and load on every axle.
+- **Electrical:**
+  - Wires join parts into power networks (supply, storage, demand, priorities) and signal networks (values and switching).
+  - The wiring tool makes connections that are part of the construction data. They're saved in blueprints and undoable.
+- **Logic:**
+  - Logic gates, timers, relays and sensors are parts.
+  - Programmable controllers run a visual node graph on a small sandboxed virtual machine, with an instruction budget
+    per tick. Programming is never required for basic machines.
+- **Vehicles:**
+  - A vehicle is any assembly with a seat or remote controller.
+  - Its behaviour comes only from what's built: mass, wheels and tyre material, suspension, steering geometry, motors and
+    gearing, buoyancy and lift.
+  - **Control mapping** binds inputs (keyboard, mouse, gamepad, wheel) to motors, steering and actuators. It's stored in
+    the blueprint.
+
+## 9. World (planned, Phase 4; survival detail in Phase 6)
+
+- **Terrain:**
+  - A voxel field on the lattice (one cell per stud × plate), with studs on exposed tops so players build straight onto
+    the ground.
+  - Stored in palette-compressed sections, with only modified sections saved.
+- **Generation:** a pure function `generate(seed, settings, generatorVersion, chunk)`. Every random choice is a hash of
+  (seed, feature, coordinates), so chunks come out identical in any order, on any thread. The pipeline:
+  1. Continents and oceans.
+  2. Mountain relief and erosion-shaped valleys.
+  3. Climate: temperature from latitude and height, moisture with rain shadows.
+  4. Rivers and lakes from water flow on a coarse grid.
+  5. Biomes blended from climate.
+  6. Rock strata and ores where geology puts them.
+  7. Caves.
+  8. Brick-built vegetation.
+  9. Structures and settlements from blueprint templates on a jittered grid.
+- **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
+  generator. They're made of real parts, so players can use or salvage them.
+- **Large worlds:** 64-bit chunk coordinates, camera-relative rendering and double-precision physics. A 16 km world has
+  no jitter at its edges.
+- **Streaming:** worker threads generate, load and build meshes for chunks around each player, by distance and view
+  direction.
+- **Saves:**
+  - Region files hold modified sections, assemblies and entities. Players, factions and economy are kept in separate files.
+  - Each world records its generator version, so updates never reshape a saved world.
+- **Time and weather:** a world clock drives day and night and the seasons. Weather fronts move on a coarse grid and are
+  saved.
+
+## 10. Simulation levels (planned, Phase 4)
 
 | Level | Where | What runs |
 |---|---|---|
-| L0 active | Within about 128 m of any player | Full physics, animal and NPC AI, animation, machine animation |
-| L1 near | Out to about 384 m | AI at a few ticks per second, bodies asleep or moving on rails and paths, no animation |
-| L2 loaded far | The rest of the loaded area | No individual animals. Factories and farms run as rates, vehicles as trips between stops |
-| L3 unloaded | Everywhere else | Frozen with a timestamp. On load, elapsed time is applied: crops grow, stores fill up to capacity, populations update |
+| L0 active | Near a player (about 128 m) | Full physics, AI, animation |
+| L1 near | Out to about 384 m | Fewer AI ticks, bodies asleep or on paths |
+| L2 loaded far | Rest of the loaded area | Factories, farms and populations as rates and counts; vehicles as trips |
+| L3 unloaded | Everywhere else | Frozen with a timestamp. On load, elapsed time is applied |
 
-- **Players and pets never disappear.** Owned animals, hired workers and named NPCs always stay individual entities.
-  Away from players they drop to cheaper levels but are never turned into counts.
-- **Factories are graphs.** Machines, belts and storage form a logistics graph. Its steady-state throughput (the bottleneck rate)
-  is what runs at L2 and L3. At L0 the same graph is shown with moving items.
-- **Wildlife is counted until you're close.** Each region keeps populations per species (counts, simple age groups) and
-  updates them slowly: food from the biome, predation, birth, migration. When a chunk becomes active, animals are spawned
-  to match the counts. When it goes inactive, they're folded back into the counts.
+Owned animals, hired workers and named NPCs always stay individual entities, at a cheaper level when far away.
 
-## 5. Life: wildlife, NPCs and factions
+## 11. Life: wildlife, NPCs, factions, traffic (planned, Phases 4 and 6)
 
-- **Behaviour per species** is data plus code, not one hostile or passive template.
-  - Each species defines senses, needs (hunger, rest, safety, social), activities (graze, browse tall plants, hunt, flee,
-    sleep, nest, migrate, defend territory), group structure (herd, pack, pride, solitary) and responses to players.
-  - A utility AI picks the activity. Small behaviour trees carry it out.
-  - The spec's examples are specific configurations: lions hunt and hold territory, elephants defend only when threatened,
-    giraffes browse tall vegetation, dogs bond, cats settle in towns.
-- **Domestication:** an animal can carry ownership, a tameness value and a home pen. Breeding uses its species' population
-  rules but makes individual animals.
-- **Navigation:** the lattice makes a walkability grid per chunk, updated incrementally when someone digs or builds.
-  - Pathfinding is hierarchical (portals between chunks, A* inside).
-  - Herds and crowds follow shared flow fields.
-  - Fliers and swimmers use a coarse 3D grid.
-  - NPC vehicles follow road, rail and sea-lane graphs.
+- **Species and NPC behaviour:**
+  - Each species is data plus behaviour code: senses, needs, activities, group structure, and responses to players.
+  - A utility AI chooses what to do, and small behaviour trees carry it out.
+  - Regional population counts run while no player is near. Animals spawn to match the counts when a chunk activates.
+- **Navigation:** walkability grids per chunk, built from the lattice and updated on edits, with hierarchical pathfinding
+  and flow fields for herds. NPC vehicles and traffic follow road, rail and sea-lane graphs.
 - **NPCs and factions:**
-  - NPCs have needs, a job, a schedule, relationships and a faction.
-  - Factions (settlements, merchant guilds, pirates, bandits) hold relations with each other and with each player.
-  - Combat is only one outcome. An NPC can also flee, bargain, trade, demand a toll, or go home.
-  - Pirates live on coasts and sail ships built from blueprints, using the same vehicle system as the player.
-- **Settlements and trade:**
-  - A settlement has markets with prices driven by supply and demand, contracts it can offer, and workers for hire.
-  - Away from players they run as L2 economic models, producing, consuming and trading along routes.
+  - NPCs have needs, jobs, schedules and a faction. Factions hold relations with players and with each other.
+  - Combat is one outcome among several: fleeing, trading, bargaining.
+  - Free Roam traffic and townspeople are optional NPCs on the same system.
 
-## 6. Economy, manufacturing and energy
+## 12. Economy, manufacturing and career (planned, Phase 5)
 
-### Items and inventory
+- **Items:** an item is (type, material, quality, condition). Parts are items, so what factories make is exactly what the
+  editor places.
+- **Processes, not recipes:** a process needs station capabilities (heat, precision, molding), inputs, energy, time and
+  tooling. Stations are assemblies, so a better-built station can run better processes.
+- **Manufacturing machines** (processors, molding, extrusion, recycling, assembly, sorting, conveyors, storage) form a
+  logistics graph. Its throughput runs as rates when nobody is watching.
+- **Career:**
+  - The company (funds, facilities, employees, reputation, a product catalog) is a mode on top of these systems.
+  - **Contracts** state requirements: for example, a vehicle under a price that carries a load at a given speed.
+  - The finished product is **tested in simulation** against them: cost from its bill of materials, function from
+    physics test runs, reliability from wear and connection strength.
+  - Research opens new processes and materials. Progress comes from money, capacity and reputation, not player levels,
+    and nothing forces a linear order.
 
-An item is (item type, material, quality, condition). Parts are items, so the bricks the editor places are exactly what
-factories make and players carry. Inventories have weight and volume limits by difficulty. Storage containers, carts and
-vehicles are inventories attached to assemblies.
+## 13. Survival and game modes (planned, Phases 4 and 6)
 
-### Processes, not recipes
+**Survival** (detail in SURVIVAL_SPEC) sits on sections 9–12: resources, specialised workstations, needs with difficulty
+presets, wildlife, NPCs, agriculture and energy.
 
-```
-Process     id, station capability required (e.g. heat >= 1100 C, casting, turning, precision class 2),
-            inputs (item, quantity, material constraints), energy, temperature, time, tooling (minimum tool hardness),
-            outputs, by-products, skill or knowledge needed
-Station     capabilities, throughput, energy input, wear; itself an assembly built from parts
-```
-
-- **No universal crafting table.** A station can run a process only if it has the capabilities that process needs.
-- **Stations improve by building them better.** Because stations are assemblies, an upgrade is a better build: a bellows
-  added to a furnace raises its temperature, and a bronze bearing in a lathe raises its precision class.
-- **Realism is compressed, not dropped.** Times and steps are shortened, but the chain is real: ore, then concentrate, then
-  smelting with fuel, then alloying, casting or forging, heat treatment, and machining.
-
-### Material progression (relative gameplay values, 1–10)
+**Material tiers** (relative gameplay values, 1–10):
 
 | Material | Hardness | Toughness | Strength | Corrosion resistance | Conductivity | Workability | Made by |
 |---|---|---|---|---|---|---|---|
@@ -272,160 +446,148 @@ Station     capabilities, throughput, energy input, wear; itself an assembly bui
 | High-carbon steel (hardened) | 8 | 3 | 8 | 3 | 2 | 2 | Steel, quench and temper |
 | Plastic | 2 | 6 | 2 | 10 | 0 | 9 (molded) | Resin or oil, then molding machine |
 
-This is what makes copper softer than stone, as the spec asks: stone holds a sharper edge and wears more slowly but chips and
-breaks, while copper bends and never shatters. Tool performance comes from the material: cutting speed rises with hardness,
-wear falls with hardness, and the chance of breaking rises with brittleness under impact. High-carbon steel is best for
-cutting edges and springs. Ordinary steel stays better for axles and frames that take shocks.
+- **What a material is good for comes from its properties.**
+  - Copper is softer than stone but bends instead of shattering.
+  - High-carbon steel holds the best edge but is brittle.
+  - Ordinary steel stays better for axles and frames that take shocks.
+- **Early parts** are carved wood, fired clay or dressed stone in the standard shapes, weaker and heavier.
+- **Plastic is a mid-game milestone:** it needs a polymer source and a molding machine.
 
-### Brick manufacturing
+**A mode is data plus modules:** a `GameRules` file plus the list of modules it turns on. The file sets the part source,
+gravity, destruction, hazards, physics settings, needs, world size and difficulty.
 
-- **Early parts come from what is at hand:** carved wooden bricks and beams, fired clay bricks, and dressed stone blocks.
-  They use the standard lattice shape, with lower strength and more weight.
-- **Metal parts** (pins, axles, gears, bearings) come from casting and then machining.
-- **Plastic** needs a polymer source and a molding machine. That makes plastic a mid-game milestone, not a starting resource.
-- **Recycling machines** turn worn or broken parts back into material, losing some in the process.
+- **Creative** has an unlimited part source, instant blueprint spawning, and optional gravity and destruction.
+- **Free Roam** has a generated world with needs off.
+- **Career** adds the company and contracts.
+- **Survival** turns everything on.
+- **Multiplayer** combines with any mode.
 
-### Energy and logistics
+## 14. Multiplayer (planned, Phase 7; designed for from Phase 1)
 
-- **One energy model:** mechanical power (muscle, animals, wind, water) travels through the mechanical network. Electrical
-  power travels through power networks. Steam and combustion engines convert fuel into either.
-- **Logistics:** belts, pipes, carts, rail and ships move items between inventories along the logistics graph. At distance,
-  this runs as rates (section 4).
+- **The server owns the state.** Clients send input and construction commands; the server validates, applies and
+  broadcasts them. Single player runs the same server inside the game process.
+- **Commands from Phase 1 are already the replication stream.** Their stable ids, deterministic application and state
+  hash are there so multiplayer doesn't need a rewrite.
+- **Interest management by chunk.** Physics is snapshotted by the server, and clients predict the vehicle they drive.
+- **Admin controls:** permissions, construction limits (parts per player or per assembly), physics settings and
+  moderation tools are server rules.
+- **Blueprint trading** reuses the blueprint format.
 
-### Agriculture
+## 15. Rendering at brick scale (planned, Phase 1 onward)
 
-- **Soil:** each soil cell has fertility, moisture and a crop state. Growth follows season, temperature, water and fertility.
-- **Farming tools are ordinary builds:** irrigation is pipes and water wheels, and tractors and harvesters are player
-  assemblies with tool parts (plough, seeder, cutter) that change the soil cells they pass over.
-- **Livestock** feed, breed and produce on the same population rules as wildlife, but as individual owned animals.
+- **Instancing:**
+  - Part bodies and studs are drawn as GPU instances, batched per mesh and material class, for each spatial cell of an
+    assembly (16 × 16 studs).
+  - Batches update from construction events, never rebuilt per frame.
+- **Studs:** separate instances with levels of detail: with the OAB logo up close, plain further out, none at distance.
+  Covered studs are never drawn.
+- **Culling:** frustum culling per cell (Phase 1). Occlusion culling and merged far-distance meshes come with the open
+  world (Phase 4).
+- **Materials:** physically based shading. Plastic roughness and gloss, transparent, metallic and rubber come from the
+  material library. Transparent parts render in a sorted pass.
+- **Feel:** placement animations, connection sounds and the ghost preview are editor presentation, driven by events.
 
-## 7. Survival rules and modes
+## 16. Modding (planned; data packs from Phase 1)
 
-- **Needs** (hunger, thirst, stamina, temperature, rest, injury) are simple meters whose drain rates come from a difficulty
-  preset. The relaxed preset makes needs a gentle push toward building infrastructure (wells, farms, heated homes), not a
-  constant interruption. The demanding preset tightens every rate.
-- **A mode is data plus modules.** It's a `GameRules` file (part source, needs on or off, hostility, resource abundance,
-  world size, difficulty) plus the list of gameplay modules it turns on. Creative uses an unlimited part source and no
-  needs. Free Roam has the generated world with needs off. Survival turns everything on. Career adds contracts and a budget.
-  Multiplayer works with any mode.
+- **Data packs from Phase 1.** Everything a mod would add (parts, meshes, materials, colours, connector rules, and later
+  processes, machines, contracts, maps and modes) is loaded from data folders with namespaced ids. The game's own content
+  is the `pb` pack.
+- **Planned for Phase 7:**
+  - A mod loader, plus checks that data packs are valid.
+  - Script hooks for game modes and UI extensions.
+  - A community blueprint platform.
 
-## 8. Multiplayer
+## 17. Foundry work, by phase
 
-- **The server owns everything:** world, chunks, entities, physics and economy. Clients render, read input, predict their own
-  character, and interpolate everything else.
-- **Clients send intents:** movement input and construction commands. The server checks each command against rules,
-  inventory and ownership, applies it, and broadcasts it, so the edit stream is also the replication stream.
-- **Interest management by chunk:** a client receives the chunk sections, entities and assemblies near it, at rates set by
-  each one's simulation level.
-- **Physics is snapshotted by the server** at 20–30 Hz, with interpolation on clients. A driver's own vehicle is predicted
-  locally and corrected by the server; Jolt's deterministic mode keeps the corrections small.
-- **Transport:** ENet (MIT) for reliable and unreliable channels, with our own compact serialization. A Steam transport can
-  be added later behind the same interface.
+| Phase | Engine work |
+|---|---|
+| 1 | GPU-resident, instanced lit mesh drawing with per-instance transform and colour. Today the built-in lit path transforms every vertex on the CPU, about 69 µs for a 2,000-triangle part, which can't draw thousands of bricks. Also: a translucent pass, mesh ray picking helpers, and a JSON parser (in PolyBrick). |
+| 2 | Jolt integration (bodies, compound shapes, constraints, queries), a job system, debug drawing |
+| 3 | Gamepad and wheel input, audio events |
+| 4 | glTF with skins and animation, 64-bit world positions with camera-relative rendering, streaming, cascaded shadows, sky and water, occlusion culling |
+| 7 | Networking transport and serialization |
 
-## 9. Rendering at brick scale
+## 18. Content pipeline and testing
 
-A town can hold millions of studs, so parts are never drawn one draw call each.
+- **Blender build scripts produce every model** (see `CLAUDE.md`). In Phase 1 the brick script also writes the part JSON,
+  body meshes without studs, the stud meshes, and browser icons.
+- **Tests:**
+  - **Unit tests** for `pb_core`.
+  - **Data validation:** every part's definition matches its mesh, connectors sit on stud positions, and ids are unique.
+  - **Command fuzzing:** random edits, then undo everything to get back the starting state hash.
+  - **Blueprint round trips and old fixtures.**
+  - **Render image tests** through `--render`.
+  - **Benchmarks** with fixed budgets.
+- **Windows builds run under Wine on Linux CI,** so every test runs on the shipping platform.
 
-- **Static builds are baked per chunk.** Static assemblies and terrain are merged into chunk meshes, rebuilt on a worker when an
-  edit lands. Hidden faces between touching parts are dropped.
-- **Studs are instanced, with distance levels:**
-  - With the OAB logo within about 5 m.
-  - Plain (`art/bricks/export/obj_lod`) out to about 60 m.
-  - Beyond that, a normal map on the merged surface.
-- **Dynamic assemblies** render one merged mesh per rigid body, updated when parts are added or removed.
-- **Colour is per vertex or per instance,** from one palette, so a whole chunk is one material.
-- **Far terrain** uses a coarse heightfield with brick-like texturing out to the horizon.
-- **Vegetation** made of parts uses the same instancing.
-
-## 10. What Foundry needs (in this order)
-
-Foundry today has a Vulkan forward renderer, sun shadows, 8 point lights, the raylib-style API, Dear ImGui, audio, OBJ loading
-and the scene editor. It has no physics, entity system, job system or networking, and its built-in lit path transforms
-vertices on the CPU. Planned additions:
-
-1. **Core:** job system (enkiTS, zlib licence), ECS (EnTT, MIT), 64-bit world coordinates with camera-relative rendering,
-   profiler hooks (Tracy, BSD).
-2. **Rendering:**
-   - GPU-resident meshes on the lit path, instancing and indirect draws, and chunk mesh streaming.
-   - Clustered lights, cascaded shadows, PBR materials.
-   - Water, sky and atmosphere, and skinned meshes (animals and figures).
-3. **Assets:** glTF with skins and animation (cgltf, MIT). The Blender pipeline in `art/` already produces glTF.
-4. **Physics:** Jolt (MIT) with double precision. Rigid bodies, compound colliders, all constraint types, wheels, character
-   controller, buoyancy and aerodynamic forces.
-5. **Networking:** ENet, plus serialization.
-6. **Audio:** 3D positional sound on top of the current raudio.
-7. **Platform (decided):** Windows x64 only. No native Linux build and no consoles. Linux and Steam Deck players run the
-   Windows build through Proton, so Proton is tested, but nothing is built for it.
-
-## 11. Content pipeline
-
-- **Models are made in Blender** (see `CLAUDE.md`): parts from the Geometry Nodes brick generator (`art/bricks`), figures and
-  animals from build scripts (`art/figures`). Animals and figures are brick-built: one art style, and they're made from the
-  same kind of parts players use.
-- **Content is data:** parts, materials, processes, stations, species, biomes, factions and game rules are JSON files in `data/`,
-  loaded at start, hot-reloaded in development, and open to mods.
-- **Tests guard the rules:**
-  - Every part matches the lattice (the existing `brick_tests`).
-  - The same seed gives the same chunks in any order and on any thread.
-  - Processes form a reachable chain from starting resources.
-  - Save, load and save again gives identical files.
-
-## 12. Repository layout
+## 19. Repository layout
 
 ```
 polybrick/
-  external/foundry/        Foundry engine (git submodule)
-  src/core/                pb_core: parts, assemblies, structure, mechanisms, electrical, blueprints
-  src/world/               pb_world: terrain, generator, chunks, streaming, persistence, climate
-  src/life/                pb_life: species, populations, NPCs, factions, navigation
-  src/economy/             pb_economy: items, processes, machines, logistics, energy, agriculture, markets
-  src/survival/            pb_survival: needs, difficulty
-  src/net/                 pb_net
-  src/game/                modes, UI, input, main
-  data/                    JSON content
-  art/                     Blender sources and build scripts (bricks, figures, animals, props)
-  tests/                   unit and determinism tests
-  tools/                   editor, world viewer, data checkers
+  external/foundry/   Foundry engine (git submodule)
+  src/core/           pb_core: lattice, parts, connect, assembly, commands, blueprint
+  src/render/         pb_render
+  src/editor/         pb_editor
+  src/app/            polybrick.exe
+  src/physics/ mech/ electric/ logic/ vehicle/     Phases 2–3
+  src/world/ game/ life/ economy/ career/ survival/ net/ mod/    Phases 4–7
+  data/               the pb data pack: parts, connectors, materials, colours
+  art/                Blender sources and build scripts
+  tests/              unit, data, fuzz, fixture and image tests
+  bench/              benchmarks
+  tools/              pbtool (validate data, inspect blueprints, run command scripts), Blender helpers
+  docs/
 ```
 
-## 13. Roadmap
+Folders for later phases are created when their phase starts, not before.
 
-Each milestone ends in something playable, with a test that proves it.
+## 20. Roadmap
 
-| # | Milestone | Done when |
+The phases are GAME_SPEC's, with the survival spec folded in. Each phase ends in something playable, and a test that proves it.
+
+| Phase | Scope | Done when |
 |---|---|---|
-| M0 | Engine foundations: jobs, ECS, Jolt, instancing, glTF with skins, 64-bit coordinates | 100,000 static bricks and 200 moving bodies at 60 fps |
-| M1 | Construction core in Creative: part data, connectors, snap placement, assemblies, blueprints, save and load | Build a house and a hand cart from parts, save, reload, dismantle |
-| M2 | Mechanics: hinges, axles, gears, wheels, motors, structural breakage | A geared cart drives, a crane lifts, an overloaded bridge breaks where it should |
-| M3 | World: seeded generator with 4 biomes, chunks, streaming, digging, day and night | Walk 5 km without a seam; edits survive a restart; same seed gives the same world |
-| M4 | Survival slice: inventory, gathering, wood and stone tiers, 4 stations, relaxed needs, deer, wolf, cow | Two hours from spawn to a stone-age workshop and a working cart |
-| M5 | Metals and manufacturing: copper to high-carbon steel, process system, molding, recycling | Each tier reachable; each material wins somewhere and loses somewhere |
-| M6 | Life: population model, more species, settlements, trade, factions, pirates and boats | Trade a cargo by boat; pirates are a real coastal threat |
-| M7 | Energy and industry: power and logistics networks, automation, distant simulation, automated farming | An unattended factory and farm keep producing correctly while unloaded |
-| M8 | Multiplayer: dedicated server, 8 players, co-op building | Two players build one machine together with no desyncs |
-| M9 | The rest: all 14 biomes, aircraft and submarines, Career, polish | |
+| 1. Construction foundation | PHASE1_PLAN.md: part library, connections, assemblies, commands, undo, blueprints, instanced rendering, editor | A 2,000-part build with inverted and sideways parts survives save, reload and full undo; 20,000 parts draw at 60 fps |
+| 2. Physical construction | Rigid groups as bodies, compound collision, joints, mass and centre of mass, structural breakage, sleeping; editor tools from section 6 | A tower topples and breaks at weak connections; a hinge swings; 20,000 resting parts stay cheap |
+| 3. Functional engineering | Mechanical networks, motors, gears, steering, suspension, vehicle controls, electrical and logic, buoyancy and lift | A geared car with steering and suspension drives; a crane lifts; a boat floats; a controller runs a drawbridge |
+| 4. World integration | Player character, entering vehicles, building outside the editor, terrain and generator (first biomes), streaming, world saves, day and night, weather, simulation levels, Free Roam | Drive 5 km of generated world without a seam; edits survive a restart |
+| 5. Career and manufacturing | Items, inventory, processes, machines, logistics, energy, contracts, company, research | Win a contract with a factory-made product that passes its simulated tests |
+| 6. Survival | Resources, material tiers, workstations, needs, wildlife, NPCs and factions, agriculture, all biomes | From spawn to a working bronze-age workshop and cart, with relaxed needs |
+| 7. Multiplayer and community | Dedicated and private servers, co-op building, admin tools, blueprint sharing, mod loader | Two players build one machine together with no desync |
 
-Multiplayer is scheduled late but designed in from M1: commands, server authority and replicable state come first.
+## 21. Performance risks, and what handles them
 
-## 14. Keeping PolyBrick its own game
+| Risk | Handled by |
+|---|---|
+| Draw calls and vertex cost for thousands of parts | Instanced drawing (Phase 1, engine), cells, frustum culling |
+| Stud triangle count (a 1 × 1 brick with logo is 537 triangles, mostly studs) | Studs drawn separately with LOD; covered studs skipped |
+| Placement and picking cost growing with build size | Per-frame hash maps for connectors and solid boxes; picking through cells |
+| Undo memory for huge pastes | Compact command storage; history limited by memory |
+| Physics rebuilds on every edit | Only affected rigid groups rebuild; shapes come from cached boxes |
+| Structural analysis cost | Event-driven, off the main thread, per affected group |
+| Blueprint size and load time | Table-compressed rows; binary format only if measurements demand it |
+| World-scale numbers losing precision | 64-bit positions, camera-relative rendering, double-precision physics |
 
-- **The world itself is different:** the lattice is the size of a stud, not 1 m cubes. Terrain has studs, trees and animals are
-  brick-built, and a material's properties decide what it's good for.
-- **Our own content throughout:** item names, processes, creatures, structures and the progression come from real-world
-  manufacturing and our own design. Nothing is taken from another game's recipes, creatures or world generation.
-- **The mechanical parts follow the genre's working dimensions** (one-stud hole pitch) because that's what makes them
-  combine with bricks. Their names, shapes, details and branding are original, and the studs carry the OAB mark.
-- **IP review:** the parts catalog and figure design should be reviewed by an IP lawyer before release.
+Each risk gets a benchmark in the phase that introduces it, with a budget that fails the build if it's exceeded.
+
+## 22. Keeping PolyBrick its own game
+
+- **No LEGO material:** no LEGO names, logos, minifigure shapes, colours named after theirs, packaging styles or licensed themes.
+- **Studs and figures:** the studs carry the OAB mark, and the figures are our own designs.
+- **The part catalog** follows the functional standard (stud pitch, hole pitch) because that's what makes parts combine.
+  Names, shapes, details and branding are original.
+- **The world is different:** studded terrain, brick-built nature, and material-driven engineering.
+- **IP review:** have the part catalog and figure designs reviewed by an IP lawyer before release.
 
 ## Decided
 
-- **Platform:** Windows x64 only; Linux through Proton (section 10).
+- **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
+- **Lattice:** 0.8 mm ticks (stud = 10, plate = 4), world scale 37.5 : 1.
 
 ## Open questions
 
-1. **Original spec:** please add the original PolyBrick specification (construction, mechanical, electrical, career, multiplayer,
-   creative) so this document can cover it in full.
-2. **Multiplayer size:** small co-op (2–8 players) or larger public servers? This decides how hard the server must be.
-3. **World size:** what default world size (this document assumes 16 km × 16 km) and how tall should mountains be?
-4. **Plastic:** where does plastic come from in survival: crude oil, plant resin, or both?
-5. **Scale:** confirm 1 stud = 0.30 m (37.5 : 1). It sets figure height, vehicle sizes and physics feel.
+1. **Multiplayer size:** small co-op (2–8 players) or larger public servers?
+2. **World size:** what default world size (16 km × 16 km assumed) and mountain height?
+3. **Plastic in survival:** crude oil, plant resin, or both?
+4. **Scale:** confirm 1 stud = 0.30 m (a figure about 1.8 m tall).
+5. **Target PC for the 60 fps budgets:** which graphics card and CPU?
