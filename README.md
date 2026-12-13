@@ -11,16 +11,32 @@ Creative, Career, Free Roam, Survival and Multiplayer, and the sandbox is meant 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md): how the game is built: technology, modules, data structures, roadmap.
 - [docs/PHASE1_PLAN.md](docs/PHASE1_PLAN.md): the step-by-step plan for Phase 1, the construction foundation.
 
+## Play
+
+Download the newest build from the [Releases page](https://github.com/LusciousLuchs/Polybrick---Build-Explore-Engineer/releases):
+
+- **Windows 10/11:** `PolyBrick-<version>-setup.exe` (installs for your user, no admin), or the `-windows.zip`.
+- **Linux:** `sh PolyBrick-<version>-linux.run` installs the game and a `polybrick` launcher that runs it with Wine
+  and keeps it updated. Steam/Proton also works with `polybrick.exe` from the zip.
+
+The game updates itself: it checks the latest release at start-up and installs a newer one when you restart.
+
 ## Platform
 
-Windows x64 only. Linux and Steam Deck players run the Windows build through Proton. There is no native Linux or console build.
+Windows x64 only. Linux and Steam Deck players run the Windows build through Wine or Proton. There is no native Linux or console build.
 
 ## Layout
 
 | Folder | What's in it |
 |---|---|
 | `external/foundry` | The Foundry engine (git submodule) |
-| `src/core` | `pb_core`, the construction core. Today: the brick lattice (`Lattice.hpp`) |
+| `src/core` | `pb_core`, the construction core: lattice, part library, scene and connections, commands, blueprints |
+| `src/net` | `pb_net`: wire format, authoritative server, client replica, loopback session |
+| `src/editor` | The build mode editor and part snapping (`Placer`) |
+| `src/render` | The brick renderer |
+| `src/app` | `main.cpp`, settings, file locations, the auto-updater |
+| `data` | The base data pack: parts, connectors, materials, colours |
+| `packaging` | Icon, installers (NSIS, Linux launcher), `package.sh`, release notes |
 | `tests` | Unit tests |
 | `art/bricks` | The brick kit: one Blender Geometry Nodes generator, 41 standard parts, `.glb` and `.obj` exports |
 | `art/figures` | Three original figure designs, with a web viewer |
@@ -58,7 +74,10 @@ wine build-win/core_tests.exe
 If Wine 9.0 on Ubuntu crashes at start with `free(): invalid pointer`, create its runtime folder first:
 `mkdir -p /run/user/$(id -u) && chmod 700 /run/user/$(id -u)`.
 
-The pure-C++ parts (`pb_core` and its tests) also build natively on Linux for quick checks. That's a development
+Run the game from the build folder with `build-win/polybrick.exe` (it finds `data/` in a parent folder). Useful
+options: `--fresh` (welcome model, no autosave or update check), `--load file.pbb`, `--frames N --shot out.png`.
+
+The pure-C++ parts (`pb_core`, `pb_net`, the snapping and their tests) also build natively on Linux for quick checks. That's a development
 convenience, not a supported platform.
 
 ## Art
@@ -71,3 +90,15 @@ blender -b -P art/figures/build_figures.py
 ```
 
 See each folder's README. The scripts need Blender 4.2 LTS.
+
+## Releasing
+
+Push a version tag and GitHub Actions does the rest (`.github/workflows/release.yml`): tests, the Windows build, the
+zip, both installers and checksums, all attached to the release.
+
+```
+git tag v0.2.0 && git push origin v0.2.0
+```
+
+Put the release notes in `packaging/release-notes/v0.2.0.md` first. To build the same files locally:
+`packaging/package.sh 0.2.0 build-win/polybrick.exe dist` (needs `nsis`, `makeself` and `zip`).

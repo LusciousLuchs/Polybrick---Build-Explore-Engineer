@@ -155,6 +155,20 @@ PlacementResult evaluatePlacement(const Scene&, AssemblyId, PartIndex, FrameId, 
 - **Every field later phases need exists from day one,** even when Phase 1 leaves it at a default: frames, materials,
   strength, cost, mirror. Their saved format and meaning are fixed now.
 
+## Status (v0.1.0, the first test build)
+
+| Step | State | Notes |
+|---|---|---|
+| 1.0 Lattice | Done | |
+| 1.1 Part library | Done | 41 parts generated from `art/bricks/catalog.py`; loader validates every file |
+| 1.2 Assembly + connections | Done | Assemblies are derived from the connection graph, not stored. Raycasts are brute force over parts (fine at Phase 1 sizes; the section index comes with terrain) |
+| 1.3 Commands + undo | Done | No text form of commands yet. Edits also go through `pb_net` (local server and client), ahead of plan |
+| 1.4 Blueprints | Done | Format v1. No upgrade framework yet (nothing to upgrade from) |
+| 1.5 Foundry instanced drawing | Not started | The renderer uses the Gunsmith lit shader that Foundry already ships, one draw per part, resident meshes |
+| 1.6 Brick renderer | Done, simple | Near/far meshes, fog, studded ground. No instancing or shadows yet |
+| 1.7 Editor | Done | Plus settings, auto-updater, installers and the release pipeline (not in the original plan) |
+| 1.8 Hardening + exit checks | Not started | Benchmarks and the performance budgets below are still to measure |
+
 ## Steps
 
 Each step ends with working, tested code that keeps everything before it working. The order follows dependencies. Steps

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -92,7 +93,9 @@ bool parseRelease(const std::string& text, ReleaseInfo& out, std::string& error)
 
 Updater::Updater(std::string currentVersion, std::string workDir)
     : current_(std::move(currentVersion)), workDir_(std::move(workDir)) {
-  if (underWine()) setState(State::Managed, "Updates are installed by the PolyBrick launcher on Linux.");
+  // POLYBRICK_TEST_UPDATER lets the Windows updater run under Wine, for testing it.
+  if (underWine() && !std::getenv("POLYBRICK_TEST_UPDATER"))
+    setState(State::Managed, "Updates are installed by the PolyBrick launcher on Linux.");
 }
 
 Updater::~Updater() { join(); }
