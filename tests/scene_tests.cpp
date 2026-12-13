@@ -144,7 +144,6 @@ static void testAllOrientations() {
       CHECK(s.removePart(p.id));
     }
   CHECK(s.partCount() == 0 && s.connectionCount() == 0);
-  s.setNextId(1);
   CHECK(s.stateHash() == empty);
   // Indexes are empty again: a part fits where every other one was.
   CHECK(s.evaluate({P("pb:brick_2x8"), 0, {0, 1000, 0}, {}}, loose).valid);

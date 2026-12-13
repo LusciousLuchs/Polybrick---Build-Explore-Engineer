@@ -108,7 +108,8 @@ class Scene {
   // Nearest part face or ground hit along a ray (origin and direction in ticks). Ignores parts in `ignore`.
   bool raycast(DVec3 origin, DVec3 dir, RayHit& hit, std::span<const PartId> ignore = {}) const;
 
-  // Stable fingerprint of the whole construction: same parts, connections and id counter give the same hash.
+  // Stable fingerprint of the construction: the same parts and connections give the same hash, whatever order they
+  // were added in. The id counter is not included, so undoing everything gets back the starting hash.
   std::uint64_t stateHash() const;
 
   // ---- Low-level edits (commands use these) ----
@@ -123,6 +124,9 @@ class Scene {
   void clear();
 
   std::vector<Event> takeEvents();
+  // Lets a command that fails part-way withdraw the events of the edits it rolled back.
+  std::size_t eventMark() const { return events_.size(); }
+  void dropEventsSince(std::size_t mark) { if (mark < events_.size()) events_.resize(mark); }
 
   // Rules
   bool groundEnabled = true;  // an endless stud grid at y = 0, solid below

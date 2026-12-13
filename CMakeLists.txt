@@ -15,6 +15,10 @@ if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/foundry/CMakeLists.txt)
   add_executable(scene_tests tests/scene_tests.cpp)
   target_link_libraries(scene_tests PRIVATE pb_core)
   add_test(NAME scene_tests COMMAND scene_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(command_tests tests/command_tests.cpp)
+  target_link_libraries(command_tests PRIVATE pb_core)
+  add_test(NAME command_tests COMMAND command_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 set(FOUNDRY_BUILD_TESTS OFF CACHE BOOL "Build Foundry's own tests" FORCE)
 add_subdirectory(external/foundry)
@@ -29,7 +33,9 @@ target_include_directories(pb_yyjson PUBLIC external/yyjson)
 add_library(pb_core STATIC
   src/core/util/Json.cpp
   src/core/parts/PartLibrary.cpp
-  src/core/assembly/Scene.cpp)
+  src/core/assembly/Scene.cpp
+  src/core/command/Commands.cpp
+  src/core/blueprint/Blueprint.cpp)
 target_include_directories(pb_core PUBLIC src)
 target_link_libraries(pb_core PUBLIC foundry_core PRIVATE pb_yyjson)
 
@@ -46,4 +52,8 @@ if(POLYBRICK_BUILD_TESTS)
   add_executable(scene_tests tests/scene_tests.cpp)
   target_link_libraries(scene_tests PRIVATE pb_core)
   add_test(NAME scene_tests COMMAND scene_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(command_tests tests/command_tests.cpp)
+  target_link_libraries(command_tests PRIVATE pb_core)
+  add_test(NAME command_tests COMMAND command_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()

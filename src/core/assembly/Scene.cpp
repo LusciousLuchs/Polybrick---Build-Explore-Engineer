@@ -395,7 +395,6 @@ bool Scene::raycast(DVec3 o, DVec3 d, RayHit& hit, std::span<const PartId> ignor
 
 std::uint64_t Scene::stateHash() const {
   Fnv f;
-  f.i64(nextId_);
   std::vector<const PartInstance*> sorted;
   for (const PartInstance& p : parts_) sorted.push_back(&p);
   std::sort(sorted.begin(), sorted.end(), [](auto* a, auto* b) { return a->id < b->id; });
