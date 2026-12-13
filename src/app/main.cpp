@@ -9,12 +9,15 @@
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
 //   --camera YAW,PITCH,DIST,X,Y,Z   point the camera   --check-update   check for updates even with --fresh
+//   --update-self-test  check for an update and download it (without installing), print what happened, and quit
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
 #include <string>
+#include <chrono>
+#include <thread>
 
 #include "app/Paths.hpp"
 #include "app/Settings.hpp"
@@ -77,6 +80,25 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--camera"))
       hasCam = std::sscanf(next(), "%f,%f,%f,%f,%f,%f", &cam[0], &cam[1], &cam[2], &cam[3], &cam[4], &cam[5]) == 6;
   }
+
+  for (int i = 1; i < argc; ++i)
+    if (!std::strcmp(argv[i], "--update-self-test")) {
+      pb::Updater u(PB_VERSION, pb::paths::userDir());
+      auto wait = [&] {
+        while (u.state() == pb::Updater::State::Checking || u.state() == pb::Updater::State::Downloading)
+          std::this_thread::sleep_for(std::chrono::milliseconds(100));
+      };
+      u.checkAsync();
+      wait();
+      std::printf("check: %s\n", u.message().c_str());
+      if (u.state() == pb::Updater::State::Available) {
+        u.downloadAsync();
+        wait();
+        std::printf("download: %s\n", u.message().c_str());
+      }
+      const auto st = u.state();
+      return (st == pb::Updater::State::UpToDate || st == pb::Updater::State::Ready) ? 0 : 1;
+    }
 
   pb::EditorPaths paths;
   paths.gameRoot = pb::paths::findGameRoot(rootArg);

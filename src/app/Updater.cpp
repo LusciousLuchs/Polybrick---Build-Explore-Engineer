@@ -193,7 +193,7 @@ bool httpGet(const std::string& url, const std::function<bool(const char*, std::
       } else if (status == 404) {
         error = "no release has been published yet";
       } else if (status == 403) {
-        error = "GitHub is limiting requests; try again later";
+        error = "GitHub refused the request (it may be limiting requests, or a network filter is blocking it); try again later";
       } else {
         error = "the server answered " + std::to_string(status);
       }
