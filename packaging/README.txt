@@ -6,7 +6,9 @@ This is an early test build. From the title screen:
   Creative   the building editor: pick a part on the left, click to place it, and build.
 Press F1 in the game for all the controls.
 
-Needs: Windows 10 or 11 (64-bit) and a graphics card with Vulkan 1.3 and up-to-date drivers.
+Needs: Windows 10 or 11 (64-bit) and a graphics card that supports Vulkan 1.3, Direct3D 12, Direct3D 11 or
+OpenGL 3.3, with up-to-date drivers. The game uses the first of those that works; to choose one yourself, open
+Settings > Display > Graphics API and restart the game.
 On Linux: install with PolyBrick-@VERSION@-linux.run (it runs the game with Wine), or add polybrick.exe to
 Steam as a non-Steam game and run it with Proton.
 

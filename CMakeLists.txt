@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PolyBrick VERSION 0.2.0 LANGUAGES CXX)
+project(PolyBrick VERSION 0.3.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -51,7 +51,7 @@ if(WIN32)
   target_link_libraries(pb_editor PUBLIC shell32 winhttp bcrypt)
 endif()
 
-# The game (Windows only: Foundry's renderer is Windows/Vulkan).
+# The game (Windows only: Foundry's renderer draws with Vulkan, Direct3D 12, Direct3D 11 or OpenGL on Windows).
 set(PB_VERSION ${PROJECT_VERSION} CACHE STRING "Version shown in game and used by the updater")
 if(WIN32 AND TARGET foundry_imgui)
   add_executable(polybrick WIN32
