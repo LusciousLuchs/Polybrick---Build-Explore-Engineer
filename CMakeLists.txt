@@ -64,7 +64,15 @@ if(WIN32 AND TARGET foundry_imgui)
   add_executable(polybrick WIN32
     src/app/main.cpp
     src/editor/Editor.cpp
-    src/render/BrickRenderer.cpp)
+    src/render/BrickRenderer.cpp
+    packaging/polybrick.rc)
+  enable_language(RC)
+  string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _pbv "${PB_VERSION}")
+  set(PB_VER_MAJOR ${CMAKE_MATCH_1})
+  set(PB_VER_MINOR ${CMAKE_MATCH_2})
+  set(PB_VER_PATCH ${CMAKE_MATCH_3})
+  configure_file(packaging/pb_version.h.in ${CMAKE_CURRENT_BINARY_DIR}/pb_version.h @ONLY)
+  set_source_files_properties(packaging/polybrick.rc PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR})
   target_include_directories(polybrick PRIVATE external/foundry/examples)
   target_compile_definitions(polybrick PRIVATE PB_VERSION="${PB_VERSION}")
   target_link_libraries(polybrick PRIVATE pb_editor foundry_imgui foundry_scene)

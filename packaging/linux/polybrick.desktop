@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=PolyBrick
+GenericName=Brick building game
+Comment=Build. Explore. Engineer.
+Exec=@BIN@/polybrick
+Icon=polybrick
+Terminal=false
+Categories=Game;Simulation;

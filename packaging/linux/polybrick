@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+# PolyBrick launcher for Linux. PolyBrick is a Windows game; this runs it with Wine and keeps it up to date:
+# before each start it asks GitHub for the newest release, and if there is one it downloads the Windows build,
+# checks it against the release's SHA-256 checksum and installs it.
+#
+#   polybrick              update if needed, then play
+#   polybrick --no-update  play without checking for updates
+#   polybrick --update     only update
+#   polybrick --uninstall  remove the game (your builds and settings stay)
+#
+# Settings: POLYBRICK_WINE=/path/to/wine to use another Wine (for example a Proton build's wine64).
+set -u
+
+REPO="LusciousLuchs/Polybrick---Build-Explore-Engineer"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}/polybrick"
+GAME="$DATA/game"
+PREFIX="$DATA/wineprefix"
+WINE="${POLYBRICK_WINE:-wine}"
+
+say() {  # a message the player sees, even when started from the app menu
+  echo "PolyBrick: $*" >&2
+  if [ -z "${TERM:-}" ] || [ ! -t 2 ]; then
+    if command -v zenity >/dev/null 2>&1; then zenity --info --title=PolyBrick --text="$*" 2>/dev/null
+    elif command -v kdialog >/dev/null 2>&1; then kdialog --title PolyBrick --msgbox "$*" 2>/dev/null
+    elif command -v notify-send >/dev/null 2>&1; then notify-send PolyBrick "$*"
+    fi
+  fi
+}
+
+installed_version() { cat "$GAME/VERSION" 2>/dev/null || echo 0; }
+
+newer() {  # is $1 newer than $2?
+  [ "$1" != "$2" ] && [ "$(printf '%s\n%s\n' "$1" "$2" | sort -V | tail -n1)" = "$1" ]
+}
+
+update() {
+  command -v curl >/dev/null 2>&1 || { echo "PolyBrick: curl is missing, skipping the update check" >&2; return 0; }
+  local json tag ver zip sha tmp
+  json=$(curl -fsSL --max-time 15 -H "Accept: application/vnd.github+json" \
+    "https://api.github.com/repos/$REPO/releases/latest" 2>/dev/null) || { echo "PolyBrick: can't check for updates (offline?)" >&2; return 0; }
+  tag=$(printf '%s\n' "$json" | grep -m1 '"tag_name"' | sed -E 's/.*"tag_name"[^"]*"([^"]+)".*/\1/')
+  ver="${tag#v}"
+  [ -n "$ver" ] || return 0
+  if ! newer "$ver" "$(installed_version)"; then echo "PolyBrick $(installed_version) is up to date." >&2; return 0; fi
+  zip=$(printf '%s\n' "$json" | grep -o '"browser_download_url"[^,]*-windows\.zip"' | head -n1 | sed -E 's/.*"(https[^"]+)"/\1/')
+  sha=$(printf '%s\n' "$json" | grep -o '"browser_download_url"[^,]*-windows\.zip\.sha256"' | head -n1 | sed -E 's/.*"(https[^"]+)"/\1/')
+  [ -n "$zip" ] && [ -n "$sha" ] || { echo "PolyBrick: release $ver has no Windows build" >&2; return 0; }
+  echo "Updating PolyBrick to $ver..." >&2
+  tmp=$(mktemp -d) || return 0
+  if curl -fL --max-time 600 -o "$tmp/game.zip" "$zip" && curl -fsSL --max-time 30 -o "$tmp/game.zip.sha256" "$sha"; then
+    local want have
+    want=$(grep -oE '[0-9a-fA-F]{64}' "$tmp/game.zip.sha256" | head -n1 | tr 'A-F' 'a-f')
+    have=$(sha256sum "$tmp/game.zip" | cut -d' ' -f1)
+    if [ -n "$want" ] && [ "$want" = "$have" ] && command -v unzip >/dev/null 2>&1 &&
+       unzip -q "$tmp/game.zip" -d "$tmp/x" && [ -f "$tmp/x/PolyBrick/polybrick.exe" ]; then
+      rm -rf "$GAME.old"
+      [ -d "$GAME" ] && mv "$GAME" "$GAME.old"
+      mv "$tmp/x/PolyBrick" "$GAME" && rm -rf "$GAME.old"
+      say "PolyBrick was updated to $ver."
+    else
+      [ -n "$want" ] && [ "$want" != "$have" ] && echo "PolyBrick: the download didn't match its checksum; keeping the current version" >&2
+      command -v unzip >/dev/null 2>&1 || echo "PolyBrick: unzip is missing, can't install the update" >&2
+    fi
+  else
+    echo "PolyBrick: the update download failed; keeping the current version" >&2
+  fi
+  rm -rf "$tmp"
+}
+
+uninstall() {
+  rm -rf "$GAME" "$GAME.old"
+  rm -f "$HOME/.local/share/applications/polybrick.desktop" \
+        "$HOME/.local/share/icons/hicolor/256x256/apps/polybrick.png" \
+        "$HOME/.local/bin/polybrick"
+  echo "PolyBrick was removed. Your builds (Documents/PolyBrick) and the Wine folder ($PREFIX) were kept;"
+  echo "delete $DATA to remove everything."
+}
+
+case "${1:-}" in
+  --uninstall) uninstall; exit 0 ;;
+  --update) update; exit 0 ;;
+  --no-update) shift ;;
+  *) update ;;
+esac
+
+if [ ! -f "$GAME/polybrick.exe" ]; then say "PolyBrick isn't installed. Run the installer again."; exit 1; fi
+if ! command -v "$WINE" >/dev/null 2>&1; then
+  say "PolyBrick needs Wine to run on Linux. Install it (for example: sudo apt install wine, or sudo dnf install wine), then start PolyBrick again."
+  exit 1
+fi
+mkdir -p "$PREFIX"
+export WINEPREFIX="$PREFIX" WINEDEBUG="${WINEDEBUG:--all}" POLYBRICK_LAUNCHER=1
+cd "$GAME" && exec "$WINE" "$GAME/polybrick.exe" "$@"

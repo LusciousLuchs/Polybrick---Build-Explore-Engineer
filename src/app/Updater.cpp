@@ -362,7 +362,12 @@ bool Updater::installAndRestart() {
     << "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '" << zip
     << "' -DestinationPath '" << u8string(staging) << "' -Force\"\r\n"
     << "if errorlevel 1 goto failed\r\n"
-    << "robocopy \"" << u8string(staging / "PolyBrick") << "\" \"" << dest << "\" /E /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    // Game data is mirrored (a part file the new version dropped must go); top-level files are copied over.
+    << "robocopy \"" << u8string(staging / "PolyBrick" / "data") << "\" \"" << dest << "\\data\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    << "if errorlevel 8 goto failed\r\n"
+    << "robocopy \"" << u8string(staging / "PolyBrick" / "art") << "\" \"" << dest << "\\art\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    << "if errorlevel 8 goto failed\r\n"
+    << "robocopy \"" << u8string(staging / "PolyBrick") << "\" \"" << dest << "\" /E /XD data art /NFL /NDL /NJH /NJS /NP >nul\r\n"
     << "if errorlevel 8 goto failed\r\n"
     << "rmdir /s /q \"" << u8string(staging) << "\"\r\n"
     << "del \"" << zip << "\"\r\n"

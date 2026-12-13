@@ -1,0 +1,43 @@
+# Publishes a release when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0):
+# tests, builds the Windows game, packages the zip, the Windows installer and the Linux installer, and attaches
+# them with their SHA-256 checksums to the GitHub release. The in-game updater and the Linux launcher download
+# PolyBrick-<version>-windows.zip and its .sha256 from the latest release.
+name: Release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Install tools
+        run: sudo apt-get update && sudo apt-get install -y cmake mingw-w64 nsis makeself zip
+      - name: Version
+        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
+      - name: Tests
+        run: |
+          cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
+          cmake --build build -j"$(nproc)"
+          ctest --test-dir build --output-on-failure
+      - name: Windows build
+        run: |
+          cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DPOLYBRICK_BUILD_TESTS=OFF -DPB_VERSION="$VERSION" \
+            -DCMAKE_TOOLCHAIN_FILE=external/foundry/cmake/mingw-gcc-toolchain.cmake
+          cmake --build build-win -j"$(nproc)" --target polybrick
+      - name: Package
+        run: packaging/package.sh "$VERSION" build-win/polybrick.exe dist
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
+            notes="packaging/release-notes/$GITHUB_REF_NAME.md"
+            if [ -f "$notes" ]; then gh release create "$GITHUB_REF_NAME" --title "PolyBrick $VERSION" --notes-file "$notes"
+            else gh release create "$GITHUB_REF_NAME" --title "PolyBrick $VERSION" --generate-notes; fi
+          fi
+          gh release upload "$GITHUB_REF_NAME" --clobber dist/PolyBrick-* dist/SHA256SUMS.txt
