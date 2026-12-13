@@ -126,7 +126,7 @@ static void testTwoClients() {
     std::stringstream ss;
     ss << in.rdbuf();
     std::string text = ss.str();
-    text.replace(text.find("\"pb:brick_1x1\""), 14, "\"pb:brick_1x1b\"");
+    for (std::size_t at; (at = text.find("\"pb:brick_1x1\"")) != std::string::npos;) text.replace(at, 14, "\"pb:brick_1x1b\"");
     std::ofstream(dir / "parts" / "pb_bricks.json") << text;
   }
   PartLibrary other;
