@@ -1,0 +1,10 @@
+{
+ "format": "polybrick.connectors", "version": 1,
+ "types": [
+  {"id": "pb:stud", "name": "Stud", "keepout": {"radius": 3, "depth": 2}},
+  {"id": "pb:anti_stud", "name": "Anti-stud"}
+ ],
+ "rules": [
+  {"a": "pb:stud", "b": "pb:anti_stud", "joint": "rigid", "strength": 1.0}
+ ]
+}

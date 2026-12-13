@@ -11,18 +11,39 @@ option(POLYBRICK_BUILD_TESTS "Build PolyBrick tests" ON)
 # Foundry engine, as a git submodule.
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/foundry/CMakeLists.txt)
   message(FATAL_ERROR "Foundry is missing. Run: git submodule update --init")
+
+  add_executable(scene_tests tests/scene_tests.cpp)
+  target_link_libraries(scene_tests PRIVATE pb_core)
+  add_test(NAME scene_tests COMMAND scene_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 set(FOUNDRY_BUILD_TESTS OFF CACHE BOOL "Build Foundry's own tests" FORCE)
 add_subdirectory(external/foundry)
 
-# pb_core: the construction core (lattice, parts, assemblies...). Pure C++; it must not depend on world or survival code.
-add_library(pb_core INTERFACE)
-target_include_directories(pb_core INTERFACE src)
-target_link_libraries(pb_core INTERFACE foundry_core)
+# yyjson (MIT, vendored in external/yyjson): the JSON reader for data packs and blueprints.
+enable_language(C)
+add_library(pb_yyjson STATIC external/yyjson/yyjson.c)
+target_include_directories(pb_yyjson PUBLIC external/yyjson)
+
+# pb_core: the construction core (lattice, part library, assemblies, commands, blueprints).
+# Pure C++; it must not depend on world, gameplay or rendering code.
+add_library(pb_core STATIC
+  src/core/util/Json.cpp
+  src/core/parts/PartLibrary.cpp
+  src/core/assembly/Scene.cpp)
+target_include_directories(pb_core PUBLIC src)
+target_link_libraries(pb_core PUBLIC foundry_core PRIVATE pb_yyjson)
 
 if(POLYBRICK_BUILD_TESTS)
   enable_testing()
   add_executable(core_tests tests/core_tests.cpp)
   target_link_libraries(core_tests PRIVATE pb_core)
   add_test(NAME core_tests COMMAND core_tests)
+
+  add_executable(parts_tests tests/parts_tests.cpp)
+  target_link_libraries(parts_tests PRIVATE pb_core foundry_scene)
+  add_test(NAME parts_tests COMMAND parts_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(scene_tests tests/scene_tests.cpp)
+  target_link_libraries(scene_tests PRIVATE pb_core)
+  add_test(NAME scene_tests COMMAND scene_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()

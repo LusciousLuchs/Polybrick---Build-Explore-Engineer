@@ -1,0 +1,9038 @@
+{
+ "format": "polybrick.parts",
+ "version": 1,
+ "generated_by": "art/bricks/catalog.py (do not edit by hand)",
+ "parts": [
+  {
+   "id": "pb:brick_1x1",
+   "name": "Brick 1 x 1",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x1",
+    "1x1"
+   ],
+   "size": [
+    10,
+    12,
+    10
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x1.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x1.obj",
+   "mass_g": 0.308,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.308
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x1"
+  },
+  {
+   "id": "pb:brick_1x2",
+   "name": "Brick 1 x 2",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x2",
+    "2x1"
+   ],
+   "size": [
+    10,
+    12,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x2.obj",
+   "mass_g": 0.616,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.616
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x2"
+  },
+  {
+   "id": "pb:brick_1x3",
+   "name": "Brick 1 x 3",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x3",
+    "3x1"
+   ],
+   "size": [
+    10,
+    12,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x3.obj",
+   "mass_g": 0.924,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.924
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x3"
+  },
+  {
+   "id": "pb:brick_1x4",
+   "name": "Brick 1 x 4",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x4",
+    "4x1"
+   ],
+   "size": [
+    10,
+    12,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x4.obj",
+   "mass_g": 1.232,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.232
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x4"
+  },
+  {
+   "id": "pb:brick_1x6",
+   "name": "Brick 1 x 6",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x6",
+    "6x1"
+   ],
+   "size": [
+    10,
+    12,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x6.obj",
+   "mass_g": 1.848,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.848
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x6"
+  },
+  {
+   "id": "pb:brick_1x8",
+   "name": "Brick 1 x 8",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "1x8",
+    "8x1"
+   ],
+   "size": [
+    10,
+    12,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_1x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_1x8.obj",
+   "mass_g": 2.464,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.464
+     }
+    ]
+   },
+   "mirror": "pb:brick_1x8"
+  },
+  {
+   "id": "pb:brick_2x2",
+   "name": "Brick 2 x 2",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "2x2",
+    "2x2"
+   ],
+   "size": [
+    20,
+    12,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_2x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_2x2.obj",
+   "mass_g": 1.232,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.232
+     }
+    ]
+   },
+   "mirror": "pb:brick_2x2"
+  },
+  {
+   "id": "pb:brick_2x3",
+   "name": "Brick 2 x 3",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "2x3",
+    "3x2"
+   ],
+   "size": [
+    20,
+    12,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_2x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_2x3.obj",
+   "mass_g": 1.848,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.848
+     }
+    ]
+   },
+   "mirror": "pb:brick_2x3"
+  },
+  {
+   "id": "pb:brick_2x4",
+   "name": "Brick 2 x 4",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "2x4",
+    "4x2"
+   ],
+   "size": [
+    20,
+    12,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_2x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_2x4.obj",
+   "mass_g": 2.464,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.464
+     }
+    ]
+   },
+   "mirror": "pb:brick_2x4"
+  },
+  {
+   "id": "pb:brick_2x6",
+   "name": "Brick 2 x 6",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "2x6",
+    "6x2"
+   ],
+   "size": [
+    20,
+    12,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_2x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_2x6.obj",
+   "mass_g": 3.696,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 3.696
+     }
+    ]
+   },
+   "mirror": "pb:brick_2x6"
+  },
+  {
+   "id": "pb:brick_2x8",
+   "name": "Brick 2 x 8",
+   "category": "Bricks",
+   "tags": [
+    "brick",
+    "2x8",
+    "8x2"
+   ],
+   "size": [
+    20,
+    12,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_2x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_2x8.obj",
+   "mass_g": 4.928,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 4.928
+     }
+    ]
+   },
+   "mirror": "pb:brick_2x8"
+  },
+  {
+   "id": "pb:plate_1x1",
+   "name": "Plate 1 x 1",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x1",
+    "1x1"
+   ],
+   "size": [
+    10,
+    4,
+    10
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x1.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x1.obj",
+   "mass_g": 0.116,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.116
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x1"
+  },
+  {
+   "id": "pb:plate_1x2",
+   "name": "Plate 1 x 2",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x2",
+    "2x1"
+   ],
+   "size": [
+    10,
+    4,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x2.obj",
+   "mass_g": 0.232,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.232
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x2"
+  },
+  {
+   "id": "pb:plate_1x3",
+   "name": "Plate 1 x 3",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x3",
+    "3x1"
+   ],
+   "size": [
+    10,
+    4,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x3.obj",
+   "mass_g": 0.348,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.348
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x3"
+  },
+  {
+   "id": "pb:plate_1x4",
+   "name": "Plate 1 x 4",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x4",
+    "4x1"
+   ],
+   "size": [
+    10,
+    4,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x4.obj",
+   "mass_g": 0.464,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.464
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x4"
+  },
+  {
+   "id": "pb:plate_1x6",
+   "name": "Plate 1 x 6",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x6",
+    "6x1"
+   ],
+   "size": [
+    10,
+    4,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x6.obj",
+   "mass_g": 0.696,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.696
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x6"
+  },
+  {
+   "id": "pb:plate_1x8",
+   "name": "Plate 1 x 8",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "1x8",
+    "8x1"
+   ],
+   "size": [
+    10,
+    4,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_1x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_1x8.obj",
+   "mass_g": 0.928,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.928
+     }
+    ]
+   },
+   "mirror": "pb:plate_1x8"
+  },
+  {
+   "id": "pb:plate_2x2",
+   "name": "Plate 2 x 2",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "2x2",
+    "2x2"
+   ],
+   "size": [
+    20,
+    4,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_2x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_2x2.obj",
+   "mass_g": 0.464,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.464
+     }
+    ]
+   },
+   "mirror": "pb:plate_2x2"
+  },
+  {
+   "id": "pb:plate_2x3",
+   "name": "Plate 2 x 3",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "2x3",
+    "3x2"
+   ],
+   "size": [
+    20,
+    4,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_2x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_2x3.obj",
+   "mass_g": 0.696,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.696
+     }
+    ]
+   },
+   "mirror": "pb:plate_2x3"
+  },
+  {
+   "id": "pb:plate_2x4",
+   "name": "Plate 2 x 4",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "2x4",
+    "4x2"
+   ],
+   "size": [
+    20,
+    4,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_2x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_2x4.obj",
+   "mass_g": 0.928,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.928
+     }
+    ]
+   },
+   "mirror": "pb:plate_2x4"
+  },
+  {
+   "id": "pb:plate_2x6",
+   "name": "Plate 2 x 6",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "2x6",
+    "6x2"
+   ],
+   "size": [
+    20,
+    4,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_2x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_2x6.obj",
+   "mass_g": 1.392,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.392
+     }
+    ]
+   },
+   "mirror": "pb:plate_2x6"
+  },
+  {
+   "id": "pb:plate_2x8",
+   "name": "Plate 2 x 8",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "2x8",
+    "8x2"
+   ],
+   "size": [
+    20,
+    4,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_2x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_2x8.obj",
+   "mass_g": 1.856,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.856
+     }
+    ]
+   },
+   "mirror": "pb:plate_2x8"
+  },
+  {
+   "id": "pb:plate_4x4",
+   "name": "Plate 4 x 4",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "4x4",
+    "4x4"
+   ],
+   "size": [
+    40,
+    4,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     40,
+     4,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_4x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_4x4.obj",
+   "mass_g": 1.856,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.856
+     }
+    ]
+   },
+   "mirror": "pb:plate_4x4"
+  },
+  {
+   "id": "pb:plate_4x6",
+   "name": "Plate 4 x 6",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "4x6",
+    "6x4"
+   ],
+   "size": [
+    40,
+    4,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     40,
+     4,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_4x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_4x6.obj",
+   "mass_g": 2.784,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.784
+     }
+    ]
+   },
+   "mirror": "pb:plate_4x6"
+  },
+  {
+   "id": "pb:plate_4x8",
+   "name": "Plate 4 x 8",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "4x8",
+    "8x4"
+   ],
+   "size": [
+    40,
+    4,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     40,
+     4,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_4x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_4x8.obj",
+   "mass_g": 3.712,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 3.712
+     }
+    ]
+   },
+   "mirror": "pb:plate_4x8"
+  },
+  {
+   "id": "pb:plate_6x6",
+   "name": "Plate 6 x 6",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "6x6",
+    "6x6"
+   ],
+   "size": [
+    60,
+    4,
+    60
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     60,
+     4,
+     60
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      55
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_6x6.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_6x6.obj",
+   "mass_g": 4.176,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 4.176
+     }
+    ]
+   },
+   "mirror": "pb:plate_6x6"
+  },
+  {
+   "id": "pb:plate_6x8",
+   "name": "Plate 6 x 8",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "6x8",
+    "8x6"
+   ],
+   "size": [
+    60,
+    4,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     60,
+     4,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_6x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_6x8.obj",
+   "mass_g": 5.568,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 5.568
+     }
+    ]
+   },
+   "mirror": "pb:plate_6x8"
+  },
+  {
+   "id": "pb:plate_8x8",
+   "name": "Plate 8 x 8",
+   "category": "Plates",
+   "tags": [
+    "plate",
+    "8x8",
+    "8x8"
+   ],
+   "size": [
+    80,
+    4,
+    80
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     80,
+     4,
+     80
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      25
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      35
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      45
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      55
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      65
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      45,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      55,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      65,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      75,
+      4,
+      75
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      45
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      55
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      65
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      45,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      55,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      65,
+      0,
+      75
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      75,
+      0,
+      75
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/plate_8x8.obj",
+   "mesh_far": "art/bricks/export/obj_lod/plate_8x8.obj",
+   "mass_g": 7.424,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 7.424
+     }
+    ]
+   },
+   "mirror": "pb:plate_8x8"
+  },
+  {
+   "id": "pb:tile_1x1",
+   "name": "Tile 1 x 1",
+   "category": "Tiles",
+   "tags": [
+    "tile",
+    "1x1",
+    "1x1",
+    "smooth",
+    "flat"
+   ],
+   "size": [
+    10,
+    4,
+    10
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/tile_1x1.obj",
+   "mesh_far": "art/bricks/export/obj_lod/tile_1x1.obj",
+   "mass_g": 0.096,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.096
+     }
+    ]
+   },
+   "mirror": "pb:tile_1x1"
+  },
+  {
+   "id": "pb:tile_1x2",
+   "name": "Tile 1 x 2",
+   "category": "Tiles",
+   "tags": [
+    "tile",
+    "1x2",
+    "2x1",
+    "smooth",
+    "flat"
+   ],
+   "size": [
+    10,
+    4,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/tile_1x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/tile_1x2.obj",
+   "mass_g": 0.192,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.192
+     }
+    ]
+   },
+   "mirror": "pb:tile_1x2"
+  },
+  {
+   "id": "pb:tile_1x4",
+   "name": "Tile 1 x 4",
+   "category": "Tiles",
+   "tags": [
+    "tile",
+    "1x4",
+    "4x1",
+    "smooth",
+    "flat"
+   ],
+   "size": [
+    10,
+    4,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/tile_1x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/tile_1x4.obj",
+   "mass_g": 0.384,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.384
+     }
+    ]
+   },
+   "mirror": "pb:tile_1x4"
+  },
+  {
+   "id": "pb:tile_2x2",
+   "name": "Tile 2 x 2",
+   "category": "Tiles",
+   "tags": [
+    "tile",
+    "2x2",
+    "2x2",
+    "smooth",
+    "flat"
+   ],
+   "size": [
+    20,
+    4,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/tile_2x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/tile_2x2.obj",
+   "mass_g": 0.384,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.384
+     }
+    ]
+   },
+   "mirror": "pb:tile_2x2"
+  },
+  {
+   "id": "pb:tile_2x4",
+   "name": "Tile 2 x 4",
+   "category": "Tiles",
+   "tags": [
+    "tile",
+    "2x4",
+    "4x2",
+    "smooth",
+    "flat"
+   ],
+   "size": [
+    20,
+    4,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     4,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/tile_2x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/tile_2x4.obj",
+   "mass_g": 0.768,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.768
+     }
+    ]
+   },
+   "mirror": "pb:tile_2x4"
+  },
+  {
+   "id": "pb:slope_1x2",
+   "name": "Slope 1 x 2",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "1x2",
+    "2x1",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    10,
+    12,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_1x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_1x2.obj",
+   "mass_g": 0.596,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.596
+     }
+    ]
+   },
+   "mirror": "pb:slope_1x2"
+  },
+  {
+   "id": "pb:slope_2x2",
+   "name": "Slope 2 x 2",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "2x2",
+    "2x2",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    20,
+    12,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_2x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_2x2.obj",
+   "mass_g": 1.192,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.192
+     }
+    ]
+   },
+   "mirror": "pb:slope_2x2"
+  },
+  {
+   "id": "pb:slope_4x2",
+   "name": "Slope 4 x 2",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "4x2",
+    "2x4",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    40,
+    12,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     40,
+     12,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      25,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      35,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      35,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_4x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_4x2.obj",
+   "mass_g": 2.384,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.384
+     }
+    ]
+   },
+   "mirror": "pb:slope_4x2"
+  },
+  {
+   "id": "pb:slope_1x3",
+   "name": "Slope 1 x 3",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "1x3",
+    "3x1",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    10,
+    12,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     12,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_1x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_1x3.obj",
+   "mass_g": 0.884,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 0.884
+     }
+    ]
+   },
+   "mirror": "pb:slope_1x3"
+  },
+  {
+   "id": "pb:slope_2x3",
+   "name": "Slope 2 x 3",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "2x3",
+    "3x2",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    20,
+    12,
+    30
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_2x3.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_2x3.obj",
+   "mass_g": 1.768,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 1.768
+     }
+    ]
+   },
+   "mirror": "pb:slope_2x3"
+  },
+  {
+   "id": "pb:slope_2x4",
+   "name": "Slope 2 x 4",
+   "category": "Slopes",
+   "tags": [
+    "slope",
+    "2x4",
+    "4x2",
+    "roof",
+    "angled"
+   ],
+   "size": [
+    20,
+    12,
+    40
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     12,
+     40
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      12,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      25
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      35
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      35
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/slope_2x4.obj",
+   "mesh_far": "art/bricks/export/obj_lod/slope_2x4.obj",
+   "mass_g": 2.384,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.384
+     }
+    ]
+   },
+   "mirror": "pb:slope_2x4"
+  },
+  {
+   "id": "pb:brick_tall_1x2",
+   "name": "Tall brick 1 x 2",
+   "category": "Bricks",
+   "tags": [
+    "brick_tall",
+    "1x2",
+    "2x1"
+   ],
+   "size": [
+    10,
+    60,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     60,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      60,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      60,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_tall_1x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_tall_1x2.obj",
+   "mass_g": 2.92,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 2.92
+     }
+    ]
+   },
+   "mirror": "pb:brick_tall_1x2"
+  },
+  {
+   "id": "pb:brick_tall_2x2",
+   "name": "Tall brick 2 x 2",
+   "category": "Bricks",
+   "tags": [
+    "brick_tall",
+    "2x2",
+    "2x2"
+   ],
+   "size": [
+    20,
+    60,
+    20
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     20,
+     60,
+     20
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      60,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      60,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      60,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      15,
+      60,
+      15
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      15
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      15,
+      0,
+      15
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/bricks/export/obj/brick_tall_2x2.obj",
+   "mesh_far": "art/bricks/export/obj_lod/brick_tall_2x2.obj",
+   "mass_g": 5.84,
+   "materials": [
+    "pb:abs",
+    "pb:abs_clear"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "cost": {
+    "inputs": [
+     {
+      "item": "pb:plastic",
+      "grams": 5.84
+     }
+    ]
+   },
+   "mirror": "pb:brick_tall_2x2"
+  }
+ ]
+}

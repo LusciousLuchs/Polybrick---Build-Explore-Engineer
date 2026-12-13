@@ -285,21 +285,13 @@ def part(name, x, y, plates, studs=True, slope=0, color="grey"):
     o.data.materials.append(COLORS[color])
     return o
 
-CATALOG = []
-def add(group, specs, plates, studs=True, color="grey", slope=None):
-    for x, y, *rest in specs:
-        kw = {}
-        if slope is not None:
-            kw['slope'] = rest[0] if rest else slope
-        name = f"{group}_{x}x{y}"
-        CATALOG.append(part(name, x, y, plates, studs, color=color, **kw))
+import sys
+sys.path.insert(0, HERE)
+import catalog as cat  # the one list of parts, shared with the game's part data
 
-add("brick", [(1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 2), (2, 3), (2, 4), (2, 6), (2, 8)], 3, color="red")
-add("plate", [(1, 1), (1, 2), (1, 3), (1, 4), (1, 6), (1, 8), (2, 2), (2, 3), (2, 4), (2, 6), (2, 8),
-              (4, 4), (4, 6), (4, 8), (6, 6), (6, 8), (8, 8)], 1, color="blue")
-add("tile", [(1, 1), (1, 2), (1, 4), (2, 2), (2, 4)], 1, studs=False, color="tan")
-add("slope", [(1, 2, 1), (2, 2, 1), (4, 2, 1), (1, 3, 2), (2, 3, 2), (2, 4, 2)], 3, color="orange", slope=1)
-add("brick_tall", [(1, 2), (2, 2)], 15, color="teal")  # 5 bricks: pillars and door frames
+CATALOG = [part(p["name"], p["sx"], p["sy"], p["plates"], p["studs"], slope=p["slope"], color=p["colour"])
+           for p in cat.specs()]
+cat.write_data(os.path.join(os.path.dirname(os.path.dirname(HERE)), "data", "parts", "pb_bricks.json"))
 
 # lay the catalog out on the ground in rows by group
 x_at, row_y, last = 0.0, 0.0, None

@@ -1,0 +1,9 @@
+{
+ "format": "polybrick.materials", "version": 1,
+ "materials": [
+  {"id": "pb:abs", "name": "Plastic", "density": 1.05, "friction": 0.35, "strength": 1.0,
+   "render": {"roughness": 0.28, "metallic": 0.0, "opacity": 1.0}},
+  {"id": "pb:abs_clear", "name": "Clear plastic", "density": 1.05, "friction": 0.35, "strength": 0.9,
+   "render": {"roughness": 0.08, "metallic": 0.0, "opacity": 0.55}}
+ ]
+}
