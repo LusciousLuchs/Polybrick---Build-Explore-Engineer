@@ -24,6 +24,11 @@ void clampSettings(Settings& s) {
   s.mouseSensitivity = std::clamp(s.mouseSensitivity, 0.1f, 5.0f);
   s.terrainDistance = std::clamp(s.terrainDistance, 64.0f, 480.0f);
   s.autosaveMinutes = std::clamp(s.autosaveMinutes, 0, 60);
+  {
+    bool known = false;
+    for (const char* api : {"auto", "vulkan", "d3d12", "d3d11", "opengl"}) known |= s.graphicsApi == api;
+    if (!known) s.graphicsApi = "auto";
+  }
   if (s.bloodEffects != "off" && s.bloodEffects != "stylized" && s.bloodEffects != "full") s.bloodEffects = "stylized";
   if (s.playerName.empty()) s.playerName = "Player";
   if (s.playerName.size() > 32) s.playerName.resize(32);
@@ -51,6 +56,7 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   i("windowHeight", out.windowHeight);
   b("fullscreen", out.fullscreen);
   b("vsync", out.vsync);
+  s("graphicsApi", out.graphicsApi);
   i("fpsLimit", out.fpsLimit);
   f("fov", out.fov);
   f("detailDistance", out.detailDistance);
@@ -80,6 +86,7 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("windowHeight", s.windowHeight);
   kv("fullscreen", s.fullscreen);
   kv("vsync", s.vsync);
+  kv("graphicsApi", std::string_view(s.graphicsApi));
   kv("fpsLimit", s.fpsLimit);
   kv("fov", double(s.fov));
   kv("detailDistance", double(s.detailDistance));

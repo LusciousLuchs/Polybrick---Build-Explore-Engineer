@@ -16,7 +16,7 @@ The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md)
 
 | Area | Status |
 |---|---|
-| Foundry engine: Windows x64, Vulkan 1.3 renderer, window and input, Dear ImGui, OBJ loading, raylib-style API, scene editor | Built (in Foundry) |
+| Foundry engine: Windows x64, renderer on Vulkan 1.3 / Direct3D 12 / Direct3D 11 / OpenGL 3.3, window and input, Dear ImGui, OBJ loading, raylib-style API, scene editor | Built (in Foundry) |
 | Brick kit: Blender generator, 41 parts at toy scale with the OAB stud logo, `.glb` and `.obj` exports | Built (`art/bricks`) |
 | Three original figure designs | Built (`art/figures`) |
 | Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
@@ -40,7 +40,7 @@ lists it per phase. Nothing is bought or bolted on before a phase needs it.
 |---|---|---|
 | Language | C++20 | Now |
 | Engine | Foundry (git submodule in `external/foundry`) | Now |
-| Graphics | Vulkan 1.3, through Foundry | Now |
+| Graphics | Vulkan 1.3, Direct3D 12, Direct3D 11 or OpenGL 3.3, through Foundry (the first that starts; Settings can pick one) | Now |
 | Platform | Windows x64 only. Linux and Steam Deck through Proton (decided) | Now |
 | Build | CMake 3.24+. MSVC or MinGW-w64 on Windows; MinGW-w64 cross-compile plus Wine on Linux | Now |
 | Editor and tool UI | Dear ImGui (vendored in Foundry) | Phase 1 |
@@ -111,7 +111,7 @@ flowchart TB
   Sim["pb_physics · pb_mech · pb_electric · pb_logic · pb_vehicle"]
   Render["pb_render: instanced bricks, studs, LOD, culling"]
   Core["pb_core: lattice, part library, connections, assemblies, commands, blueprints"]
-  Foundry["Foundry: platform, Vulkan renderer, ImGui, audio, assets, jobs, Jolt wrapper"]
+  Foundry["Foundry: platform, renderer (Vulkan, D3D12, D3D11, OpenGL), ImGui, audio, assets, jobs, Jolt wrapper"]
   App --> Editor & Gameplay
   Editor --> Render & Core
   Gameplay --> World --> Sim --> Core

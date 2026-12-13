@@ -19,6 +19,9 @@ struct Settings {
   int windowHeight = 900;
   bool fullscreen = false;
   bool vsync = true;
+  // Graphics API, used from the next start: "auto" (Vulkan, then Direct3D 12, Direct3D 11, OpenGL), "vulkan", "d3d12",
+  // "d3d11" or "opengl". If the chosen one can't start, the others are tried.
+  std::string graphicsApi = "auto";
   int fpsLimit = 144;            // 0 = no limit
   float fov = 50.0f;             // degrees, vertical
   float detailDistance = 25.0f;  // metres: parts nearer than this use their detailed model

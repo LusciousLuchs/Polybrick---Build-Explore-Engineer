@@ -29,6 +29,10 @@ kept in `Documents\PolyBrick\Worlds`, one folder per world.
 
 Windows x64 only. Linux and Steam Deck players run the Windows build through Wine or Proton. There is no native Linux or console build.
 
+Graphics: any card that supports Vulkan 1.3, Direct3D 12, Direct3D 11 or OpenGL 3.3. The game uses the first of those that
+starts; **Settings > Display > Graphics API** picks one (after a restart), and `--gfx vulkan|d3d12|d3d11|opengl` does the
+same for one run.
+
 ## Layout
 
 | Folder | What's in it |
@@ -83,7 +87,8 @@ If Wine 9.0 on Ubuntu crashes at start with `free(): invalid pointer`, create it
 `mkdir -p /run/user/$(id -u) && chmod 700 /run/user/$(id -u)`.
 
 Run the game from the build folder with `build-win/polybrick.exe` (it finds `data/` in a parent folder). Useful
-options: `--fresh` (welcome model, no autosave or update check), `--load file.pbb`, `--frames N --shot out.png`.
+options: `--fresh` (welcome model, no autosave or update check), `--load file.pbb`, `--frames N --shot out.png`,
+`--gfx d3d11` (graphics API for this run).
 
 The pure-C++ parts (`pb_core`, `pb_net`, the snapping and their tests) also build natively on Linux for quick checks. That's a development
 convenience, not a supported platform.
@@ -101,10 +106,10 @@ See each folder's README. The scripts need Blender 4.2 LTS.
 
 ## Releasing
 
-Raise the version in `CMakeLists.txt` (`project(PolyBrick VERSION 0.2.0 ...)`), add release notes in
-`packaging/release-notes/v0.2.0.md`, and push. GitHub Actions (`.github/workflows/release.yml`) then runs the tests,
-builds the game, the zip, both installers and checksums, and publishes them as release `v0.2.0` on this repository.
-Pushes that don't change the version publish nothing. Pushing a tag `v0.2.0` works too.
+Raise the version in `CMakeLists.txt` (`project(PolyBrick VERSION 0.3.0 ...)`), add release notes in
+`packaging/release-notes/v0.3.0.md`, and push. GitHub Actions (`.github/workflows/release.yml`) then runs the tests,
+builds the game, the zip, both installers and checksums, and publishes them as release `v0.3.0` on this repository.
+Pushes that don't change the version publish nothing. Pushing a tag `v0.3.0` works too.
 
-To build the same files locally: `packaging/package.sh 0.2.0 build-win/polybrick.exe dist` (needs `nsis`,
+To build the same files locally: `packaging/package.sh 0.3.0 build-win/polybrick.exe dist` (needs `nsis`,
 `makeself` and `zip`).

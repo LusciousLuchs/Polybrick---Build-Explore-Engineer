@@ -16,6 +16,8 @@
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
 //   --camera YAW,PITCH,DIST,X,Y,Z   point the camera   --check-update   check for updates even with --fresh
+//   --gfx API           graphics API for this run: auto, vulkan, d3d12, d3d11 or opengl
+//   --settings          (main menu) open the Settings window
 //   --update-self-test  check for an update and download it (without installing), print what happened, and quit
 #include <cmath>
 #include <cstdio>
@@ -122,10 +124,10 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty;
+  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx;
   int frames = -1, clickFrame = -1, width = 0, height = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
-       openInv = false, demo = false, openStation = false, walk = false, work = false;
+       openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
@@ -149,6 +151,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--gfx")) gfx = next();
+    else if (!std::strcmp(argv[i], "--settings")) openSettings = true;
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
     else if (!std::strcmp(argv[i], "--work")) work = true;
     else if (!std::strcmp(argv[i], "--station")) openStation = true;
@@ -216,11 +220,16 @@ int main(int argc, char** argv) {
   unsigned flags = FLAG_WINDOW_RESIZABLE | FLAG_MSAA_4X_HINT;
   if (settings.vsync) flags |= FLAG_VSYNC_HINT;
   SetConfigFlags(flags);
+  const std::string api = gfx.empty() ? settings.graphicsApi : gfx;
+  if (!SetGraphicsApi(api.c_str())) logLine("unknown graphics API '" + api + "', using automatic");
   InitWindow(settings.windowWidth, settings.windowHeight, "PolyBrick");
   if (!IsWindowReady()) {
-    fatal("PolyBrick couldn't open its window. It needs a graphics card with Vulkan 1.3 and up-to-date drivers.");
+    fatal("PolyBrick couldn't start its graphics. It needs a graphics card that supports Vulkan 1.3, Direct3D 12, "
+          "Direct3D 11 or OpenGL 3.3, with up-to-date drivers.");
     return 1;
   }
+  logLine(std::string("graphics: ") + GetGraphicsApiName() + " on " + GetGraphicsDeviceName() +
+          (api == "auto" || api == GetGraphicsApiId() ? "" : " (" + api + " couldn't start)"));
   SetExitKey(0);
   SetWindowMinSize(800, 600);
   SetTargetFPS(settings.fpsLimit);
@@ -260,6 +269,7 @@ int main(int argc, char** argv) {
   std::unique_ptr<pb::Editor> editor;
   std::unique_ptr<pb::SurvivalGame> game;
   pb::MainMenu menu(settings, updater, worldsDir, paths.settingsFile, survivalError.empty(), survivalError);
+  if (openSettings) menu.openSettings();
   const bool scripted = frames > 0;
 
   auto saveSettingsNow = [&] {

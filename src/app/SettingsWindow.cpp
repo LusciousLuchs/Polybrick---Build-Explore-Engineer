@@ -35,6 +35,21 @@ bool drawSettingsWindow(Settings& s, bool* open, bool& changed, const Updater& u
           SetTargetFPS(s.fpsLimit);
         }
         ch |= ImGui::Checkbox("V-sync (after restart)", &s.vsync);
+        {
+          const char* ids[] = {"auto", "vulkan", "d3d12", "d3d11", "opengl"};
+          const char* labels[] = {"Automatic", "Vulkan", "Direct3D 12", "Direct3D 11", "OpenGL"};
+          int cur = 0;
+          for (int i = 0; i < 5; ++i)
+            if (s.graphicsApi == ids[i]) cur = i;
+          if (ImGui::Combo("Graphics API (after restart)", &cur, labels, 5)) {
+            s.graphicsApi = ids[cur];
+            ch = true;
+          }
+          ImGui::TextDisabled("Running on %s, %s", GetGraphicsApiName(), GetGraphicsDeviceName());
+          if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Automatic tries Vulkan, then Direct3D 12, Direct3D 11 and OpenGL.\n"
+                              "Pick another one if the game looks wrong or runs slowly on your PC.");
+        }
         ch |= ImGui::SliderFloat("Terrain distance", &s.terrainDistance, 64.0f, 480.0f, "%.0f m");
         ch |= ImGui::SliderFloat("Detail distance", &s.detailDistance, 5.0f, 200.0f, "%.0f m");
         ch |= ImGui::SliderFloat("Building view distance", &s.viewDistance, 50.0f, 2000.0f, "%.0f m");

@@ -20,6 +20,7 @@ class MainMenu {
   // Call between rlImGuiBegin and rlImGuiEnd. Returns what the player chose this frame.
   Action draw();
   void refresh();  // re-reads the worlds folder
+  void openSettings() { showSettings_ = true; }
 
   // For NewWorld: the settings chosen and the (new, empty) folder. For LoadWorld: the folder.
   const survival::WorldInfo& newWorld() const { return newInfo_; }
