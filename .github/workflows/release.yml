@@ -1,47 +1,79 @@
-# Publishes a release when a version tag is pushed (git tag v0.2.0 && git push origin v0.2.0):
-# tests, builds the Windows game, packages the zip, the Windows installer and the Linux installer, and attaches
-# them with their SHA-256 checksums to the GitHub release. The in-game updater and the Linux launcher download
-# PolyBrick-<version>-windows.zip and its .sha256 from the latest release.
+# Publishes a PolyBrick release whenever the game's version goes up.
+# Raise the version in CMakeLists.txt (project(PolyBrick VERSION x.y.z)) and push: this tests, builds the Windows
+# game, packages the zip, the Windows installer and the Linux installer with their SHA-256 checksums, and publishes
+# them as release vX.Y.Z on this repository's Releases page, with packaging/release-notes/vX.Y.Z.md as the notes
+# (GitHub's generated notes if that file is missing). A version that already has a release is skipped, so ordinary
+# pushes do nothing. Pushing a tag vX.Y.Z also works.
+#
+# The in-game updater and the Linux launcher download PolyBrick-<version>-windows.zip and its .sha256 from the
+# newest release of this repository (src/app/Updater.hpp, kReleaseRepo).
 name: Release
 on:
   push:
+    paths: [CMakeLists.txt, .github/workflows/release.yml]
     tags: ["v*"]
+  workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: release
+  cancel-in-progress: false
+env:
+  # Releases go to the PolyBrick repository only (never the Foundry engine's, which is a submodule here).
+  RELEASE_REPO: LusciousLuchs/Polybrick---Build-Explore-Engineer
 jobs:
   release:
+    # Only in the PolyBrick repository itself (not in forks or copies).
+    if: github.repository == 'LusciousLuchs/Polybrick---Build-Explore-Engineer'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v5
         with:
           submodules: recursive
+      - name: Which version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          VERSION=$(sed -nE 's/^project\(PolyBrick VERSION ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' CMakeLists.txt)
+          [ -n "$VERSION" ] || { echo "No version in CMakeLists.txt"; exit 1; }
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "v$VERSION" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match the version in CMakeLists.txt ($VERSION)"; exit 1
+          fi
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "TAG=v$VERSION" >> "$GITHUB_ENV"
+          if gh release view "v$VERSION" --repo "$RELEASE_REPO" >/dev/null 2>&1; then
+            echo "v$VERSION is already released: nothing to do."
+            echo "SKIP=1" >> "$GITHUB_ENV"
+          fi
       - name: Install tools
+        if: env.SKIP != '1'
         # The runner's extra package sources (Microsoft's, for example) aren't needed and sometimes fail.
         run: |
           sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list /etc/apt/sources.list.d/microsoft-prod.sources
           sudo apt-get update || true
           sudo apt-get install -y cmake mingw-w64 nsis makeself zip
-      - name: Version
-        run: echo "VERSION=${GITHUB_REF_NAME#v}" >> "$GITHUB_ENV"
       - name: Tests
+        if: env.SKIP != '1'
         run: |
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j"$(nproc)"
           ctest --test-dir build --output-on-failure
       - name: Windows build
+        if: env.SKIP != '1'
         run: |
           cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DPOLYBRICK_BUILD_TESTS=OFF -DPB_VERSION="$VERSION" \
             -DCMAKE_TOOLCHAIN_FILE=external/foundry/cmake/mingw-gcc-toolchain.cmake
           cmake --build build-win -j"$(nproc)" --target polybrick
       - name: Package
+        if: env.SKIP != '1'
         run: packaging/package.sh "$VERSION" build-win/polybrick.exe dist
       - name: Publish
+        if: env.SKIP != '1'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          if ! gh release view "$GITHUB_REF_NAME" >/dev/null 2>&1; then
-            notes="packaging/release-notes/$GITHUB_REF_NAME.md"
-            if [ -f "$notes" ]; then gh release create "$GITHUB_REF_NAME" --title "PolyBrick $VERSION" --notes-file "$notes"
-            else gh release create "$GITHUB_REF_NAME" --title "PolyBrick $VERSION" --generate-notes; fi
-          fi
-          gh release upload "$GITHUB_REF_NAME" --clobber dist/PolyBrick-* dist/SHA256SUMS.txt
+          notes="packaging/release-notes/$TAG.md"
+          if [ -f "$notes" ]; then set -- --notes-file "$notes"; else set -- --generate-notes; fi
+          gh release create "$TAG" --repo "$RELEASE_REPO" --target "$GITHUB_SHA" --title "PolyBrick $VERSION" "$@" \
+            dist/PolyBrick-* dist/SHA256SUMS.txt
+          echo "Published https://github.com/$RELEASE_REPO/releases/tag/$TAG"

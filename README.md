@@ -93,12 +93,10 @@ See each folder's README. The scripts need Blender 4.2 LTS.
 
 ## Releasing
 
-Push a version tag and GitHub Actions does the rest (`.github/workflows/release.yml`): tests, the Windows build, the
-zip, both installers and checksums, all attached to the release.
+Raise the version in `CMakeLists.txt` (`project(PolyBrick VERSION 0.2.0 ...)`), add release notes in
+`packaging/release-notes/v0.2.0.md`, and push. GitHub Actions (`.github/workflows/release.yml`) then runs the tests,
+builds the game, the zip, both installers and checksums, and publishes them as release `v0.2.0` on this repository.
+Pushes that don't change the version publish nothing. Pushing a tag `v0.2.0` works too.
 
-```
-git tag v0.2.0 && git push origin v0.2.0
-```
-
-Put the release notes in `packaging/release-notes/v0.2.0.md` first. To build the same files locally:
-`packaging/package.sh 0.2.0 build-win/polybrick.exe dist` (needs `nsis`, `makeself` and `zip`).
+To build the same files locally: `packaging/package.sh 0.2.0 build-win/polybrick.exe dist` (needs `nsis`,
+`makeself` and `zip`).
