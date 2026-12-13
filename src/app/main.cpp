@@ -8,6 +8,7 @@
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit and a lit campfire
 //   --station           open the nearest workstation's window
+//   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
 //   --load FILE         open this blueprint instead of the last autosave
 //   --fresh             start with the welcome model: no autosave, no update check, settings not saved
@@ -124,7 +125,7 @@ int main(int argc, char** argv) {
   std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty;
   int frames = -1, clickFrame = -1, width = 0, height = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
-       openInv = false, demo = false, openStation = false;
+       openInv = false, demo = false, openStation = false, walk = false, work = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
@@ -148,6 +149,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--walk")) walk = true;
+    else if (!std::strcmp(argv[i], "--work")) work = true;
     else if (!std::strcmp(argv[i], "--station")) openStation = true;
     else if (!std::strcmp(argv[i], "--look")) hasLook = std::sscanf(next(), "%f,%f", &look[0], &look[1]) == 2;
     else if (!std::strcmp(argv[i], "--camera"))
@@ -310,6 +313,7 @@ int main(int argc, char** argv) {
     if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (openInv) game->openInventory();
+    if (walk || work) game->setScript(walk, work);
     if (openStation && !game->world().stations().empty()) game->openStation(game->world().stations().back().id);
     settings.lastWorld = pb::u8string(pb::u8path(dir).filename());
     saveSettingsNow();
@@ -389,6 +393,12 @@ int main(int argc, char** argv) {
   }
   if (game) {
     parts = game->world().scene().partCount();
+    if (walk || work) {
+      const pb::survival::Player& pl = game->world().player();
+      std::printf("player at %.2f %.2f %.2f\n", pl.pos.x, pl.pos.y, pl.pos.z);
+      for (const pb::survival::ItemStack& st : pl.inv.slots)
+        if (!st.empty()) std::printf("  %s x%d\n", rules.item(st.item).id.c_str(), st.count);
+    }
     game->shutdown();
     game.reset();
   }

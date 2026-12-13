@@ -44,6 +44,7 @@ class SurvivalGame {
   void setLook(float yaw, float pitch) { yaw_ = yaw; pitch_ = pitch; }
   void setTimeOfDay(float t);
   void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
+  void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
   void openInventory() { showInventory_ = true; }
   void openStation(std::uint32_t id) { stationWindow_ = id; }
   bool loading() const { return loading_; }
@@ -151,7 +152,7 @@ class SurvivalGame {
   bool loading_ = true;
   float loadTime_ = 0;
   float autosave_ = 0;
-  bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false;
+  bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false, scriptWalk_ = false, scriptWork_ = false;
   float frameTime_ = 0;
 };
 

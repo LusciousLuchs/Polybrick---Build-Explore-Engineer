@@ -5,7 +5,9 @@
 #include <cstdio>
 #include <ctime>
 
+#include "app/Paths.hpp"
 #include "app/SettingsWindow.hpp"
+#include "core/util/Utf8Path.hpp"
 #include "imgui.h"
 #include "rlImGui.hpp"
 
@@ -230,6 +232,7 @@ void SurvivalGame::updateMovement(float dt) {
     jump = IsKeyDown(KEY_SPACE);
     sprintKey = IsKeyDown(KEY_LEFT_SHIFT);
   }
+  if (scriptWalk_) fwd = 1;
   swimming_ = inWater({p.x, p.y + 0.9, p.z});
   sprinting_ = sprintKey && fwd > 0 && pl.needs.stamina > 1 && !swimming_;
   const double speed = swimming_ ? kSwim : sprinting_ ? kSprint : kWalk;
@@ -511,7 +514,7 @@ void SurvivalGame::updateActions(float dt) {
   if (!can.ok && !can.message.empty()) targetWhy_ = can.message;
 
   // Hold the left button to work.
-  const bool workKey = input && IsMouseButtonDown(MOUSE_BUTTON_LEFT) && !buildMode_;
+  const bool workKey = ((input && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) || (scriptWork_ && !pl.dead)) && !buildMode_;
   if (workKey && can.ok && !key.empty() && seconds > 0) {
     if (key != workKey_) {
       workKey_ = key;
@@ -655,11 +658,14 @@ void SurvivalGame::update(float dt) {
     if (IsKeyPressed(KEY_F1)) showHelp_ = !showHelp_;
     if (IsKeyPressed(KEY_F3)) showStats_ = !showStats_;
     if (IsKeyPressed(KEY_F12)) {
+      const std::string dir = u8string(u8path(paths::blueprintDir()).parent_path() / "Screenshots");
+      paths::ensureDir(dir);
       const std::time_t now = std::time(nullptr);
       char name[64];
-      std::strftime(name, sizeof name, "polybrick-%Y%m%d-%H%M%S.png", std::localtime(&now));
-      TakeScreenshot(name);
-      say(std::string("Screenshot saved: ") + name);
+      std::strftime(name, sizeof name, "PolyBrick %Y-%m-%d %H-%M-%S.png", std::localtime(&now));
+      const std::string path = u8string(u8path(dir) / name);
+      TakeScreenshot(path.c_str());
+      say("Screenshot saved to " + path);
     }
   }
 

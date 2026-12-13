@@ -1,7 +1,9 @@
 PolyBrick @VERSION@ - Build. Explore. Engineer.
 by OAB Foundry
 
-This is an early test build: the building editor. Pick a part on the left, click to place it, and build.
+This is an early test build. From the title screen:
+  Survival   a generated world: gather, craft at workstations, build with the parts you make, and stay alive.
+  Creative   the building editor: pick a part on the left, click to place it, and build.
 Press F1 in the game for all the controls.
 
 Needs: Windows 10 or 11 (64-bit) and a graphics card with Vulkan 1.3 and up-to-date drivers.
@@ -9,6 +11,7 @@ On Linux: install with PolyBrick-@VERSION@-linux.run (it runs the game with Wine
 Steam as a non-Steam game and run it with Proton.
 
 Where your things are
+  Survival worlds:      Documents\PolyBrick\Worlds  (one folder per world)
   Builds and autosave:  Documents\PolyBrick\Blueprints
   Screenshots (F12):    Documents\PolyBrick\Screenshots
   Settings and log:     %APPDATA%\PolyBrick  (settings.json, polybrick.log)
