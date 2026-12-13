@@ -76,7 +76,8 @@ def part_data(p):
         "mesh": f"art/bricks/export/obj/{p['name']}.obj",
         "mesh_far": f"art/bricks/export/obj_lod/{p['name']}.obj",
         "mass_g": mass,
-        "materials": ["pb:abs", "pb:abs_clear"],
+        # Plastic first (the default). Survival players make parts from what they have: wood, stone, clay, metal.
+        "materials": ["pb:abs", "pb:abs_clear", "pb:wood", "pb:stone", "pb:fired_clay", "pb:copper", "pb:bronze"],
         "colors": "pb:standard",
         "strength": 1,
         "cost": {"inputs": [{"item": "pb:plastic", "grams": mass}]},

@@ -76,6 +76,9 @@ struct MaterialDef {
   std::string id, name;
   float density = 1, friction = 0.4f, strength = 1;
   float roughness = 0.3f, metallic = 0, opacity = 1;
+  // Natural materials (wood, stone, metal) show their own colour and can't be painted.
+  bool paintable = true;
+  std::uint8_t r = 200, g = 200, b = 200;
 };
 
 struct PaletteDef {

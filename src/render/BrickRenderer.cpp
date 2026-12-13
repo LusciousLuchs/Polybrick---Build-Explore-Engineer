@@ -217,7 +217,11 @@ Color BrickRenderer::colorOf(ColorIndex c, MaterialIndex m) const {
     const ColorDef& cd = lib_->color(c);
     out = {cd.r, cd.g, cd.b, 255};
   }
-  if (m < lib_->materialCount()) out.a = (unsigned char)std::lround(255.0f * lib_->material(m).opacity);
+  if (m < lib_->materialCount()) {
+    const MaterialDef& md = lib_->material(m);
+    if (!md.paintable) out = {md.r, md.g, md.b, 255};
+    out.a = (unsigned char)std::lround(255.0f * md.opacity);
+  }
   return out;
 }
 

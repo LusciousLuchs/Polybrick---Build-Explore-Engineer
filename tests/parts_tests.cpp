@@ -34,7 +34,11 @@ static void testPack() {
   CHECK(ok);
   CHECK(lib.partCount() == 41);
   CHECK(lib.colorCount() >= 16);
-  CHECK(lib.materialCount() == 2);
+  CHECK(lib.materialCount() == 7);
+  // Natural materials show their own colour and can't be painted; plastic can.
+  CHECK(lib.material(lib.findMaterial("pb:abs")).paintable);
+  CHECK(!lib.material(lib.findMaterial("pb:wood")).paintable);
+  CHECK(lib.material(lib.findMaterial("pb:copper")).r > lib.material(lib.findMaterial("pb:copper")).b);
   CHECK(lib.findPart("pb:brick_2x4") != kNoPart);
   CHECK(lib.findPart("pb:nope") == kNoPart);
   ConnTypeIndex stud = lib.findConnectorType("pb:stud"), anti = lib.findConnectorType("pb:anti_stud");

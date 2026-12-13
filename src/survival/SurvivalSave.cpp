@@ -1,0 +1,368 @@
+// Saving and loading survival worlds. A world is a folder:
+//   world.json    settings, time, the player, workstations, harvested features
+//   terrain.json  dug and placed terrain cells
+//   build.pbb     the player's constructions (a blueprint)
+// Files are written to a temporary name and renamed, so a crash mid-save leaves the last good save.
+#include <cmath>
+#include <filesystem>
+#include <fstream>
+#include <sstream>
+
+#include "core/blueprint/Blueprint.hpp"
+#include "core/util/Json.hpp"
+#include "core/util/Utf8Path.hpp"
+#include "survival/SurvivalWorld.hpp"
+
+namespace pb::survival {
+
+namespace fs = std::filesystem;
+
+namespace {
+
+bool writeFile(const std::string& path, const std::string& text, std::string& errors) {
+  const fs::path p = u8path(path), tmp = u8path(path + ".tmp");
+  {
+    std::ofstream f(tmp, std::ios::binary);
+    if (!f) {
+      errors += "can't write " + path + "\n";
+      return false;
+    }
+    f << text;
+    if (!f.flush()) {
+      errors += "can't write " + path + " (disk full?)\n";
+      return false;
+    }
+  }
+  std::error_code ec;
+  fs::rename(tmp, p, ec);
+  if (ec) {
+    fs::remove(p, ec);
+    fs::rename(tmp, p, ec);
+  }
+  if (ec) {
+    errors += "can't replace " + path + ": " + ec.message() + "\n";
+    return false;
+  }
+  return true;
+}
+
+void writeVec(json::Writer& w, DVec3 v) {
+  w.beginArray().value(v.x).value(v.y).value(v.z).endArray();
+}
+
+DVec3 readVec(const json::Value& v, DVec3 def = {}) {
+  if (!v.isArray() || v.size() != 3) return def;
+  return {v.at(0).asNumber(), v.at(1).asNumber(), v.at(2).asNumber()};
+}
+
+void writeJobs(json::Writer& w, const Rules& rules, const std::deque<Job>& q) {
+  w.beginArray();
+  for (const Job& j : q)
+    w.beginObject().key("process").value(rules.process(j.process).id).key("batches").value(j.batches)
+        .key("progress").value(double(j.progress)).endObject();
+  w.endArray();
+}
+
+void readJobs(const json::Value& v, const Rules& rules, std::deque<Job>& q, std::string& warnings) {
+  for (json::Value j : v.items()) {
+    const ProcessIndex p = rules.findProcess(j.str("process"));
+    if (p >= rules.processes().size()) {
+      warnings += "a queued job for unknown process " + j.str("process") + " was dropped\n";
+      continue;
+    }
+    q.push_back({p, int(std::max<std::int64_t>(1, j.integer("batches", 1))), float(j.number("progress", 0))});
+  }
+}
+
+void writeTray(json::Writer& w, const Rules& rules, const Tray& t) {
+  w.beginObject().key("items").beginArray();
+  for (auto& [i, n] : t.items) w.beginArray().value(rules.item(i).id).value(n).endArray();
+  w.endArray().key("parts").beginArray();
+  for (auto& [k, n] : t.parts)
+    w.beginArray().value(rules.parts().part(k.first).id).value(rules.parts().material(k.second).id).value(n).endArray();
+  w.endArray().endObject();
+}
+
+void readTray(const json::Value& v, const Rules& rules, Tray& t) {
+  for (json::Value e : v.get("items").items()) {
+    const ItemIndex i = rules.findItem(std::string(e.at(0).asString()));
+    if (i != kNoItem) t.items[i] += int(e.at(1).asInt());
+  }
+  for (json::Value e : v.get("parts").items()) {
+    const PartIndex p = rules.parts().findPart(e.at(0).asString());
+    const MaterialIndex m = rules.parts().findMaterial(e.at(1).asString());
+    if (p != kNoPart && m != kNone16) t.parts[{p, m}] += int(e.at(2).asInt());
+  }
+}
+
+void writeSettings(json::Writer& w, const world::WorldSettings& g) {
+  w.beginObject()
+      .key("seed").value(std::to_string(g.seed))
+      .key("sizeKm").value(g.sizeKm)
+      .key("resourceAbundance").value(double(g.resourceAbundance))
+      .key("vegetation").value(double(g.vegetation))
+      .key("mountains").value(double(g.mountains))
+      .key("landAmount").value(double(g.landAmount))
+      .key("generatorVersion").value(g.generatorVersion)
+      .endObject();
+}
+
+world::WorldSettings readSettings(const json::Value& v) {
+  world::WorldSettings g;
+  g.seed = std::strtoull(v.str("seed", "1").c_str(), nullptr, 10);
+  g.sizeKm = int(v.integer("sizeKm", 4));
+  g.resourceAbundance = float(v.number("resourceAbundance", 1));
+  g.vegetation = float(v.number("vegetation", 1));
+  g.mountains = float(v.number("mountains", 1));
+  g.landAmount = float(v.number("landAmount", 0.5));
+  g.generatorVersion = int(v.integer("generatorVersion", world::kGeneratorVersion));
+  return g;
+}
+
+}  // namespace
+
+bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
+  std::error_code ec;
+  fs::create_directories(u8path(dir), ec);
+  if (ec) {
+    errors += "can't create " + dir + ": " + ec.message() + "\n";
+    return false;
+  }
+
+  json::Writer w;
+  w.beginObject()
+      .key("format").value("polybrick.world")
+      .key("version").value(kWorldFormatVersion)
+      .key("name").value(info_.name)
+      .key("created").value(info_.created)
+      .key("game").value(info_.game)
+      .newline().key("generator");
+  writeSettings(w, info_.gen);
+  w.key("difficulty").value(difficultyId(info_.difficulty))
+      .key("dayMinutes").value(double(info_.dayMinutes))
+      .key("time").value(time_)
+      .key("rolls").value(std::to_string(rolls_))
+      .newline().key("player").beginObject();
+  w.key("pos");
+  writeVec(w, player_.pos);
+  w.key("spawn");
+  writeVec(w, player_.spawn);
+  w.key("yaw").value(double(player_.yaw)).key("pitch").value(double(player_.pitch))
+      .key("hotbar").value(player_.hotbar)
+      .key("needs").beginObject()
+      .key("health").value(double(player_.needs.health))
+      .key("hunger").value(double(player_.needs.hunger))
+      .key("thirst").value(double(player_.needs.thirst))
+      .key("stamina").value(double(player_.needs.stamina))
+      .key("warmth").value(double(player_.needs.warmth))
+      .endObject()
+      .key("dead").value(player_.dead)
+      .newline().key("slots").beginArray();
+  for (const ItemStack& s : player_.inv.slots) {
+    if (s.empty()) w.raw("null");
+    else w.beginArray().value(rules_.item(s.item).id).value(s.count).value(double(s.durability)).endArray();
+  }
+  w.endArray().newline().key("parts").beginArray();
+  for (auto& [k, n] : player_.inv.parts)
+    w.beginArray().value(rules_.parts().part(k.first).id).value(rules_.parts().material(k.second).id).value(n).endArray();
+  w.endArray().key("handQueue");
+  writeJobs(w, rules_, player_.handQueue);
+  w.key("handOutput");
+  writeTray(w, rules_, player_.handOutput);
+  w.endObject();
+
+  w.newline().key("stations").beginArray();
+  for (const Station& s : stations_) {
+    w.newline().beginObject()
+        .key("id").value(std::int64_t(s.id))
+        .key("station").value(rules_.station(s.def).id)
+        .key("cell").beginArray().value(s.cell.x).value(s.cell.y).value(s.cell.z).endArray()
+        .key("rot").value(s.rot)
+        .key("fuel").value(double(s.fuel))
+        .key("lit").value(s.lit)
+        .key("queue");
+    writeJobs(w, rules_, s.queue);
+    w.key("output");
+    writeTray(w, rules_, s.output);
+    w.endObject();
+  }
+  w.endArray().key("nextStation").value(std::int64_t(nextStation_));
+
+  w.newline().key("harvested").beginArray();
+  for (auto& [id, t] : harvested_) w.beginArray().value(std::to_string(id)).value(t).endArray();
+  w.endArray().endObject();
+  bool ok = writeFile(dir + "/world.json", w.text() + "\n", errors);
+
+  // Terrain edits, as flat [x, y, z, material] runs against a table of material ids.
+  json::Writer t;
+  t.beginObject().key("format").value("polybrick.terrain").key("version").value(1).key("materials").beginArray();
+  for (int m = 0; m < world::kMatCount; ++m) t.value(world::matInfo(world::Mat(m)).id);
+  t.endArray().newline().key("cells").beginArray();
+  // Ordered, so the same world saves to the same bytes.
+  std::vector<std::pair<std::uint64_t, world::Mat>> cells;
+  for (auto& [ck, e] : terrain_.edits())
+    for (auto& [k, m] : e) cells.push_back({k, m});
+  std::sort(cells.begin(), cells.end(), [](auto& a, auto& b) {
+    const world::CellPos x = world::cellFromKey(a.first), y = world::cellFromKey(b.first);
+    return std::tie(x.x, x.z, x.y) < std::tie(y.x, y.z, y.y);
+  });
+  int n = 0;
+  for (auto& [k, m] : cells) {
+    const world::CellPos c = world::cellFromKey(k);
+    if (n++ % 8 == 0) t.newline();
+    t.value(c.x).value(c.y).value(c.z).value(int(m));
+  }
+  t.endArray().endObject();
+  ok = writeFile(dir + "/terrain.json", t.text() + "\n", errors) && ok;
+
+  BlueprintMeta meta;
+  meta.name = info_.name;
+  meta.description = "Constructions in a survival world";
+  meta.created = info_.created;
+  Blueprint bp = blueprintFromScene(scene_, {}, meta);
+  bp.game = info_.game.empty() ? bp.game : info_.game;
+  ok = writeFile(dir + "/build.pbb", writeBlueprint(bp, rules_.parts()), errors) && ok;
+  return ok;
+}
+
+bool SurvivalWorld::readInfo(const std::string& dir, WorldInfo& out, double* time, std::string& errors) {
+  json::Document doc;
+  if (!doc.loadFile(dir + "/world.json", errors)) return false;
+  const json::Value r = doc.root();
+  if (r.str("format") != "polybrick.world") {
+    errors += dir + "/world.json: not a PolyBrick world\n";
+    return false;
+  }
+  if (r.integer("version", 0) > kWorldFormatVersion) {
+    errors += dir + "/world.json: saved by a newer version of PolyBrick\n";
+    return false;
+  }
+  out.name = r.str("name", "World");
+  out.created = r.str("created");
+  out.game = r.str("game");
+  out.gen = readSettings(r.get("generator"));
+  if (!difficultyFromId(r.str("difficulty", "normal"), out.difficulty)) out.difficulty = Difficulty::Normal;
+  out.dayMinutes = float(r.number("dayMinutes", 24));
+  if (time) *time = r.number("time", 0);
+  return true;
+}
+
+bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
+  json::Document doc;
+  if (!doc.loadFile(dir + "/world.json", errors)) return false;
+  const json::Value r = doc.root();
+  if (r.str("format") != "polybrick.world" || r.integer("version", 0) > kWorldFormatVersion) {
+    errors += dir + "/world.json: not a world this version can read\n";
+    return false;
+  }
+  // The generator settings must be the ones this world was made with (the constructor took them from readInfo).
+  time_ = r.number("time", 0);
+  rolls_ = std::strtoull(r.str("rolls", "0").c_str(), nullptr, 10);
+
+  const json::Value p = r.get("player");
+  player_ = Player{};
+  player_.inv.setRules(&rules_);
+  player_.pos = readVec(p.get("pos"));
+  player_.spawn = readVec(p.get("spawn"), player_.pos);
+  player_.yaw = float(p.number("yaw", 0));
+  player_.pitch = float(p.number("pitch", 0));
+  player_.hotbar = int(std::clamp<std::int64_t>(p.integer("hotbar", 0), 0, Inventory::kHotbar - 1));
+  const json::Value nd = p.get("needs");
+  player_.needs.health = float(nd.number("health", 100));
+  player_.needs.hunger = float(nd.number("hunger", 100));
+  player_.needs.thirst = float(nd.number("thirst", 100));
+  player_.needs.stamina = float(nd.number("stamina", 100));
+  player_.needs.warmth = float(nd.number("warmth", 100));
+  player_.dead = p.get("dead").asBool(false);
+  std::string warnings;
+  std::size_t i = 0;
+  for (json::Value s : p.get("slots").items()) {
+    if (i >= player_.inv.slots.size()) break;
+    if (s.isArray()) {
+      const ItemIndex it = rules_.findItem(std::string(s.at(0).asString()));
+      if (it != kNoItem)
+        player_.inv.slots[i] = {it, int(s.at(1).asInt(1)), float(s.at(2).asNumber(0))};
+      else
+        warnings += "unknown item " + std::string(s.at(0).asString()) + " was dropped\n";
+    }
+    ++i;
+  }
+  for (json::Value e : p.get("parts").items()) {
+    const PartIndex pi = rules_.parts().findPart(e.at(0).asString());
+    const MaterialIndex m = rules_.parts().findMaterial(e.at(1).asString());
+    if (pi != kNoPart && m != kNone16) player_.inv.addPart(pi, m, int(e.at(2).asInt()));
+  }
+  readJobs(p.get("handQueue"), rules_, player_.handQueue, warnings);
+  readTray(p.get("handOutput"), rules_, player_.handOutput);
+
+  stations_.clear();
+  for (json::Value s : r.get("stations").items()) {
+    Station st;
+    st.id = std::uint32_t(s.integer("id", 0));
+    st.def = rules_.findStation(s.str("station"));
+    if (st.def == kHand || st.id == 0) {
+      warnings += "unknown workstation " + s.str("station") + " was dropped\n";
+      continue;
+    }
+    const json::Value c = s.get("cell");
+    st.cell = {c.at(0).asInt(), c.at(1).asInt(), c.at(2).asInt()};
+    st.rot = int(s.integer("rot", 0)) & 3;
+    st.fuel = float(s.number("fuel", 0));
+    st.lit = s.get("lit").asBool(false) && st.fuel > 0;
+    readJobs(s.get("queue"), rules_, st.queue, warnings);
+    readTray(s.get("output"), rules_, st.output);
+    stations_.push_back(std::move(st));
+  }
+  nextStation_ = std::uint32_t(r.integer("nextStation", 1));
+  for (const Station& s : stations_) nextStation_ = std::max(nextStation_, s.id + 1);
+
+  harvested_.clear();
+  for (json::Value h : r.get("harvested").items())
+    harvested_[std::strtoull(std::string(h.at(0).asString()).c_str(), nullptr, 10)] = h.at(1).asNumber();
+
+  // Terrain.
+  terrain_.clearEdits();
+  json::Document td;
+  std::string terr;
+  if (td.loadFile(dir + "/terrain.json", terr)) {
+    const json::Value tr = td.root();
+    std::vector<world::Mat> table;
+    for (json::Value m : tr.get("materials").items()) {
+      world::Mat mm = world::Mat::Stone;
+      if (!world::matFromId(std::string(m.asString()), mm)) warnings += "unknown terrain material\n";
+      table.push_back(mm);
+    }
+    const json::Value cells = tr.get("cells");
+    for (std::size_t k = 0; k + 3 < cells.size(); k += 4) {
+      const std::int64_t m = cells.at(k + 3).asInt();
+      if (m < 0 || std::size_t(m) >= table.size()) continue;
+      terrain_.setCell(cells.at(k).asInt(), cells.at(k + 1).asInt(), cells.at(k + 2).asInt(), table[std::size_t(m)]);
+    }
+  } else if (fs::exists(u8path(dir + "/terrain.json"))) {
+    errors += terr;
+    return false;
+  }
+
+  // Constructions: added in id order without the "must connect" rule, so every saved part comes back as it was.
+  scene_.clear();
+  if (fs::exists(u8path(dir + "/build.pbb"))) {
+    Blueprint bp;
+    if (!loadBlueprintFile(dir + "/build.pbb", rules_.parts(), bp, errors)) return false;
+    std::sort(bp.parts.begin(), bp.parts.end(), [](auto& a, auto& b) { return a.id < b.id; });
+    PlacementOptions opt;
+    opt.requireConnection = false;
+    PartId maxId = 0;
+    for (const PartInstance& part : bp.parts) {
+      std::string why;
+      if (!scene_.addPart(part, opt, &why)) warnings += "a saved part could not be restored: " + why + "\n";
+      maxId = std::max(maxId, part.id);
+    }
+    scene_.setNextId(std::max(scene_.nextId(), maxId + 1));
+    if (!bp.missing.empty()) warnings += std::to_string(bp.missing.size()) + " parts from missing data packs were dropped\n";
+    scene_.takeEvents();
+  }
+  if (!warnings.empty()) errors += warnings;  // not fatal: the world loaded
+  return true;
+}
+
+}  // namespace pb::survival

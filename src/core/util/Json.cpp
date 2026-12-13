@@ -1,5 +1,7 @@
 #include "core/util/Json.hpp"
 
+#include <charconv>
+
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -175,9 +177,10 @@ Writer& Writer::value(std::int64_t v) {
 Writer& Writer::value(double v) {
   comma();
   if (!std::isfinite(v)) v = 0;
-  char buf[32];
-  std::snprintf(buf, sizeof buf, "%.9g", v);
-  out_ += buf;
+  // The shortest text that reads back as exactly the same double.
+  char buf[40];
+  const auto r = std::to_chars(buf, buf + sizeof buf, v);
+  out_.append(buf, r.ptr);
   needComma_ = true;
   return *this;
 }

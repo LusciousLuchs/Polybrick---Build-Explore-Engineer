@@ -52,7 +52,12 @@
    "mass_g": 0.308,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -133,7 +138,12 @@
    "mass_g": 0.616,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -232,7 +242,12 @@
    "mass_g": 0.924,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -349,7 +364,12 @@
    "mass_g": 1.232,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -502,7 +522,12 @@
    "mass_g": 1.848,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -691,7 +716,12 @@
    "mass_g": 2.464,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -808,7 +838,12 @@
    "mass_g": 1.232,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -961,7 +996,12 @@
    "mass_g": 1.848,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1150,7 +1190,12 @@
    "mass_g": 2.464,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1411,7 +1456,12 @@
    "mass_g": 3.696,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1744,7 +1794,12 @@
    "mass_g": 4.928,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1807,7 +1862,12 @@
    "mass_g": 0.116,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1888,7 +1948,12 @@
    "mass_g": 0.232,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -1987,7 +2052,12 @@
    "mass_g": 0.348,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2104,7 +2174,12 @@
    "mass_g": 0.464,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2257,7 +2332,12 @@
    "mass_g": 0.696,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2446,7 +2526,12 @@
    "mass_g": 0.928,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2563,7 +2648,12 @@
    "mass_g": 0.464,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2716,7 +2806,12 @@
    "mass_g": 0.696,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -2905,7 +3000,12 @@
    "mass_g": 0.928,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -3166,7 +3266,12 @@
    "mass_g": 1.392,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -3499,7 +3604,12 @@
    "mass_g": 1.856,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -3832,7 +3942,12 @@
    "mass_g": 1.856,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -4309,7 +4424,12 @@
    "mass_g": 2.784,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -4930,7 +5050,12 @@
    "mass_g": 3.712,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -5623,7 +5748,12 @@
    "mass_g": 4.176,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -6532,7 +6662,12 @@
    "mass_g": 5.568,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -7729,7 +7864,12 @@
    "mass_g": 7.424,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -7785,7 +7925,12 @@
    "mass_g": 0.096,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -7850,7 +7995,12 @@
    "mass_g": 0.192,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -7933,7 +8083,12 @@
    "mass_g": 0.384,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8016,7 +8171,12 @@
    "mass_g": 0.384,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8135,7 +8295,12 @@
    "mass_g": 0.768,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8209,7 +8374,12 @@
    "mass_g": 0.596,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8310,7 +8480,12 @@
    "mass_g": 1.192,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8465,7 +8640,12 @@
    "mass_g": 2.384,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8548,7 +8728,12 @@
    "mass_g": 0.884,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8667,7 +8852,12 @@
    "mass_g": 1.768,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8822,7 +9012,12 @@
    "mass_g": 2.384,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -8903,7 +9098,12 @@
    "mass_g": 2.92,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,
@@ -9020,7 +9220,12 @@
    "mass_g": 5.84,
    "materials": [
     "pb:abs",
-    "pb:abs_clear"
+    "pb:abs_clear",
+    "pb:wood",
+    "pb:stone",
+    "pb:fired_clay",
+    "pb:copper",
+    "pb:bronze"
    ],
    "colors": "pb:standard",
    "strength": 1,

@@ -173,6 +173,15 @@ bool PartLibrary::loadMaterials(const std::string& path, std::string& errors) {
     md.roughness = float(r.number("roughness", 0.3));
     md.metallic = float(r.number("metallic", 0));
     md.opacity = float(r.number("opacity", 1));
+    md.paintable = m.get("paintable").asBool(true);
+    std::int64_t rgb[3] = {200, 200, 200};
+    if (m.get("color").exists() && !m.get("color").ints(rgb, 3)) {
+      errors += path + ": material " + md.id + ": color must be [r, g, b]\n";
+      ok = false;
+    }
+    md.r = std::uint8_t(std::clamp<std::int64_t>(rgb[0], 0, 255));
+    md.g = std::uint8_t(std::clamp<std::int64_t>(rgb[1], 0, 255));
+    md.b = std::uint8_t(std::clamp<std::int64_t>(rgb[2], 0, 255));
     if (md.id.empty() || materialIds_.count(md.id)) {
       errors += path + ": material with a missing or repeated id \"" + md.id + "\"\n";
       ok = false;

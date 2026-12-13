@@ -39,6 +39,11 @@ target_link_libraries(pb_net PUBLIC pb_core)
 add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Terrain.cpp)
 target_link_libraries(pb_world PUBLIC pb_core)
 
+# pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
+add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp
+  src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp)
+target_link_libraries(pb_survival PUBLIC pb_world)
+
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.
 add_library(pb_editor STATIC src/editor/Placer.cpp src/app/Settings.cpp src/app/Paths.cpp src/app/Updater.cpp)
 target_link_libraries(pb_editor PUBLIC pb_net)
@@ -94,6 +99,10 @@ if(POLYBRICK_BUILD_TESTS)
   add_executable(placer_tests tests/placer_tests.cpp)
   target_link_libraries(placer_tests PRIVATE pb_editor)
   add_test(NAME placer_tests COMMAND placer_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(survival_tests tests/survival_tests.cpp)
+  target_link_libraries(survival_tests PRIVATE pb_survival pb_editor)
+  add_test(NAME survival_tests COMMAND survival_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
   add_executable(world_tests tests/world_tests.cpp)
   target_link_libraries(world_tests PRIVATE pb_world pb_editor)

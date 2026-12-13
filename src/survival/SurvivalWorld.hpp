@@ -1,0 +1,218 @@
+// A survival world: terrain, natural features, the player's builds, workstations, the player, and time. Every change
+// a player can make is an action here that checks the rules and says why it was refused, so the game client (and,
+// later, a server) can't step outside them. No rendering, no input.
+//
+// Units: player positions in metres (feet at y); terrain cells as in world::Terrain; parts in ticks.
+#pragma once
+
+#include <deque>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "core/assembly/Scene.hpp"
+#include "survival/Inventory.hpp"
+#include "survival/Needs.hpp"
+#include "survival/Rules.hpp"
+#include "world/Terrain.hpp"
+
+namespace pb::survival {
+
+inline constexpr int kWorldFormatVersion = 1;
+
+struct WorldInfo {
+  std::string name = "New world";
+  std::string created;            // ISO date, from the client
+  std::string game;               // game version that last saved it
+  world::WorldSettings gen;
+  Difficulty difficulty = Difficulty::Normal;
+  float dayMinutes = 24;          // real minutes per day
+};
+
+struct Result {
+  bool ok = false;
+  std::string message;            // why not, or what happened
+  static Result yes(std::string m = {}) { return {true, std::move(m)}; }
+  static Result no(std::string m) { return {false, std::move(m)}; }
+};
+
+struct Job {
+  ProcessIndex process = 0;
+  int batches = 1;                // left, including the one in progress
+  float progress = 0;             // seconds into the current batch
+};
+
+// Finished goods waiting to be collected.
+struct Tray {
+  std::map<ItemIndex, int> items;
+  std::map<PartKey, int> parts;
+  bool empty() const { return items.empty() && parts.empty(); }
+};
+
+struct Station {
+  std::uint32_t id = 0;
+  StationIndex def = 0;
+  world::CellPos cell;            // the footprint's lowest corner
+  int rot = 0;                    // quarter turns
+  float fuel = 0;                 // seconds left
+  bool lit = false;
+  std::deque<Job> queue;
+  Tray output;
+};
+
+struct Player {
+  DVec3 pos;                      // metres, at the feet
+  float yaw = 0, pitch = 0;
+  DVec3 spawn;
+  Needs needs;
+  Inventory inv;
+  int hotbar = 0;
+  std::deque<Job> handQueue;
+  Tray handOutput;                // hand-made things that didn't fit in the pack
+  bool dead = false;
+};
+
+// What the client reports about the player each frame.
+struct Activity {
+  bool sprinting = false, working = false, swimming = false;
+};
+
+class SurvivalWorld {
+ public:
+  static constexpr float kReach = 5.0f;       // metres: how far you can work
+  static constexpr float kPlayerWidth = 0.6f, kPlayerHeight = 1.8f;
+  static constexpr int kMaxQueue = 8;
+
+  SurvivalWorld(const Rules& rules, const world::FeatureLibrary& features, WorldInfo info);
+  SurvivalWorld(const SurvivalWorld&) = delete;
+  SurvivalWorld& operator=(const SurvivalWorld&) = delete;
+
+  // A new world: the player stands at the spawn point, at morning.
+  void startNew();
+
+  const Rules& rules() const { return rules_; }
+  const world::FeatureLibrary& featureLibrary() const { return features_; }
+  const WorldInfo& info() const { return info_; }
+  const world::WorldGen& gen() const { return gen_; }
+  world::Terrain& terrain() { return terrain_; }
+  const world::Terrain& terrain() const { return terrain_; }
+  Scene& scene() { return scene_; }
+  const Scene& scene() const { return scene_; }
+  Player& player() { return player_; }
+  const Player& player() const { return player_; }
+  const std::vector<Station>& stations() const { return stations_; }
+  const Station* station(std::uint32_t id) const;
+
+  // ---- Time and climate ----
+  double time() const { return time_; }               // seconds since the world began
+  void setTime(double t) { time_ = t; }
+  double daySeconds() const { return double(info_.dayMinutes) * 60.0; }
+  float timeOfDay() const;                            // 0..1, 0.5 = noon
+  int day() const;                                    // 1, 2, ...
+  float sunHeight() const;                            // -1..1 (sine of the sun's elevation)
+  float airTemperature(DVec3 posM) const;
+  float fireWarmth(DVec3 posM) const;                 // from lit stations nearby
+
+  void tick(float dt, const Activity& act);
+  void respawn();
+
+  // ---- Natural features ----
+  bool featureAvailable(const world::Feature& f) const;
+  // Features of a chunk that are standing (not harvested, or grown back).
+  void standingFeatures(std::int64_t cx, std::int64_t cz, std::vector<world::Feature>& out) const;
+  bool findFeature(std::uint64_t id, world::Feature& out) const;
+  // Can the player harvest it now, and how long does it take?
+  Result canHarvest(std::uint64_t featureId, float* seconds = nullptr) const;
+  Result harvest(std::uint64_t featureId);
+
+  // ---- Terrain ----
+  Result canDig(world::CellPos c, float* seconds = nullptr) const;
+  Result dig(world::CellPos c);
+  Result canPlaceTerrain(world::CellPos c, int slot) const;
+  Result placeTerrain(world::CellPos c, int slot);
+  bool waterAt(DVec3 posM) const;
+
+  // ---- Stations ----
+  // The cells a station would cover.
+  void stationBox(StationIndex def, world::CellPos cell, int rot, world::CellPos& lo, world::CellPos& hi) const;
+  Result canPlaceStation(int slot, world::CellPos cell, int rot) const;
+  Result placeStation(int slot, world::CellPos cell, int rot);
+  Result pickUpStation(std::uint32_t id);
+  Result addFuel(std::uint32_t id, int slot, int count);
+  Result setLit(std::uint32_t id, bool lit);
+  Result takeOutput(std::uint32_t id);               // 0 = the hand tray
+  // A station hit along a ray (metres), nearest first.
+  bool raycastStation(DVec3 originM, DVec3 dirM, double maxM, std::uint32_t& id, double& t) const;
+  // Is a lit station of kind `def` within `radius` metres of `posM`?
+  bool litNearby(StationIndex def, DVec3 posM, float radius) const;
+  DVec3 stationCenter(const Station& s) const;
+
+  // ---- Crafting ----
+  // Why a process can or can't be queued at `owner` (0 = by hand) right now; `maxBatches` is how many you could afford.
+  Result canQueue(std::uint32_t owner, ProcessIndex p, int batches, int* maxBatches = nullptr) const;
+  Result queue(std::uint32_t owner, ProcessIndex p, int batches);
+  Result cancel(std::uint32_t owner, std::size_t jobIndex);
+  const std::deque<Job>* jobs(std::uint32_t owner) const;
+  // Is the station working right now (fuelled, and its helper station lit)?
+  bool stationWorking(const Station& s, std::string* why = nullptr) const;
+
+  // ---- Eating and drinking ----
+  Result consume(int slot);
+  Result drinkWater();                                 // from water within reach
+  Result fillPot(int slot);
+
+  // ---- Building ----
+  Result canPlacePart(const PartInstance& p) const;
+  Result placePart(PartInstance p);                    // takes the part from the bin; p.id is assigned
+  Result dismantle(PartId id);
+
+  // ---- Saving ----
+  // A world is a folder: world.json, terrain.json and build.pbb.
+  bool save(const std::string& dir, std::string& errors);
+  bool load(const std::string& dir, std::string& errors);
+  static bool readInfo(const std::string& dir, WorldInfo& out, double* time, std::string& errors);
+
+  // The ground parts stand on: terrain plus stations (solid, no studs).
+  const Ground& ground() const { return ground_; }
+
+ private:
+  class WorldGround : public Ground {
+   public:
+    explicit WorldGround(const SurvivalWorld& w) : w_(w) {}
+    bool intersects(const TickBox& box) const override;
+    bool studAt(IVec3 pos) const override { return w_.terrain_.studAt(pos); }
+    void studsNear(const TickBox& box, const std::function<void(IVec3)>& f) const override {
+      w_.terrain_.studsNear(box, f);
+    }
+    bool raycast(DVec3 origin, DVec3 dir, double maxT, double& t, Dir& face) const override;
+
+   private:
+    const SurvivalWorld& w_;
+  };
+
+  Station* stationMut(std::uint32_t id);
+  bool cellBlocked(world::CellPos c, bool checkPlayer, std::string* why) const;
+  bool boxHitsStation(const TickBox& ticks, std::uint32_t except = 0) const;
+  TickBox stationTicks(const Station& s) const;
+  bool inReach(DVec3 posM) const;
+  void advance(std::deque<Job>& q, Tray& out, float dt, bool working, bool toPack);
+  float wearAmount() const { return difficultyRules(info_.difficulty).toolWear; }
+  std::uint64_t rollSeed(std::uint64_t a, std::uint64_t b) const;
+
+  const Rules& rules_;
+  const world::FeatureLibrary& features_;
+  WorldInfo info_;
+  world::WorldGen gen_;
+  world::Terrain terrain_;
+  WorldGround ground_;
+  Scene scene_;
+  Player player_;
+  std::vector<Station> stations_;
+  std::uint32_t nextStation_ = 1;
+  std::unordered_map<std::uint64_t, double> harvested_;  // feature id -> time it was harvested
+  double time_ = 0;
+  std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls
+};
+
+}  // namespace pb::survival

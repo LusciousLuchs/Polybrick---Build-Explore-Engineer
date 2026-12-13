@@ -1,0 +1,25 @@
+{
+  "format": "polybrick.stations", "version": 1,
+  "comment": "Workstations. Each is placed from its item and picked back up into it. footprint: cells wide, deep and tall (one cell is a stud across and a plate tall). fuel: it needs burning fuel to work. warmth: degrees C it adds within radius metres while lit. needsNearby: another station that must be lit within radius metres. light: lamp colour while lit.",
+  "stations": [
+    {"id": "pb:workbench", "name": "Workbench", "item": "pb:workbench", "footprint": [5, 3, 7],
+     "models": [{"mesh": "art/nature/models/station_workbench.obj", "color": [176, 130, 84]},
+                {"mesh": "art/nature/models/station_workbench_tools.obj", "color": [138, 138, 142]}]},
+    {"id": "pb:stoneworking_bench", "name": "Stoneworking bench", "item": "pb:stoneworking_bench", "footprint": [4, 4, 7],
+     "models": [{"mesh": "art/nature/models/station_stonebench.obj", "color": [146, 144, 140]},
+                {"mesh": "art/nature/models/station_stonebench_wood.obj", "color": [150, 112, 70]}]},
+    {"id": "pb:campfire", "name": "Campfire", "item": "pb:campfire", "footprint": [3, 3, 3], "fuel": true,
+     "warmth": 18, "radius": 4, "light": [255, 150, 70],
+     "models": [{"mesh": "art/nature/models/station_campfire_stones.obj", "color": [126, 126, 130]},
+                {"mesh": "art/nature/models/station_campfire_logs.obj", "color": [112, 78, 52]}],
+     "modelsLit": [{"mesh": "art/nature/models/station_campfire_flame.obj", "color": [255, 150, 50]}]},
+    {"id": "pb:furnace", "name": "Furnace", "item": "pb:furnace", "footprint": [3, 3, 12], "fuel": true,
+     "warmth": 10, "radius": 3, "light": [255, 120, 60],
+     "models": [{"mesh": "art/nature/models/station_furnace.obj", "color": [170, 100, 70]}],
+     "modelsLit": [{"mesh": "art/nature/models/station_furnace_glow.obj", "color": [255, 130, 40]}]},
+    {"id": "pb:casting_station", "name": "Casting station", "item": "pb:casting_station", "footprint": [4, 3, 6],
+     "needsNearby": "pb:furnace", "radius": 4,
+     "models": [{"mesh": "art/nature/models/station_casting.obj", "color": [120, 110, 100]},
+                {"mesh": "art/nature/models/station_casting_molds.obj", "color": [178, 112, 82]}]}
+  ]
+}
