@@ -52,10 +52,25 @@ add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
 target_link_libraries(pb_net PUBLIC pb_core)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.
-add_library(pb_editor STATIC src/editor/Placer.cpp src/app/Settings.cpp src/app/Paths.cpp)
+add_library(pb_editor STATIC src/editor/Placer.cpp src/app/Settings.cpp src/app/Paths.cpp src/app/Updater.cpp)
 target_link_libraries(pb_editor PUBLIC pb_net)
 if(WIN32)
-  target_link_libraries(pb_editor PUBLIC shell32)
+  target_link_libraries(pb_editor PUBLIC shell32 winhttp bcrypt)
+endif()
+
+# The game (Windows only: Foundry's renderer is Windows/Vulkan).
+set(PB_VERSION ${PROJECT_VERSION} CACHE STRING "Version shown in game and used by the updater")
+if(WIN32 AND TARGET foundry_imgui)
+  add_executable(polybrick WIN32
+    src/app/main.cpp
+    src/editor/Editor.cpp
+    src/render/BrickRenderer.cpp)
+  target_include_directories(polybrick PRIVATE external/foundry/examples)
+  target_compile_definitions(polybrick PRIVATE PB_VERSION="${PB_VERSION}")
+  target_link_libraries(polybrick PRIVATE pb_editor foundry_imgui foundry_scene)
+  if(MINGW)
+    target_link_options(polybrick PRIVATE -static -mwindows)
+  endif()
 endif()
 
 if(POLYBRICK_BUILD_TESTS)

@@ -5,6 +5,7 @@
 
 #include "TestMain.hpp"
 #include "app/Settings.hpp"
+#include "app/Updater.hpp"
 #include "editor/Placer.hpp"
 
 using namespace pb;
@@ -155,6 +156,29 @@ static void testSettings() {
   CHECK(r.fov == Settings{}.fov);
 }
 
+static void testUpdater() {
+  CHECK(compareVersions("0.1.0", "0.1.0") == 0);
+  CHECK(compareVersions("v0.1.0", "0.1") == 0);
+  CHECK(compareVersions("0.2.0", "0.1.9") == 1);
+  CHECK(compareVersions("0.10.0", "0.9.0") == 1);
+  CHECK(compareVersions("1.0.0-beta", "1.0.0") == -1);
+  CHECK(compareVersions("1.0.0", "1.0.0-rc1") == 1);
+  CHECK(compareVersions("0.1.1", "0.1.0+build5") == 1);
+
+  const std::string json = R"({"tag_name": "v0.2.0", "html_url": "https://example.invalid/r", "body": "Notes",
+    "assets": [
+      {"name": "PolyBrick-0.2.0-setup.exe", "browser_download_url": "https://example.invalid/setup.exe"},
+      {"name": "PolyBrick-0.2.0-windows.zip", "browser_download_url": "https://example.invalid/w.zip"},
+      {"name": "PolyBrick-0.2.0-windows.zip.sha256", "browser_download_url": "https://example.invalid/w.zip.sha256"}]})";
+  ReleaseInfo r;
+  std::string err;
+  CHECK(parseRelease(json, r, err));
+  CHECK(r.version == "0.2.0" && r.zipUrl == "https://example.invalid/w.zip" && r.zipName == "PolyBrick-0.2.0-windows.zip");
+  CHECK(r.shaUrl == "https://example.invalid/w.zip.sha256" && r.notes == "Notes");
+  CHECK(!parseRelease(R"({"tag_name": "v0.2.0", "assets": []})", r, err));
+  CHECK(!parseRelease("{oops", r, err));
+}
+
 int main() {
   std::string errors;
   if (!g_lib.loadPack("data", errors)) {
@@ -165,5 +189,6 @@ int main() {
   testTurnAndLeadCycle();
   testBlockedAndGroups();
   testSettings();
+  testUpdater();
   return testResult();
 }
