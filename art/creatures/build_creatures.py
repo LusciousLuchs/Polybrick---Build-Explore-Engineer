@@ -1,0 +1,646 @@
+"""Builds PolyBrick's wild animals: brick-built creatures in moving parts.
+
+    blender -b -P art/creatures/build_creatures.py
+
+Writes art/creatures/creatures.blend (every animal, its parts parented to its body with their origins on the joints,
+so you can pose them in Blender), and for the game:
+  models/<animal>_<part>_<group>.obj   one mesh per part and colour group, in the animal's own space
+  models_far/<animal>_<group>.obj      the whole animal per colour group, without studs, for far away
+  models/<animal>.rig.json             the parts, their joints, roles and colours (read by the game)
+  glb/<animal>.glb                     the posable animal for viewers
+  renders/creatures.png                a lineup
+
+Every animal is made of lattice cells, like the nature models (art/nature/build_nature.py): a cell is one stud across
+and one plate tall, scaled by the animal's `scale` (a rabbit is built from small bricks, an elephant from full-size
+ones). Cells are (x, y, z): x across (left is negative), y up in plates, z forward (the animal faces +Z), x and z in
+studs. The game animates the parts procedurally: legs swing about their hips, the head and neck nod, tails sway.
+"""
+import bpy, bmesh, json, math, os, random
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+MODELS = os.path.join(HERE, "models")
+MODELS_FAR = os.path.join(HERE, "models_far")
+GLB = os.path.join(HERE, "glb")
+RENDERS = os.path.join(HERE, "renders")
+for d in (MODELS, MODELS_FAR, GLB, RENDERS):
+    os.makedirs(d, exist_ok=True)
+
+CELL, PLATE = 0.30, 0.12           # metres at scale 1
+STUD_R, STUD_H, STUD_SIDES = 0.09, 0.064, 8
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+scene.unit_settings.system = 'METRIC'
+
+
+# ---------------------------------------------------------------- cell shapes
+
+def box(x0, y0, z0, nx, ny, nz):
+    return {(x, y, z) for x in range(x0, x0 + nx) for y in range(y0, y0 + ny) for z in range(z0, z0 + nz)}
+
+
+def mirror(cells):
+    """The same cells on the other side of x = 0 (cell x covers x..x+1, so it mirrors to -x-1)."""
+    return {(-x - 1, y, z) for (x, y, z) in cells}
+
+
+def sym(cells):
+    return cells | mirror(cells)
+
+
+class Part:
+    def __init__(self, name, role, pivot, groups, parent="body", **extra):
+        self.name, self.role, self.pivot, self.parent = name, role, pivot, parent
+        self.groups = {g: set(c) for g, c in groups.items() if c}   # group -> cells
+        self.extra = extra                                          # phase, side, front, axis, leaderOnly
+
+    def cells(self):
+        out = set()
+        for c in self.groups.values():
+            out |= c
+        return out
+
+
+def paint(groups, group, cells):
+    """Moves `cells` (where present) from any group of a part into `group`."""
+    cells = set(cells)
+    moved = set()
+    for g in list(groups):
+        if g == group:
+            continue
+        hit = groups[g] & cells
+        groups[g] -= hit
+        moved |= hit
+    groups.setdefault(group, set())
+    groups[group] |= moved
+
+
+def leg_set(xs, zs, height, width, front_z, groups_fn, phases, axis="x"):
+    """Four legs: xs = (left x, right x) of each leg's first column, zs = (front z, back z)."""
+    parts = []
+    names = [("leg_fl", xs[0], zs[0], True, -1), ("leg_fr", xs[1], zs[0], True, 1),
+             ("leg_bl", xs[0], zs[1], False, -1), ("leg_br", xs[1], zs[1], False, 1)]
+    for (name, x, z, front, side), phase in zip(names, phases):
+        cells = box(x, 0, z, width, height, width)
+        parts.append(Part(name, "leg", (x + width / 2, height, z + width / 2), groups_fn(cells),
+                          phase=phase, side=side, front=front, axis=axis))
+    return parts
+
+
+def hooves(cells, h=1, group="dark"):
+    g = {"fur": set(cells), group: {c for c in cells if c[1] < h}}
+    g["fur"] -= g[group]
+    return g
+
+
+# ---------------------------------------------------------------- the animals
+# Each returns (scale, parts, colours, gait). Colours are per group; the game reads them from the rig.
+
+TROT = (0.0, 0.5, 0.5, 0.0)
+
+
+def rabbit():
+    body = box(-1, 2, -2, 2, 4, 4) | box(-1, 6, -2, 2, 1, 3)
+    head = box(-1, 5, 2, 2, 3, 2)
+    ears = box(-1, 8, 2, 1, 5, 1) | box(0, 8, 2, 1, 4, 1)
+    eyes = {(-1, 7, 3), (0, 7, 3)}
+    belly = {c for c in body if c[1] == 2}
+    parts = [
+        Part("body", "body", (0, 4, 0), {"fur": body - belly, "light": belly}, parent=None),
+        Part("head", "head", (0, 6, 2), {"fur": (head - eyes) | ears, "eyes": eyes, "pink": {(-1, 5, 3), (0, 5, 3)} & head}),
+        Part("tail", "tail", (0, 5, -2), {"white": box(-1, 5, -3, 2, 2, 1)}),
+    ]
+    legs = leg_set((-1, 0), (1, -2), 2, 1, 1, lambda c: {"fur": c}, (0.0, 0.08, 0.5, 0.58))
+    for p in legs:
+        if not p.extra["front"]:   # big hind feet
+            p.groups["fur"] |= box(int(p.pivot[0] - 0.5), 0, -2, 1, 1, 2)
+    parts += legs
+    paint(parts[1].groups, "pink", {(-1, 5, 3), (0, 5, 3)})
+    return 0.35, parts, {"fur": "#9a8068", "light": "#d8ccbc", "eyes": "#1a1414", "pink": "#d89a98", "white": "#f0ece6"}, "hop"
+
+
+def fox():
+    LH = 5
+    body = box(-1, LH, -3, 2, 4, 6)
+    chest = {c for c in body if c[1] == LH or (c[2] >= 2 and c[1] <= LH + 1)}
+    head = box(-1, LH + 3, 3, 2, 3, 2) | box(-1, LH + 3, 5, 2, 2, 1)
+    ears = {(-1, LH + 6, 3), (-1, LH + 7, 3), (0, LH + 6, 3), (0, LH + 7, 3)}
+    eyes = {(-1, LH + 5, 4), (0, LH + 5, 4)}
+    nose = {(-1, LH + 4, 5), (0, LH + 4, 5)}
+    muzzle = {(-1, LH + 3, 5), (0, LH + 3, 5), (-1, LH + 3, 4), (0, LH + 3, 4)}
+    tail = box(-1, LH + 1, -5, 2, 3, 2) | box(-1, LH, -7, 2, 3, 2)
+    tip = {c for c in tail if c[2] == -7}
+    parts = [
+        Part("body", "body", (0, LH + 2, 0), {"fur": body - chest, "white": chest}, parent=None),
+        Part("head", "head", (0, LH + 3, 3), {"fur": head - eyes - nose - muzzle | ears, "eyes": eyes, "dark": nose,
+                                               "white": muzzle - nose}),
+        Part("tail", "tail", (0, LH + 2, -3), {"fur": tail - tip, "white": tip}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: hooves(c, 2), TROT)
+    return 0.45, parts, {"fur": "#ce6e2c", "white": "#eee6da", "dark": "#2a2220", "eyes": "#141010"}, "walk"
+
+
+def deer():
+    LH, BH = 10, 6
+    body = box(-1, LH, -3, 2, BH, 6) | box(-1, LH + BH, -3, 2, 1, 2)
+    belly = {c for c in body if c[1] == LH}
+    neck = box(-1, LH + 3, 3, 2, 5, 2) | box(-1, LH + 8, 4, 2, 2, 1)
+    head = box(-1, LH + 9, 4, 2, 3, 3) | box(-1, LH + 9, 7, 2, 2, 1)
+    eyes = {(-1, LH + 11, 5), (0, LH + 11, 5)}
+    nose = {(-1, LH + 10, 7), (0, LH + 10, 7)}
+    ears = {(-2, LH + 11, 4), (1, LH + 11, 4), (-2, LH + 12, 4), (1, LH + 12, 4)}
+    antlers = set()
+    for side in (-1, 0):
+        x = -2 if side == -1 else 1
+        antlers |= box(x, LH + 12, 5, 1, 4, 1) | box(x, LH + 15, 4, 1, 3, 1) | box(x, LH + 15, 6, 1, 4, 1)
+        antlers |= {(x - 1 if side == -1 else x + 1, LH + 17, 6), (x - 1 if side == -1 else x + 1, LH + 18, 6)}
+    tail = box(-1, LH + 3, -4, 2, 3, 1)
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"fur": body - belly, "light": belly}, parent=None),
+        Part("neck", "neck", (0, LH + 4, 3.5), {"fur": neck}),
+        Part("head", "head", (0, LH + 9, 4.5), {"fur": head - eyes - nose | ears, "eyes": eyes, "dark": nose}, parent="neck"),
+        Part("antlers", "decor", (0, LH + 12, 5), {"antler": antlers}, parent="head", leaderOnly=True),
+        Part("tail", "tail", (0, LH + 5, -3), {"white": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: hooves(c, 1), TROT)
+    return 0.6, parts, {"fur": "#96643e", "light": "#dcc8aa", "eyes": "#141010", "dark": "#2c2220",
+                        "antler": "#d8c8a0", "white": "#f2ede4"}, "walk"
+
+
+def boar():
+    LH, BH = 4, 6
+    body = box(-1, LH, -3, 2, BH, 6) | box(-1, LH + BH, -2, 2, 1, 4)
+    ridge = {c for c in body if c[1] == LH + BH}
+    head = box(-1, LH + 1, 3, 2, 4, 2) | box(-1, LH + 1, 5, 2, 3, 1)
+    snout = box(-1, LH + 1, 6, 2, 2, 1)
+    eyes = {(-1, LH + 4, 4), (0, LH + 4, 4)}
+    ears = {(-1, LH + 5, 3), (0, LH + 5, 3)}
+    tusks = {(-2, LH + 2, 6), (-2, LH + 3, 6), (1, LH + 2, 6), (1, LH + 3, 6)}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"fur": body - ridge, "dark": ridge}, parent=None),
+        Part("head", "head", (0, LH + 3, 3), {"fur": head - snout - eyes | ears, "pink": snout, "eyes": eyes,
+                                               "tusk": tusks}),
+        Part("tail", "tail", (0, LH + 5, -3), {"dark": {(-1, LH + 4, -4), (-1, LH + 3, -4)}}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: hooves(c, 1), TROT)
+    return 0.75, parts, {"fur": "#5a4638", "dark": "#2a2220", "pink": "#9c7c70", "eyes": "#100c0c", "tusk": "#ece4d0"}, "walk"
+
+
+def wolf():
+    LH, BH = 8, 5
+    body = box(-1, LH, -3, 2, BH, 7) | box(-1, LH + BH, 1, 2, 1, 3)
+    saddle = {c for c in body if c[1] >= LH + BH - 1 and -2 <= c[2] <= 2}
+    belly = {c for c in body if c[1] == LH}
+    head = box(-1, LH + 4, 4, 2, 4, 3) | box(-1, LH + 4, 7, 2, 2, 2)
+    ears = {(-1, LH + 8, 4), (-1, LH + 9, 4), (0, LH + 8, 4), (0, LH + 9, 4)}
+    eyes = {(-1, LH + 6, 6), (0, LH + 6, 6)}
+    nose = {(-1, LH + 5, 8), (0, LH + 5, 8)}
+    muzzle = {c for c in head if c[2] >= 7 and c[1] == LH + 4}
+    tail = box(-1, LH + 2, -5, 2, 3, 2) | box(-1, LH, -6, 2, 3, 1)
+    parts = [
+        Part("body", "body", (0, LH + 2, 0), {"fur": body - saddle - belly, "dark": saddle, "light": belly}, parent=None),
+        Part("head", "head", (0, LH + 4, 4), {"fur": head - eyes - nose - muzzle | ears, "eyes": eyes, "dark": nose,
+                                               "light": muzzle}),
+        Part("tail", "tail", (0, LH + 3, -3), {"fur": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: {"fur": c}, TROT)
+    return 0.55, parts, {"fur": "#7e7c78", "dark": "#4a4846", "light": "#cdc8be", "eyes": "#d8b040"}, "walk"
+
+
+def bear():
+    LH, BH = 5, 8
+    body = box(-2, LH, -4, 4, BH, 8) | box(-2, LH + BH, 0, 4, 2, 3)   # a hump over the shoulders
+    head = box(-1, LH + 5, 4, 2, 5, 3) | box(-2, LH + 6, 4, 4, 3, 2)
+    snout = box(-1, LH + 5, 7, 2, 3, 1)
+    nose = {(-1, LH + 7, 7), (0, LH + 7, 7)}
+    eyes = {(-2, LH + 8, 5), (1, LH + 8, 5)}
+    ears = {(-2, LH + 9, 4), (1, LH + 9, 4), (-2, LH + 10, 4), (1, LH + 10, 4)}
+    parts = [
+        Part("body", "body", (0, LH + 4, 0), {"fur": body}, parent=None, rear=(0, LH, -3)),
+        Part("head", "head", (0, LH + 7, 4), {"fur": head - eyes | ears, "light": snout - nose, "dark": nose, "eyes": eyes}),
+        Part("tail", "tail", (0, LH + 6, -4), {"fur": {(-1, LH + 6, -5), (0, LH + 6, -5)}}),
+    ]
+    parts += leg_set((-2, 0), (2, -4), LH, 2, 2, lambda c: hooves(c, 1), TROT)
+    return 0.8, parts, {"fur": "#60402a", "light": "#9c7a5a", "dark": "#1c1412", "eyes": "#100c0c"}, "walk"
+
+
+def zebra():
+    LH, BH = 10, 6
+    body = box(-1, LH, -4, 2, BH, 8)
+    neck = box(-1, LH + 3, 4, 2, 5, 2) | box(-1, LH + 7, 5, 2, 3, 1)
+    mane = {(x, y, z) for (x, y, z) in neck if (z == 4 and y >= LH + 6) or (z == 5 and y >= LH + 9)}
+    head = box(-1, LH + 8, 6, 2, 3, 3) | box(-1, LH + 8, 9, 2, 2, 1)
+    muzzle = {c for c in head if c[2] >= 8}
+    eyes = {(-1, LH + 10, 7), (0, LH + 10, 7)}
+    ears = {(-1, LH + 11, 6), (0, LH + 11, 6)}
+    tail = box(-1, LH + 3, -5, 1, 4, 1) | {(-1, LH + 1, -5), (-1, LH + 2, -5)}
+    stripe = lambda cells: {c for c in cells if (c[2] * 2 + c[1]) % 5 in (0, 1)}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"white": body - stripe(body), "stripes": stripe(body)}, parent=None),
+        Part("neck", "neck", (0, LH + 4, 4.5), {"white": neck - stripe(neck) - mane, "stripes": stripe(neck) | mane}),
+        Part("head", "head", (0, LH + 9, 6.5), {"white": head - muzzle - eyes | ears, "stripes": muzzle, "eyes": eyes},
+             parent="neck"),
+        Part("tail", "tail", (0, LH + 5, -4), {"stripes": tail}),
+    ]
+    parts += leg_set((-1, 0), (3, -4), LH, 1, 3,
+                     lambda c: {"white": c - stripe(c) - {x for x in c if x[1] < 1}, "stripes": stripe(c) | {x for x in c if x[1] < 1}},
+                     TROT)
+    return 0.7, parts, {"white": "#ecebe6", "stripes": "#1c1a1a", "eyes": "#0c0a0a"}, "walk"
+
+
+def giraffe():
+    LH, BH = 16, 7
+    body = box(-1, LH, -3, 2, BH, 7) | box(-1, LH + BH, 1, 2, 2, 3)
+    neck = set()
+    for i in range(7):  # a slanted neck: rises three plates per step, a stud forward every other step
+        neck |= box(-1, LH + 4 + i * 3, 3 + i // 2, 2, 4, 2)
+    top = LH + 4 + 6 * 3 + 4
+    head = box(-1, top - 1, 6, 2, 3, 3) | box(-1, top - 1, 9, 2, 2, 1)
+    ossicones = {(-1, top + 2, 6), (0, top + 2, 6), (-1, top + 3, 6), (0, top + 3, 6)}
+    eyes = {(-1, top + 1, 7), (0, top + 1, 7)}
+    muzzle = {c for c in head if c[2] == 9}
+    tail = box(-1, LH + 2, -4, 1, 5, 1)
+    rng = random.Random(3)
+    spot = lambda cells: {c for c in cells if (c[0] * 7 + c[1] // 2 * 3 + c[2] * 5 + rng.randint(0, 1)) % 4 == 0}
+    bs, ns = spot(body), spot(neck)
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"fur": body - bs, "spots": bs}, parent=None),
+        Part("neck", "neck", (0, LH + 5, 4), {"fur": neck - ns, "spots": ns}),
+        Part("head", "head", (0, top, 7), {"fur": head - eyes - muzzle, "dark": ossicones | muzzle, "eyes": eyes},
+             parent="neck"),
+        Part("tail", "tail", (0, LH + 6, -3), {"fur": tail - {(-1, LH + 2, -4)}, "dark": {(-1, LH + 2, -4)}}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: {"fur": c - {x for x in c if x[1] < 1}, "dark": {x for x in c if x[1] < 1}}, TROT)
+    return 0.75, parts, {"fur": "#d8a85a", "spots": "#8a5428", "dark": "#3c2a1e", "eyes": "#0c0a0a"}, "walk"
+
+
+def elephant():
+    LH, BH = 11, 12
+    body = box(-3, LH, -5, 6, BH, 10) | box(-2, LH + BH, -3, 4, 1, 6)
+    head = box(-2, LH + 4, 5, 4, 9, 3)
+    eyes = {(-2, LH + 10, 6), (1, LH + 10, 6)}
+    trunk = box(-1, LH - 6, 8, 2, 13, 1) | box(-1, LH - 7, 9, 2, 2, 1)
+    tusks = box(-2, LH + 3, 8, 1, 2, 2) | box(1, LH + 3, 8, 1, 2, 2) | {(-2, LH + 4, 9), (1, LH + 4, 9)}
+    ear_l = box(-4, LH + 5, 5, 1, 8, 3) | box(-5, LH + 6, 5, 1, 6, 3)
+    ear_r = mirror(ear_l)
+    tail = box(-1, LH + 4, -6, 1, 6, 1)
+    parts = [
+        Part("body", "body", (0, LH + 6, 0), {"skin": body}, parent=None),
+        Part("head", "head", (0, LH + 8, 5), {"skin": head - eyes, "eyes": eyes, "tusk": tusks}),
+        Part("trunk", "trunk", (0, LH + 6, 8.5), {"skin": trunk}, parent="head"),
+        Part("ear_l", "ear", (-4, LH + 9, 5), {"skin": ear_l, }, parent="head", side=-1),
+        Part("ear_r", "ear", (4, LH + 9, 5), {"skin": ear_r}, parent="head", side=1),
+        Part("tail", "tail", (0, LH + 10, -5), {"skin": tail - {(-1, LH + 4, -6)}, "dark": {(-1, LH + 4, -6)}}),
+    ]
+    paint(parts[3].groups, "inner", {c for c in ear_l if c[0] == -4 and LH + 7 <= c[1] <= LH + 10})
+    paint(parts[4].groups, "inner", {c for c in ear_r if c[0] == 3 and LH + 7 <= c[1] <= LH + 10})
+    parts += leg_set((-3, 1), (3, -5), LH, 2, 3, lambda c: {"skin": c - {x for x in c if x[1] < 1}, "dark": {x for x in c if x[1] < 1}}, TROT)
+    return 1.0, parts, {"skin": "#807c7c", "eyes": "#141010", "tusk": "#efe8d6", "inner": "#a08a88", "dark": "#4a4646"}, "walk"
+
+
+def lion():
+    LH, BH = 8, 6
+    body = box(-1, LH, -4, 2, BH, 8)
+    belly = {c for c in body if c[1] == LH}
+    head = box(-1, LH + 4, 4, 2, 4, 3) | box(-1, LH + 4, 7, 2, 2, 1)
+    eyes = {(-1, LH + 6, 6), (0, LH + 6, 6)}
+    nose = {(-1, LH + 5, 7), (0, LH + 5, 7)}
+    ears = {(-1, LH + 8, 4), (0, LH + 8, 4)}
+    mane = (box(-2, LH + 2, 3, 4, 8, 3) - box(-1, LH + 2, 3, 2, 8, 3)) | box(-1, LH + 8, 3, 2, 2, 3) | box(-1, LH + 2, 3, 2, 2, 1)
+    tail = box(-1, LH + 3, -6, 1, 2, 2) | box(-1, LH, -7, 1, 4, 1)
+    tuft = {(-1, LH, -7), (-1, LH + 1, -7)}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"fur": body - belly, "light": belly}, parent=None),
+        Part("head", "head", (0, LH + 5, 4), {"fur": head - eyes - nose | ears, "eyes": eyes, "dark": nose}),
+        Part("mane", "decor", (0, LH + 5, 4), {"mane": mane - head}, parent="head", leaderOnly=True),
+        Part("tail", "tail", (0, LH + 4, -4), {"fur": tail - tuft, "mane": tuft}),
+    ]
+    parts += leg_set((-1, 0), (2, -4), LH, 1, 2, lambda c: {"fur": c}, TROT)
+    return 0.7, parts, {"fur": "#c89c5a", "light": "#e6cfa2", "mane": "#6e4422", "eyes": "#2a1c0c", "dark": "#3a2418"}, "walk"
+
+
+def scorpion():
+    body = box(-2, 3, -2, 4, 3, 6) | box(-1, 6, -1, 2, 1, 4)
+    eyes = {(-1, 6, 2), (0, 6, 2)}
+    parts = [Part("body", "body", (0, 4, 0), {"shell": body - eyes, "eyes": eyes}, parent=None)]
+    # Eight legs: out from the side, then down to the ground.
+    for i, z in enumerate((2, 0, -1, -2)):
+        for side in (-1, 1):
+            if side == 1:
+                cells = box(2, 4, z, 2, 1, 1) | box(4, 0, z, 1, 5, 1)
+            else:
+                cells = mirror(box(2, 4, z, 2, 1, 1) | box(4, 0, z, 1, 5, 1))
+            parts.append(Part(f"leg_{'l' if side < 0 else 'r'}{i}", "leg", (2 * side, 4.5, z + 0.5), {"shell": cells},
+                              phase=((i + (0 if side < 0 else 1)) % 2) * 0.5, side=side, front=i < 2, axis="y"))
+    for side in (-1, 1):
+        claw = box(1, 4, 4, 1, 2, 3) | box(1, 3, 7, 3, 3, 2) | {(3, 3, 9), (1, 3, 9), (1, 4, 9)}
+        if side < 0:
+            claw = mirror(claw)
+        parts.append(Part(f"claw_{'l' if side < 0 else 'r'}", "claw", (1.5 * side, 5, 4), {"shell": claw}, side=side))
+    tail = box(-1, 4, -4, 2, 3, 2) | box(-1, 6, -6, 2, 4, 2) | box(-1, 10, -6, 2, 4, 2) | box(-1, 13, -4, 2, 3, 2)
+    stinger = box(-1, 12, -2, 2, 2, 1) | {(-1, 11, -1), (0, 11, -1)}
+    parts.append(Part("stinger", "stinger", (0, 5, -3), {"shell": tail, "tip": stinger}))
+    return 0.7, parts, {"shell": "#5c4030", "eyes": "#0c0a0a", "tip": "#d07a2a"}, "scuttle"
+
+
+def spider():
+    abdomen = box(-2, 4, -6, 4, 6, 5) | box(-1, 10, -5, 2, 1, 3)
+    marking = {(-1, 10, -5), (0, 10, -5), (-1, 10, -3), (0, 10, -3), (-1, 10, -4), (0, 10, -4)}
+    head = box(-1, 4, -1, 2, 4, 4)
+    eyes = {(-1, 7, 3), (0, 7, 3), (-1, 6, 3), (0, 6, 3)}
+    parts = [Part("body", "body", (0, 6, -1), {"black": abdomen - marking | head - eyes, "red": marking | eyes}, parent=None)]
+    for i, z in enumerate((2, 1, 0, -1)):
+        for side in (-1, 1):
+            spread = 1 if i in (0, 3) else 0
+            dz = (1 if i < 2 else -1) * spread
+            cells = box(1, 7, z, 1, 1, 1) | box(2, 8, z + dz, 2, 1, 1) | box(4, 5, z + dz, 1, 3, 1) | box(5, 0, z + dz, 1, 5, 1)
+            if side < 0:
+                cells = mirror(cells)
+            parts.append(Part(f"leg_{'l' if side < 0 else 'r'}{i}", "leg", (1 * side, 7.5, z + 0.5), {"black": cells},
+                              phase=((i + (0 if side < 0 else 1)) % 2) * 0.5, side=side, front=i < 2, axis="y"))
+    fangs = {(-1, 4, 3), (0, 4, 3)}
+    parts.append(Part("head", "head", (0, 5, 2), {"red": fangs}))
+    return 0.7, parts, {"black": "#262224", "red": "#b0202a"}, "scuttle"
+
+
+ANIMALS = {"rabbit": rabbit, "fox": fox, "deer": deer, "boar": boar, "wolf": wolf, "bear": bear, "zebra": zebra,
+           "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider}
+
+
+# ---------------------------------------------------------------- meshing
+
+def mesh_cells(name, cells, occupied, studded, scale, offset, pivot):
+    """Outside faces of `cells` (hidden where `occupied` has a cell), plus studs on tops `studded` leaves open.
+    Vertices are relative to `pivot` (metres, Blender axes), so the object's origin sits on the joint."""
+    bm = bmesh.new()
+    ox, oz = offset
+    cs, ps = CELL * scale, PLATE * scale
+    verts = {}
+    px, py, pz = pivot
+
+    def v(x, y, z):
+        key = (round(x - px, 5), round(y - py, 5), round(z - pz, 5))
+        if key not in verts:
+            verts[key] = bm.verts.new(key)
+        return verts[key]
+
+    # Blender is Z up while building; the export turns it to Y up. Cell (x, y, z) -> Blender (x, -z, y).
+    def P(x, y, z):
+        return v(x, -z, y)
+
+    for (x, y, z) in cells:
+        x0, x1 = x * cs + ox, (x + 1) * cs + ox
+        z0, z1 = z * cs + oz, (z + 1) * cs + oz
+        y0, y1 = y * ps, (y + 1) * ps
+        quads = []
+        if (x + 1, y, z) not in occupied: quads.append((P(x1, y0, z0), P(x1, y1, z0), P(x1, y1, z1), P(x1, y0, z1)))
+        if (x - 1, y, z) not in occupied: quads.append((P(x0, y0, z1), P(x0, y1, z1), P(x0, y1, z0), P(x0, y0, z0)))
+        if (x, y, z + 1) not in occupied: quads.append((P(x1, y0, z1), P(x1, y1, z1), P(x0, y1, z1), P(x0, y0, z1)))
+        if (x, y, z - 1) not in occupied: quads.append((P(x0, y0, z0), P(x0, y1, z0), P(x1, y1, z0), P(x1, y0, z0)))
+        if (x, y + 1, z) not in occupied: quads.append((P(x0, y1, z0), P(x0, y1, z1), P(x1, y1, z1), P(x1, y1, z0)))
+        if (x, y - 1, z) not in occupied: quads.append((P(x0, y0, z0), P(x1, y0, z0), P(x1, y0, z1), P(x0, y0, z1)))
+        for q in quads:
+            try:
+                bm.faces.new(q)
+            except ValueError:
+                pass
+
+    if studded is not None:
+        for (x, y, z) in cells:
+            if (x, y + 1, z) in studded:
+                continue
+            cx, cz, top = (x + 0.5) * cs + ox, (z + 0.5) * cs + oz, (y + 1) * ps
+            lo, hi = [], []
+            for i in range(STUD_SIDES):
+                a = 2 * math.pi * (i + 0.5) / STUD_SIDES
+                sx, sz = cx + STUD_R * scale * math.cos(a), cz + STUD_R * scale * math.sin(a)
+                lo.append(bm.verts.new((sx - px, -sz - py, top - pz)))
+                hi.append(bm.verts.new((sx - px, -sz - py, top + STUD_H * scale - pz)))
+            for i in range(STUD_SIDES):
+                j = (i + 1) % STUD_SIDES
+                bm.faces.new((lo[j], hi[j], hi[i], lo[i]))
+            bm.faces.new(hi)
+
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def lin(c):
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def rgb(hexcol):
+    h = hexcol.lstrip('#')
+    return [int(h[i:i + 2], 16) for i in (0, 2, 4)]
+
+
+MATS = {}
+def mat(hexcol):
+    if hexcol in MATS:
+        return MATS[hexcol]
+    m = bpy.data.materials.new(hexcol)
+    c = [lin(v / 255) for v in rgb(hexcol)]
+    m.use_nodes = True
+    m.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*c, 1)
+    m.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.45
+    m.diffuse_color = (*c, 1)
+    MATS[hexcol] = m
+    return m
+
+
+def select_only(objs):
+    bpy.ops.object.select_all(action='DESELECT')
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+
+
+def export_obj(obj, path):
+    select_only([obj])
+    bpy.ops.wm.obj_export(filepath=path, export_selected_objects=True, apply_modifiers=True, global_scale=1.0,
+                          forward_axis='NEGATIVE_Z', up_axis='Y', export_materials=False, export_uv=False,
+                          export_normals=True)
+
+
+# ---------------------------------------------------------------- build everything
+
+roots = []
+report = []
+for name, fn in ANIMALS.items():
+    scale, parts, colours, gait = fn()
+    cs, ps = CELL * scale, PLATE * scale
+    everything = set()
+    for p in parts:
+        everything |= p.cells()
+    xs = [c[0] for c in everything]
+    zs = [c[2] for c in everything]
+    ys = [c[1] for c in everything]
+    # Centre the animal on its footprint; feet at y = 0.
+    offset = (-(min(xs) + max(xs) + 1) / 2 * cs, -(min(zs) + max(zs) + 1) / 2 * cs)
+    size = [(max(xs) - min(xs) + 1) * cs, (max(ys) + 1) * ps, (max(zs) - min(zs) + 1) * cs]
+    # The body box the game uses for hits: the body part's own cells.
+    body = next(p for p in parts if p.role == "body").cells()
+    bx = [c[0] for c in body]
+    bz = [c[2] for c in body]
+
+    def metres(pc):
+        """A pivot in cell units -> metres in the game's axes (x, y up, z forward)."""
+        return (pc[0] * cs + offset[0], pc[1] * ps, pc[2] * cs + offset[1])
+
+    root = bpy.data.objects.new(name, None)
+    bpy.context.collection.objects.link(root)
+    rig = {"format": "polybrick.rig", "version": 1, "name": name, "scale": scale, "gait": gait,
+           "size": [round(v, 3) for v in size],
+           "body": [round((max(bx) - min(bx) + 1) * cs, 3), round((max(bz) - min(bz) + 1) * cs, 3)],
+           "parts": [], "far": []}
+    objs = {}
+    for p in parts:
+        gx, gy, gz = metres(p.pivot)
+        pivot_b = (gx, -gz, gy)       # Blender axes
+        occ = p.cells()
+        entry = {"name": p.name, "role": p.role, "parent": p.parent,
+                 "pivot": [round(gx, 4), round(gy, 4), round(gz, 4)], "meshes": []}
+        for k in ("phase", "side", "front", "axis", "leaderOnly"):
+            if k in p.extra:
+                entry[k] = p.extra[k]
+        if "rear" in p.extra:
+            rx, ry, rz = metres(p.extra["rear"])
+            entry["rear"] = [round(rx, 4), round(ry, 4), round(rz, 4)]
+        group_objs = []
+        for g, cells in p.groups.items():
+            if not cells:
+                continue
+            stem = f"{name}_{p.name}_{g}"
+            obj = mesh_cells(stem, cells, occ, everything, scale, offset, pivot_b)
+            obj.location = pivot_b
+            obj.data.materials.append(mat(colours[g]))
+            export_obj(obj, os.path.join(MODELS, stem + ".obj"))
+            entry["meshes"].append({"mesh": f"art/creatures/models/{stem}.obj", "color": rgb(colours[g])})
+            group_objs.append(obj)
+            report.append((stem, len(obj.data.polygons)))
+        # One object per part in the .blend: join its colour groups (materials stay per face).
+        if len(group_objs) > 1:
+            select_only(group_objs)
+            bpy.context.view_layer.objects.active = group_objs[0]
+            bpy.ops.object.join()
+        part_obj = group_objs[0]
+        part_obj.name = f"{name}_{p.name}"
+        objs[p.name] = (part_obj, pivot_b)
+        rig["parts"].append(entry)
+    # Parent the parts on their joints: body to the root, the rest to their parent part.
+    for p in parts:
+        obj, pv = objs[p.name]
+        parent_name = p.parent
+        if parent_name is None:
+            obj.parent = root
+            continue
+        pobj, ppv = objs[parent_name]
+        obj.parent = pobj
+        obj.location = (pv[0] - ppv[0], pv[1] - ppv[1], pv[2] - ppv[2])
+    # Far version: the whole animal per colour group, no studs.
+    by_group = {}
+    for p in parts:
+        if p.extra.get("leaderOnly"):
+            continue
+        for g, cells in p.groups.items():
+            by_group.setdefault(g, set()).update(cells)
+    far_occ = set()
+    for c in by_group.values():
+        far_occ |= c
+    for g, cells in by_group.items():
+        stem = f"{name}_{g}"
+        far = mesh_cells(stem + "_far", cells, far_occ, None, scale, offset, (0, 0, 0))
+        export_obj(far, os.path.join(MODELS_FAR, stem + ".obj"))
+        rig["far"].append({"mesh": f"art/creatures/models_far/{stem}.obj", "color": rgb(colours[g])})
+        bpy.data.objects.remove(far, do_unlink=True)
+    with open(os.path.join(MODELS, f"{name}.rig.json"), "w") as f:
+        json.dump(rig, f, indent=1)
+        f.write("\n")
+    # The posable animal for viewers.
+    tree = [root] + [o for o in bpy.data.objects if o.parent is not None and (o.parent == root or o.name.startswith(name + "_"))]
+    select_only(tree)
+    bpy.ops.export_scene.gltf(filepath=os.path.join(GLB, f"{name}.glb"), export_format='GLB', use_selection=True,
+                              export_apply=True, export_yup=True)
+    roots.append((name, root, size))
+    print(f"{name:10s} scale {scale:.2f}  size {size[0]:.2f} x {size[1]:.2f} x {size[2]:.2f} m  body {rig['body']}")
+
+# ---------------------------------------------------------------- hit effects
+# Small pieces the game throws when something is hit (docs/ARCHITECTURE.md, hit effects): a 1x1 round plate (blood
+# droplets in the stylized setting), a 1x1 square plate (dust and chips), and a 2x2 round tile laid flat (splats).
+# Centred on the origin, in metres; the game scales and colours them.
+
+def fx_round(name, radius, height, sides=12, stud=True):
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, segments=sides, radius1=radius, radius2=radius, depth=height)
+    if stud:
+        top = bmesh.ops.create_cone(bm, cap_ends=True, segments=8, radius1=STUD_R, radius2=STUD_R, depth=STUD_H)
+        bmesh.ops.translate(bm, vec=(0, 0, height / 2 + STUD_H / 2), verts=top["verts"])
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    export_obj(obj, os.path.join(MODELS, name + ".obj"))
+    bpy.data.objects.remove(obj, do_unlink=True)
+
+
+fx_round("fx_round_plate", CELL / 2 - 0.004, PLATE)
+fx_round("fx_splat", CELL - 0.004, 0.02, sides=16, stud=False)
+chip = mesh_cells("fx_chip", {(0, 0, 0)}, {(0, 0, 0)}, set(), 1.0, (-CELL / 2, -CELL / 2), (0, 0, PLATE / 2))
+export_obj(chip, os.path.join(MODELS, "fx_chip.obj"))
+bpy.data.objects.remove(chip, do_unlink=True)
+
+# Lay them out in a row, smallest first is how they were listed; face the camera at three quarters.
+x_at = 0.0
+for name, root, size in roots:
+    w = max(size[0], size[2])
+    root.location = (x_at + w / 2, 0, 0)
+    root.rotation_euler = (0, 0, math.radians(-60))
+    x_at += w + 0.5
+
+ground = bpy.data.meshes.new("ground")
+gobj = bpy.data.objects.new("ground", ground)
+bm = bmesh.new()
+for x, y in ((-2, -8), (x_at + 2, -8), (x_at + 2, 8), (-2, 8)):
+    bm.verts.new((x, y, 0))
+bm.faces.new(bm.verts)
+bm.to_mesh(ground)
+bm.free()
+bpy.context.collection.objects.link(gobj)
+ground.materials.append(mat("#cfd6c4"))
+
+bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "creatures.blend"))
+
+cam_data = bpy.data.cameras.new("cam")
+cam_data.type = 'ORTHO'
+cam_data.ortho_scale = x_at + 1.5
+cam = bpy.data.objects.new("cam", cam_data)
+bpy.context.collection.objects.link(cam)
+cam.location = (x_at / 2, -30, 10)
+cam.rotation_euler = (math.radians(76), 0, 0)
+scene.camera = cam
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", 'SUN'))
+sun.rotation_euler = (math.radians(50), math.radians(10), math.radians(30))
+bpy.context.collection.objects.link(sun)
+sun.data.energy = 3.5
+scene.render.engine = 'CYCLES'
+scene.cycles.device = 'CPU'
+scene.cycles.samples = int(os.environ.get("CREATURE_SAMPLES", "24"))
+scene.render.resolution_x = 2800
+scene.render.resolution_y = 700
+scene.world = bpy.data.worlds.new("w")
+scene.world.use_nodes = True
+scene.world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.5, 0.65, 0.8, 1)
+scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+scene.render.filepath = os.path.join(RENDERS, "creatures.png")
+bpy.ops.render.render(write_still=True)
+
+print("\nfaces per mesh:")
+for stem, n in report:
+    print(f"  {stem:32s} {n:6d}")

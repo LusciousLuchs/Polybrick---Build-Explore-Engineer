@@ -1,0 +1,313 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "deer",
+ "scale": 0.6,
+ "gait": "walk",
+ "size": [
+  1.08,
+  2.088,
+  2.16
+ ],
+ "body": [
+  0.36,
+  1.08
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.936,
+    -0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_body_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_body_light.obj",
+     "color": [
+      220,
+      200,
+      170
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.008,
+    0.27
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_neck_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    1.368,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_head_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_head_eyes.obj",
+     "color": [
+      20,
+      16,
+      16
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_head_dark.obj",
+     "color": [
+      44,
+      34,
+      32
+     ]
+    }
+   ]
+  },
+  {
+   "name": "antlers",
+   "role": "decor",
+   "parent": "head",
+   "pivot": [
+    0.0,
+    1.584,
+    0.54
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_antlers_antler.obj",
+     "color": [
+      216,
+      200,
+      160
+     ]
+    }
+   ],
+   "leaderOnly": true
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.08,
+    -0.9
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_tail_white.obj",
+     "color": [
+      242,
+      237,
+      228
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.09,
+    0.72,
+    0.09
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_leg_fl_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_leg_fl_dark.obj",
+     "color": [
+      44,
+      34,
+      32
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.09,
+    0.72,
+    0.09
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_leg_fr_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_leg_fr_dark.obj",
+     "color": [
+      44,
+      34,
+      32
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.09,
+    0.72,
+    -0.81
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_leg_bl_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_leg_bl_dark.obj",
+     "color": [
+      44,
+      34,
+      32
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.09,
+    0.72,
+    -0.81
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_leg_br_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/deer_leg_br_dark.obj",
+     "color": [
+      44,
+      34,
+      32
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/deer_fur.obj",
+   "color": [
+    150,
+    100,
+    62
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/deer_light.obj",
+   "color": [
+    220,
+    200,
+    170
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/deer_eyes.obj",
+   "color": [
+    20,
+    16,
+    16
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/deer_dark.obj",
+   "color": [
+    44,
+    34,
+    32
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/deer_white.obj",
+   "color": [
+    242,
+    237,
+    228
+   ]
+  }
+ ]
+}

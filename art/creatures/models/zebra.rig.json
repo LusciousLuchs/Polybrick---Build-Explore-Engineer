@@ -1,0 +1,284 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "zebra",
+ "scale": 0.7,
+ "gait": "walk",
+ "size": [
+  0.42,
+  1.848,
+  3.15
+ ],
+ "body": [
+  0.42,
+  1.68
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    1.092,
+    -0.525
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_body_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_body_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.176,
+    0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_neck_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_neck_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    1.596,
+    0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_head_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_head_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_head_eyes.obj",
+     "color": [
+      12,
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.26,
+    -1.365
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_tail_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.105,
+    0.84,
+    0.21
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_leg_fl_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_leg_fl_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.105,
+    0.84,
+    0.21
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_leg_fr_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_leg_fr_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.105,
+    0.84,
+    -1.26
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_leg_bl_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_leg_bl_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.105,
+    0.84,
+    -1.26
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_leg_br_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_leg_br_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/zebra_white.obj",
+   "color": [
+    236,
+    235,
+    230
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/zebra_stripes.obj",
+   "color": [
+    28,
+    26,
+    26
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/zebra_eyes.obj",
+   "color": [
+    12,
+    10,
+    10
+   ]
+  }
+ ]
+}

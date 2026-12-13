@@ -1,0 +1,334 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "scorpion",
+ "scale": 0.7,
+ "gait": "scuttle",
+ "size": [
+  2.1,
+  1.344,
+  3.36
+ ],
+ "body": [
+  0.84,
+  1.26
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.336,
+    -0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_body_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/scorpion_body_eyes.obj",
+     "color": [
+      12,
+      10,
+      10
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg_l0",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.42,
+    0.378,
+    0.105
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_l0_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "y"
+  },
+  {
+   "name": "leg_r0",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.42,
+    0.378,
+    0.105
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_r0_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "y"
+  },
+  {
+   "name": "leg_l1",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.42,
+    0.378,
+    -0.315
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_l1_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": true,
+   "axis": "y"
+  },
+  {
+   "name": "leg_r1",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.42,
+    0.378,
+    -0.315
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_r1_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": true,
+   "axis": "y"
+  },
+  {
+   "name": "leg_l2",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.42,
+    0.378,
+    -0.525
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_l2_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": false,
+   "axis": "y"
+  },
+  {
+   "name": "leg_r2",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.42,
+    0.378,
+    -0.525
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_r2_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": false,
+   "axis": "y"
+  },
+  {
+   "name": "leg_l3",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.42,
+    0.378,
+    -0.735
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_l3_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "y"
+  },
+  {
+   "name": "leg_r3",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.42,
+    0.378,
+    -0.735
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_leg_r3_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "y"
+  },
+  {
+   "name": "claw_l",
+   "role": "claw",
+   "parent": "body",
+   "pivot": [
+    -0.315,
+    0.42,
+    0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_claw_l_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "claw_r",
+   "role": "claw",
+   "parent": "body",
+   "pivot": [
+    0.315,
+    0.42,
+    0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_claw_r_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "stinger",
+   "role": "stinger",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.42,
+    -1.05
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/scorpion_stinger_shell.obj",
+     "color": [
+      92,
+      64,
+      48
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/scorpion_stinger_tip.obj",
+     "color": [
+      208,
+      122,
+      42
+     ]
+    }
+   ]
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/scorpion_shell.obj",
+   "color": [
+    92,
+    64,
+    48
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/scorpion_eyes.obj",
+   "color": [
+    12,
+    10,
+    10
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/scorpion_tip.obj",
+   "color": [
+    208,
+    122,
+    42
+   ]
+  }
+ ]
+}

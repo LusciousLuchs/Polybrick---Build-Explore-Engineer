@@ -6,7 +6,7 @@
       "id": "pb:rabbit", "name": "Rabbit", "model": "art/creatures/models/rabbit.rig.json",
       "density": {"grasslands": 220, "temperate_forest": 90, "savannah": 40, "taiga": 60, "tundra": 50, "mountains": 30,
                   "desert": 20, "arctic": 20, "tropical_coast": 30},
-      "group": [1, 3], "size": [0.2, 0.3, 0.4], "scale": [0.85, 1.1],
+      "group": [1, 3], "size": [0.22, 0.4, 0.6], "scale": [0.85, 1.1],
       "health": 6, "speed": {"walk": 1.0, "run": 7.5, "turn": 8}, "step": 0.26,
       "senses": {"sight": 18, "hearing": 11},
       "temperament": "skittish", "schedule": "twilight", "diet": "grazer",
@@ -19,7 +19,7 @@
     {
       "id": "pb:fox", "name": "Fox", "model": "art/creatures/models/fox.rig.json",
       "density": {"grasslands": 18, "temperate_forest": 25, "taiga": 20, "tundra": 15, "arctic": 10, "desert": 8},
-      "group": [1, 1], "size": [0.26, 0.5, 0.8], "scale": [0.9, 1.1],
+      "group": [1, 1], "size": [0.3, 0.6, 1.4], "scale": [0.9, 1.1],
       "health": 14, "speed": {"walk": 1.3, "run": 6.5, "turn": 6}, "step": 0.37,
       "senses": {"sight": 24, "hearing": 14},
       "temperament": "wary", "schedule": "night", "diet": "carnivore",
@@ -33,7 +33,7 @@
     {
       "id": "pb:deer", "name": "Deer", "model": "art/creatures/models/deer.rig.json",
       "density": {"temperate_forest": 150, "grasslands": 70, "taiga": 80, "mountains": 25, "swamp": 30},
-      "group": [2, 5], "size": [0.45, 1.5, 1.5], "scale": [0.9, 1.1], "young": 0.3,
+      "group": [2, 5], "size": [0.45, 1.9, 1.8], "scale": [0.9, 1.1], "young": 0.3,
       "health": 30, "speed": {"walk": 1.4, "run": 9.0, "turn": 5}, "step": 0.5,
       "senses": {"sight": 30, "hearing": 16},
       "temperament": "skittish", "schedule": "twilight", "diet": "grazer",
@@ -47,7 +47,7 @@
     {
       "id": "pb:boar", "name": "Wild boar", "model": "art/creatures/models/boar.rig.json",
       "density": {"temperate_forest": 45, "jungle": 40, "swamp": 30, "grasslands": 10},
-      "group": [1, 4], "size": [0.5, 0.9, 1.3], "scale": [0.9, 1.15], "young": 0.45,
+      "group": [1, 4], "size": [0.5, 0.95, 2.0], "scale": [0.9, 1.15], "young": 0.45,
       "health": 45, "speed": {"walk": 1.1, "run": 6.2, "turn": 4.5}, "step": 0.4,
       "senses": {"sight": 16, "hearing": 14}, "personalSpace": 6,
       "temperament": "defensive", "schedule": "day", "diet": "omnivore",
@@ -62,7 +62,7 @@
     {
       "id": "pb:wolf", "name": "Wolf", "model": "art/creatures/models/wolf.rig.json",
       "density": {"taiga": 38, "temperate_forest": 16, "tundra": 20, "mountains": 14, "arctic": 8},
-      "group": [3, 5], "size": [0.34, 0.9, 1.25], "scale": [0.9, 1.1],
+      "group": [3, 5], "size": [0.36, 1.1, 2.0], "scale": [0.9, 1.1],
       "health": 35, "speed": {"walk": 1.6, "run": 7.6, "turn": 6}, "step": 0.5,
       "senses": {"sight": 30, "hearing": 20}, "personalSpace": 3.5,
       "temperament": "predator", "schedule": "twilight", "diet": "carnivore",
@@ -77,7 +77,7 @@
     {
       "id": "pb:bear", "name": "Bear", "model": "art/creatures/models/bear.rig.json",
       "density": {"temperate_forest": 6, "taiga": 9, "mountains": 7, "tundra": 3},
-      "group": [1, 1], "size": [0.85, 1.25, 1.9], "scale": [0.9, 1.15],
+      "group": [1, 1], "size": [1.0, 1.5, 2.6], "scale": [0.9, 1.15],
       "health": 120, "speed": {"walk": 1.2, "run": 7.0, "turn": 3.5}, "step": 0.5,
       "senses": {"sight": 22, "hearing": 16}, "personalSpace": 7,
       "temperament": "territorial", "schedule": "day", "diet": "omnivore",
@@ -91,7 +91,7 @@
     {
       "id": "pb:zebra", "name": "Zebra", "model": "art/creatures/models/zebra.rig.json",
       "density": {"savannah": 280, "grasslands": 25},
-      "group": [4, 8], "size": [0.55, 1.6, 2.0], "scale": [0.92, 1.08], "young": 0.25,
+      "group": [4, 8], "size": [0.5, 1.8, 2.6], "scale": [0.92, 1.08], "young": 0.25,
       "health": 60, "speed": {"walk": 1.5, "run": 9.0, "turn": 4}, "step": 0.5,
       "senses": {"sight": 32, "hearing": 18},
       "temperament": "skittish", "schedule": "day", "diet": "grazer",
@@ -106,7 +106,7 @@
     {
       "id": "pb:giraffe", "name": "Giraffe", "model": "art/creatures/models/giraffe.rig.json",
       "density": {"savannah": 55},
-      "group": [2, 4], "size": [0.65, 4.6, 2.1], "scale": [0.9, 1.05], "young": 0.3,
+      "group": [2, 4], "size": [0.6, 4.1, 2.6], "scale": [0.9, 1.05], "young": 0.3,
       "health": 110, "speed": {"walk": 1.3, "run": 8.0, "turn": 2.6}, "step": 0.6,
       "senses": {"sight": 40, "hearing": 16},
       "temperament": "skittish", "schedule": "day", "diet": "browser",
@@ -121,7 +121,7 @@
     {
       "id": "pb:elephant", "name": "Elephant", "model": "art/creatures/models/elephant.rig.json",
       "density": {"savannah": 40, "jungle": 18},
-      "group": [3, 6], "size": [1.6, 2.9, 3.4], "scale": [0.9, 1.08], "young": 0.35,
+      "group": [3, 6], "size": [2.0, 2.9, 4.0], "scale": [0.9, 1.08], "young": 0.35,
       "health": 260, "speed": {"walk": 1.2, "run": 5.6, "turn": 1.8}, "step": 0.62,
       "senses": {"sight": 24, "hearing": 26}, "personalSpace": 10,
       "temperament": "defensive", "schedule": "always", "diet": "browser",
@@ -135,7 +135,7 @@
     {
       "id": "pb:lion", "name": "Lion", "model": "art/creatures/models/lion.rig.json",
       "density": {"savannah": 22},
-      "group": [2, 4], "size": [0.55, 1.15, 1.9], "scale": [0.9, 1.1],
+      "group": [2, 4], "size": [0.5, 1.3, 2.6], "scale": [0.9, 1.1],
       "health": 90, "speed": {"walk": 1.4, "run": 8.6, "turn": 5}, "step": 0.5,
       "senses": {"sight": 34, "hearing": 20}, "personalSpace": 6,
       "temperament": "predator", "schedule": "twilight", "diet": "carnivore",
@@ -150,7 +150,7 @@
     {
       "id": "pb:giant_scorpion", "name": "Giant scorpion", "model": "art/creatures/models/scorpion.rig.json",
       "density": {"desert": 35, "badlands": 30, "volcanic": 10},
-      "group": [1, 1], "size": [1.3, 0.7, 2.1], "scale": [0.85, 1.15],
+      "group": [1, 1], "size": [1.6, 0.8, 2.8], "scale": [0.85, 1.15],
       "health": 55, "speed": {"walk": 1.0, "run": 4.6, "turn": 4}, "step": 0.4,
       "senses": {"sight": 11, "hearing": 7},
       "temperament": "hostile", "schedule": "night", "diet": "carnivore",
@@ -164,7 +164,7 @@
     {
       "id": "pb:giant_spider", "name": "Giant spider", "model": "art/creatures/models/spider.rig.json",
       "density": {"jungle": 25, "swamp": 18, "temperate_forest": 6},
-      "group": [1, 2], "size": [1.6, 0.8, 1.6], "scale": [0.85, 1.15],
+      "group": [1, 2], "size": [2.0, 0.9, 2.0], "scale": [0.85, 1.15],
       "health": 40, "speed": {"walk": 1.4, "run": 6.0, "turn": 6}, "step": 0.6,
       "senses": {"sight": 15, "hearing": 9},
       "temperament": "hostile", "schedule": "night", "diet": "carnivore",

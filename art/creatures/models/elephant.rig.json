@@ -1,0 +1,350 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "elephant",
+ "scale": 1.0,
+ "gait": "walk",
+ "size": [
+  3.0,
+  2.88,
+  4.8
+ ],
+ "body": [
+  1.8,
+  3.0
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    2.04,
+    -0.6
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_body_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    2.28,
+    0.9
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_head_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_head_eyes.obj",
+     "color": [
+      20,
+      16,
+      16
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_head_tusk.obj",
+     "color": [
+      239,
+      232,
+      214
+     ]
+    }
+   ]
+  },
+  {
+   "name": "trunk",
+   "role": "trunk",
+   "parent": "head",
+   "pivot": [
+    0.0,
+    2.04,
+    1.95
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_trunk_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    }
+   ]
+  },
+  {
+   "name": "ear_l",
+   "role": "ear",
+   "parent": "head",
+   "pivot": [
+    -1.2,
+    2.4,
+    0.9
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_ear_l_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_ear_l_inner.obj",
+     "color": [
+      160,
+      138,
+      136
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "ear_r",
+   "role": "ear",
+   "parent": "head",
+   "pivot": [
+    1.2,
+    2.4,
+    0.9
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_ear_r_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_ear_r_inner.obj",
+     "color": [
+      160,
+      138,
+      136
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    2.52,
+    -2.1
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_tail_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_tail_dark.obj",
+     "color": [
+      74,
+      70,
+      70
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.6,
+    1.32,
+    0.6
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_leg_fl_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_leg_fl_dark.obj",
+     "color": [
+      74,
+      70,
+      70
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.6,
+    1.32,
+    0.6
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_leg_fr_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_leg_fr_dark.obj",
+     "color": [
+      74,
+      70,
+      70
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.6,
+    1.32,
+    -1.8
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_leg_bl_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_leg_bl_dark.obj",
+     "color": [
+      74,
+      70,
+      70
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.6,
+    1.32,
+    -1.8
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/elephant_leg_br_skin.obj",
+     "color": [
+      128,
+      124,
+      124
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/elephant_leg_br_dark.obj",
+     "color": [
+      74,
+      70,
+      70
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/elephant_skin.obj",
+   "color": [
+    128,
+    124,
+    124
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/elephant_eyes.obj",
+   "color": [
+    20,
+    16,
+    16
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/elephant_tusk.obj",
+   "color": [
+    239,
+    232,
+    214
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/elephant_inner.obj",
+   "color": [
+    160,
+    138,
+    136
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/elephant_dark.obj",
+   "color": [
+    74,
+    70,
+    70
+   ]
+  }
+ ]
+}

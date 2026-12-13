@@ -1,0 +1,269 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "bear",
+ "scale": 0.8,
+ "gait": "walk",
+ "size": [
+  0.96,
+  1.536,
+  3.12
+ ],
+ "body": [
+  0.96,
+  1.92
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.864,
+    -0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_body_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    }
+   ],
+   "rear": [
+    0.0,
+    0.48,
+    -1.08
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.152,
+    0.6
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_head_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_head_light.obj",
+     "color": [
+      156,
+      122,
+      90
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_head_dark.obj",
+     "color": [
+      28,
+      20,
+      18
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_head_eyes.obj",
+     "color": [
+      16,
+      12,
+      12
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.056,
+    -1.32
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_tail_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.24,
+    0.48,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_leg_fl_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_leg_fl_dark.obj",
+     "color": [
+      28,
+      20,
+      18
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.24,
+    0.48,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_leg_fr_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_leg_fr_dark.obj",
+     "color": [
+      28,
+      20,
+      18
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.24,
+    0.48,
+    -1.08
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_leg_bl_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_leg_bl_dark.obj",
+     "color": [
+      28,
+      20,
+      18
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.24,
+    0.48,
+    -1.08
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/bear_leg_br_fur.obj",
+     "color": [
+      96,
+      64,
+      42
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/bear_leg_br_dark.obj",
+     "color": [
+      28,
+      20,
+      18
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/bear_fur.obj",
+   "color": [
+    96,
+    64,
+    42
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/bear_light.obj",
+   "color": [
+    156,
+    122,
+    90
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/bear_dark.obj",
+   "color": [
+    28,
+    20,
+    18
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/bear_eyes.obj",
+   "color": [
+    16,
+    12,
+    12
+   ]
+  }
+ ]
+}
