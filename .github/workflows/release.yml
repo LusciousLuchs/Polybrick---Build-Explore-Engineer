@@ -10,8 +10,11 @@
 name: Release
 on:
   push:
-    paths: [CMakeLists.txt, .github/workflows/release.yml]
+    # Branches and tags both need listing: naming only tags would make GitHub ignore branch pushes.
+    # (The path filter applies to branch pushes; tag pushes always run.)
+    branches: ["**"]
     tags: ["v*"]
+    paths: [CMakeLists.txt, .github/workflows/release.yml]
   workflow_dispatch:
 permissions:
   contents: write
