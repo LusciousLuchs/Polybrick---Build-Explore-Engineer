@@ -1,6 +1,7 @@
 #include "survival/SurvivalWorld.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -105,18 +106,26 @@ bool SurvivalWorld::WorldGround::raycast(DVec3 o, DVec3 d, double maxT, double& 
 
 // ---- Setup ------------------------------------------------------------------------------------------------------------
 
-SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& features, WorldInfo info)
+SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& features, WorldInfo info,
+                             const life::SpeciesLibrary* species)
     : rules_(rules),
       features_(features),
       info_(std::move(info)),
       gen_(info_.gen, &features_),
       terrain_(gen_),
       ground_(*this),
-      scene_(rules.parts()) {
+      scene_(rules.parts()),
+      habitat_(*this) {
   info_.dayMinutes = std::clamp(info_.dayMinutes, 4.0f, 240.0f);
   scene_.setGround(&ground_);
   player_.inv.setRules(&rules_);
+  if (species && species->size() > 0) {
+    life_ = std::make_unique<life::Ecosystem>(*species);
+    life_->setSeed(info_.gen.seed);
+  }
 }
+
+SurvivalWorld::~SurvivalWorld() = default;
 
 void SurvivalWorld::startNew() {
   std::int64_t x, z;
@@ -127,6 +136,7 @@ void SurvivalWorld::startNew() {
   player_.pos = {(x + 0.5) * kCellM, y * kPlateM, (z + 0.5) * kCellM};
   player_.spawn = player_.pos;
   time_ = kStartTimeOfDay * daySeconds();
+  if (life_) life_->clear();
 }
 
 const Station* SurvivalWorld::station(std::uint32_t id) const {
@@ -247,6 +257,53 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     if (!player_.needs.alive()) player_.dead = true;
   }
 
+  // Wildlife.
+  player_.swing = std::max(0.0f, player_.swing - dt);
+  habitatRefresh_ += dt;
+  if (habitatRefresh_ > 20) {  // harvested things grow back
+    habitatRefresh_ = 0;
+    habitat_.forget();
+  }
+  auto hurt = [&](float amount, const std::string& by) {
+    if (player_.dead) return;
+    player_.needs.health -= amount;
+    if (player_.needs.health <= 0) {
+      player_.needs.health = 0;
+      player_.dead = true;
+      player_.killedBy = by;
+    }
+  };
+  if (life_) {
+    life::Observer o;
+    o.pos = player_.pos;
+    o.present = !player_.dead;
+    o.sprinting = act.sprinting;
+    o.sneaking = act.sneaking;
+    life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
+    for (life::HitEvent& h : life_->takeHits()) {
+      if (h.victim == life::kPlayer) {
+        if (player_.dead) continue;
+        const float mult = difficultyRules(info_.difficulty).creatureDamage;
+        h.damage *= mult;
+        h.venom *= mult;
+        player_.poison += h.venom;
+        std::string by = "an animal";
+        if (const life::Creature* c = life_->find(h.attacker)) by = life_->species().def(c->species).name;
+        hurt(h.damage, by);
+      }
+      hits_.push_back(h);
+    }
+    for (life::Notice& n : life_->takeNotices()) notices_.push_back(std::move(n));
+    // Nobody is collecting them (a test, or a server with no one watching): keep the newest.
+    if (hits_.size() > 256) hits_.erase(hits_.begin(), hits_.end() - 128);
+    if (notices_.size() > 32) notices_.erase(notices_.begin(), notices_.end() - 16);
+  }
+  if (player_.poison > 0 && !player_.dead) {
+    const float p = std::min(player_.poison, 3.0f * dt);
+    player_.poison -= p;
+    hurt(p, "venom");
+  }
+
   // Forget harvests that have grown back, now and then.
   if (std::fmod(time_, 30.0) < dt) {
     for (auto it = harvested_.begin(); it != harvested_.end();) {
@@ -271,6 +328,9 @@ void SurvivalWorld::respawn() {
   const std::int64_t x = std::int64_t(std::floor(player_.pos.x / kCellM)), z = std::int64_t(std::floor(player_.pos.z / kCellM));
   player_.pos.y = std::max(player_.pos.y, terrain_.surfaceY(x, z) * kPlateM);
   player_.dead = false;
+  player_.poison = 0;
+  player_.swing = 0;
+  player_.killedBy.clear();
 }
 
 // ---- Features ---------------------------------------------------------------------------------------------------------
@@ -368,6 +428,8 @@ Result SurvivalWorld::harvest(std::uint64_t id) {
   }
   ++rolls_;
   harvested_[id] = time_;
+  habitat_.forgetChunk(world::chunkKey(floorDiv(std::int64_t(std::floor(f.x / kCellM)), world::kChunkCells),
+                                       floorDiv(std::int64_t(std::floor(f.z / kCellM)), world::kChunkCells)));
   r.message += got.empty() ? "Nothing useful" : "+ " + got;
   return r;
 }
@@ -452,6 +514,7 @@ Result SurvivalWorld::dig(CellPos c) {
   if (const int slot = player_.inv.bestTool(toolKind); slot >= 0 && player_.inv.wear(slot, wearAmount()))
     r.message = std::string("Your ") + toolKind + " broke! ";
   terrain_.setCell(c.x, c.y, c.z, Mat::Air);
+  habitat_.forgetChunk(world::chunkKey(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells)));
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f);
   if (const ItemIndex it = rules_.digItem(m); it != kNoItem) {
     if (player_.inv.add(it, 1) > 0) player_.handOutput.items[it] += 1;
@@ -747,12 +810,14 @@ Result SurvivalWorld::consume(int slot) {
   if (n.hunger >= 99.5f && d.food.hunger > 0 && d.food.thirst <= 0) return Result::no("You're full");
   n.hunger = std::min(100.0f, n.hunger + d.food.hunger);
   n.thirst = std::min(100.0f, n.thirst + d.food.thirst);
-  n.health = std::min(100.0f, n.health + d.food.health);
+  // Bad food makes you ill, but never kills you outright.
+  n.health = d.food.health < 0 ? std::max(1.0f, n.health + d.food.health) : std::min(100.0f, n.health + d.food.health);
   const ItemIndex ret = d.returns;
   const std::string name = d.name;
+  const bool ill = d.food.health < 0;
   if (--s.count <= 0) s = {};
   if (ret != kNoItem && player_.inv.add(ret, 1) > 0) player_.handOutput.items[ret] += 1;
-  return Result::yes("Ate " + name);
+  return Result::yes("Ate " + name + (ill ? ". You feel queasy." : ""));
 }
 
 Result SurvivalWorld::drinkWater() {
@@ -841,6 +906,174 @@ Result SurvivalWorld::dismantle(PartId id) {
   scene_.takeEvents();
   player_.inv.addPart(removed.def, removed.material);
   return Result::yes("+ 1 " + rules_.parts().part(removed.def).name);
+}
+
+// ---- Wildlife ---------------------------------------------------------------------------------------------------------
+
+namespace {
+std::string lowerName(std::string s) {
+  for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+}  // namespace
+
+const std::vector<Feature>& SurvivalWorld::WorldHabitat::features(std::int64_t cx, std::int64_t cz) const {
+  const std::uint64_t key = world::chunkKey(cx, cz);
+  auto it = features_.find(key);
+  if (it != features_.end()) return it->second;
+  if (features_.size() > 512) features_.clear();
+  std::vector<Feature> fs;
+  w_.standingFeatures(cx, cz, fs);
+  return features_[key] = std::move(fs);
+}
+
+double SurvivalWorld::WorldHabitat::groundY(double x, double z) const {
+  return double(w_.terrain_.surfaceY(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM)))) * kPlateM;
+}
+
+bool SurvivalWorld::WorldHabitat::water(double x, double z) const {
+  const std::int64_t cx = std::int64_t(std::floor(x / kCellM)), cz = std::int64_t(std::floor(z / kCellM));
+  return w_.terrain_.water(cx, w_.terrain_.surfaceY(cx, cz), cz);
+}
+
+world::Biome SurvivalWorld::WorldHabitat::biome(double x, double z) const {
+  return w_.terrain_.column(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM))).biome;
+}
+
+bool SurvivalWorld::WorldHabitat::blocked(DVec3 lo, DVec3 hi) const {
+  const TickBox box{{std::int64_t(std::floor(lo.x / kTickM)), std::int64_t(std::floor(lo.y / kTickM)), std::int64_t(std::floor(lo.z / kTickM))},
+                    {std::int64_t(std::ceil(hi.x / kTickM)), std::int64_t(std::ceil(hi.y / kTickM)), std::int64_t(std::ceil(hi.z / kTickM))}};
+  if (w_.scene_.solidIn(box) || w_.boxHitsStation(box)) return true;
+  // Tree trunks and boulders.
+  const double chunkM = world::kChunkCells * kCellM;
+  for (std::int64_t cx = std::int64_t(std::floor((lo.x - 1) / chunkM)); cx <= std::int64_t(std::floor((hi.x + 1) / chunkM)); ++cx)
+    for (std::int64_t cz = std::int64_t(std::floor((lo.z - 1) / chunkM)); cz <= std::int64_t(std::floor((hi.z + 1) / chunkM)); ++cz)
+      for (const Feature& f : features(cx, cz)) {
+        const FeatureDef& d = w_.features_.def(f.def);
+        if (d.radius <= 0) continue;
+        const double r = d.radius * f.scale * (d.height < 2.0f ? 0.8 : 1.0);
+        const double h = d.height < 2.0f ? d.height * f.scale : 3.0;
+        if (f.x + r > lo.x && f.x - r < hi.x && f.z + r > lo.z && f.z - r < hi.z && f.y + h > lo.y && f.y < hi.y) return true;
+      }
+  return false;
+}
+
+bool SurvivalWorld::WorldHabitat::findFood(Food food, DVec3 near, double radius, DVec3& at) const {
+  const double chunkM = world::kChunkCells * kCellM;
+  double best = radius;
+  bool found = false;
+  for (std::int64_t cx = std::int64_t(std::floor((near.x - radius) / chunkM)); cx <= std::int64_t(std::floor((near.x + radius) / chunkM)); ++cx)
+    for (std::int64_t cz = std::int64_t(std::floor((near.z - radius) / chunkM)); cz <= std::int64_t(std::floor((near.z + radius) / chunkM)); ++cz)
+      for (const Feature& f : features(cx, cz)) {
+        const FeatureDef& d = w_.features_.def(f.def);
+        const bool ok = food == Food::Bush ? d.id == "berry_bush" : d.id.rfind("tree_", 0) == 0 && d.height * f.scale >= 3.5f;
+        if (!ok) continue;
+        const double dd = std::hypot(f.x - near.x, f.z - near.z);
+        if (dd < best) {
+          best = dd;
+          at = {f.x, f.y, f.z};
+          found = true;
+        }
+      }
+  return found;
+}
+
+Result SurvivalWorld::canStrike(std::uint32_t id, DVec3 eye, DVec3 dir) const {
+  if (player_.dead || !life_) return Result::no("");
+  const life::Creature* c = life_->find(id);
+  if (!c || !c->alive()) return Result::no("Nothing there");
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
+  std::uint32_t got = 0;
+  double t = 0;
+  if (!life_->raycast(eye, dir, w.reach, false, got, t) || got != id) return Result::no("Too far away");
+  if (player_.swing > 0) return Result::no("");
+  return Result::yes(life_->species().def(c->species).name);
+}
+
+Result SurvivalWorld::strike(std::uint32_t id, DVec3 eye, DVec3 dir) {
+  Result r = canStrike(id, eye, dir);
+  if (!r.ok) return r;
+  const life::Creature& c = *life_->find(id);
+  const life::SpeciesDef& sd = life_->species().def(c.species);
+  const int slot = player_.hotbar;
+  const ItemStack& hand = player_.inv.slots[std::size_t(slot)];
+  const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
+  float dmg = w.damage;
+  if (player_.needs.stamina < 5) dmg *= 0.6f;  // tired
+  // A sleeping or resting animal doesn't see it coming.
+  if (c.mode == life::Mode::Sleep || c.mode == life::Mode::Rest) dmg *= 2;
+  std::uint32_t got = 0;
+  double t = 0;
+  life_->raycast(eye, dir, w.reach, false, got, t);
+  const DVec3 point{eye.x + dir.x * t, eye.y + dir.y * t, eye.z + dir.z * t};
+  life_->hit(id, dmg, w.type, point, dir, {time_, daySeconds(), timeOfDay()});
+  player_.swing = w.swing;
+  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f);
+  r.message.clear();
+  if (!hand.empty() && rules_.item(hand.item).isTool) {
+    const std::string kind = rules_.item(hand.item).tool.kind;
+    if (player_.inv.wear(slot, wearAmount())) r.message = "Your " + kind + " broke! ";
+  }
+  for (life::HitEvent& h : life_->takeHits()) {
+    if (h.victim == id && h.killed) r.message += "You killed the " + lowerName(sd.name) + ".";
+    hits_.push_back(h);
+  }
+  return r;
+}
+
+Result SurvivalWorld::canButcher(std::uint32_t id, float* seconds) const {
+  if (player_.dead || !life_) return Result::no("");
+  const life::Creature* c = life_->find(id);
+  if (!c || c->alive()) return Result::no("");
+  const life::SpeciesDef& sd = life_->species().def(c->species);
+  if (!inReach(life_->center(*c))) return Result::no("Too far away");
+  const int knife = player_.inv.bestTool("knife");
+  if (knife < 0) return Result::no("Needs a knife to butcher");
+  const float s = sd.butcherSeconds / rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed;
+  if (seconds) *seconds = s;
+  return Result::yes("Dead " + lowerName(sd.name) + " (" + fmtSeconds(s) + ")");
+}
+
+Result SurvivalWorld::butcher(std::uint32_t id) {
+  Result r = canButcher(id);
+  if (!r.ok) return r;
+  const life::Creature& c = *life_->find(id);
+  const life::SpeciesDef& sd = life_->species().def(c.species);
+  const int knife = player_.inv.bestTool("knife");
+  r.message = player_.inv.wear(knife, wearAmount()) ? "Your knife broke! " : "";
+  std::string got;
+  for (std::size_t i = 0; i < sd.drops.size(); ++i) {
+    const life::SpeciesDrop& dr = sd.drops[i];
+    const ItemIndex item = rules_.findItem(dr.item);
+    if (item == kNoItem) continue;
+    const std::uint64_t h = rollSeed(std::uint64_t(id) ^ (std::uint64_t(i) << 56) ^ 0xB07C4E5ull, rolls_);
+    int n = dr.min + int(pb::noise::unit(h) * double(dr.max - dr.min + 1));
+    n = std::clamp(n, dr.min, dr.max);
+    if (c.young) n = std::max(dr.min > 0 ? 1 : 0, n / 2);
+    if (n <= 0) continue;
+    const int over = player_.inv.add(item, n);
+    if (over > 0) player_.handOutput.items[item] += over;
+    if (!got.empty()) got += ", ";
+    got += std::to_string(n) + " " + rules_.item(item).name;
+  }
+  ++rolls_;
+  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 4.0f);
+  life_->remove(id);
+  r.message += got.empty() ? "Nothing useful" : "+ " + got;
+  return r;
+}
+
+std::vector<life::HitEvent> SurvivalWorld::takeHits() {
+  std::vector<life::HitEvent> out;
+  out.swap(hits_);
+  return out;
+}
+
+std::vector<life::Notice> SurvivalWorld::takeNotices() {
+  std::vector<life::Notice> out;
+  out.swap(notices_);
+  return out;
 }
 
 }  // namespace pb::survival

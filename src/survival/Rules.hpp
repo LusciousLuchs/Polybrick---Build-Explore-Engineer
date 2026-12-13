@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "core/parts/PartLibrary.hpp"
+#include "life/Species.hpp"
 #include "world/WorldGen.hpp"
 
 namespace pb::survival {
@@ -19,10 +20,20 @@ inline constexpr ItemIndex kNoItem = 0xFFFF;
 inline constexpr StationIndex kHand = 0xFFFF;  // "made by hand": no station
 
 struct ToolInfo {
-  std::string kind;        // axe, pick, shovel, knife, hammer
+  std::string kind;        // axe, pick, shovel, knife, hammer, spear
   int tier = 0;            // 0 stone, 1 copper, 2 bronze
   float speed = 1;
   int durability = 100;
+  // As a weapon (0: from the kind and tier; see Rules::weapon).
+  float damage = 0, reach = 0, swing = 0;
+};
+
+// What a strike with the item in hand does to an animal.
+struct WeaponStats {
+  float damage = 3;              // health taken per hit
+  float reach = 2.4f;            // metres
+  float swing = 0.55f;           // seconds between swings
+  life::DamageType type = life::DamageType::Blunt;
 };
 
 struct FoodInfo {
@@ -117,6 +128,9 @@ class Rules {
 
   // What digging a terrain cell gives, and what placing an item puts down.
   ItemIndex digItem(world::Mat m) const;
+
+  // Striking with an item (kNoItem: bare hands).
+  WeaponStats weapon(ItemIndex item) const;
 
  private:
   bool loadItems(const std::string& path, std::string& errors);

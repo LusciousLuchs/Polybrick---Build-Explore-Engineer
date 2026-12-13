@@ -1,5 +1,5 @@
 // Saving and loading survival worlds. A world is a folder:
-//   world.json    settings, time, the player, workstations, harvested features
+//   world.json    settings, time, the player, workstations, harvested features, animals killed (by region)
 //   terrain.json  dug and placed terrain cells
 //   build.pbb     the player's constructions (a blueprint)
 // Files are written to a temporary name and renamed, so a crash mid-save leaves the last good save.
@@ -190,7 +190,12 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
 
   w.newline().key("harvested").beginArray();
   for (auto& [id, t] : harvested_) w.beginArray().value(std::to_string(id)).value(t).endArray();
-  w.endArray().endObject();
+  w.endArray();
+  if (life_) {
+    w.newline().key("life");
+    life_->write(w);
+  }
+  w.endObject();
   bool ok = writeFile(dir + "/world.json", w.text() + "\n", errors);
 
   // Terrain edits, as flat [x, y, z, material] runs against a table of material ids.
@@ -319,6 +324,10 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   harvested_.clear();
   for (json::Value h : r.get("harvested").items())
     harvested_[std::strtoull(std::string(h.at(0).asString()).c_str(), nullptr, 10)] = h.at(1).asNumber();
+  if (life_) {
+    life_->clear();
+    life_->read(r.get("life"), warnings);
+  }
 
   // Terrain.
   terrain_.clearEdits();

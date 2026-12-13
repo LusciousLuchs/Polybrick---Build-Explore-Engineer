@@ -123,6 +123,20 @@ void Scene::forCells(const TickBox& b, F&& f) const {
       for (std::int64_t z = floorDiv(b.min.z, kCell); z <= floorDiv(b.max.z - 1, kCell); ++z) f(cellKey(x, y, z));
 }
 
+bool Scene::solidIn(const TickBox& box, std::int64_t* top) const {
+  bool hit = false;
+  forCells(box, [&](std::uint64_t key) {
+    auto it = cells_.find(key);
+    if (it == cells_.end()) return;
+    for (const BoxEntry& e : it->second) {
+      if (e.conn != kNone16 || !overlaps(e.box, box)) continue;
+      if (top) *top = hit ? std::max(*top, e.box.max.y) : e.box.max.y;
+      hit = true;
+    }
+  });
+  return hit;
+}
+
 PlacementResult Scene::evaluate(const Placement& p, const PlacementOptions& opt) const {
   PlacementResult r;
   if (p.def >= lib_->partCount()) {

@@ -127,6 +127,9 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
       d.tool.tier = int(t.integer("tier", 0));
       d.tool.speed = float(t.number("speed", 1));
       d.tool.durability = int(t.integer("durability", 100));
+      d.tool.damage = float(t.number("damage", 0));
+      d.tool.reach = float(t.number("reach", 0));
+      d.tool.swing = float(t.number("swing", 0));
     }
     d.stack = int(v.integer("stack", d.isTool ? 1 : 50));
     if (d.stack < 1) d.stack = 1;
@@ -314,6 +317,33 @@ bool Rules::loadManufacturing(const std::string& path, std::string& errors) {
     }
   }
   return ok;
+}
+
+WeaponStats Rules::weapon(ItemIndex item) const {
+  WeaponStats w;  // bare hands
+  if (item == kNoItem || item >= items_.size() || !items_[item].isTool) return w;
+  const ToolInfo& t = items_[item].tool;
+  struct Kind {
+    const char* kind;
+    float damage, reach, swing;
+    life::DamageType type;
+  };
+  static const Kind kinds[] = {
+      {"knife", 7, 2.6f, 0.45f, life::DamageType::Cut},    {"axe", 10, 3.0f, 0.75f, life::DamageType::Cut},
+      {"pick", 9, 3.0f, 0.8f, life::DamageType::Pierce},   {"hammer", 9, 2.8f, 0.75f, life::DamageType::Blunt},
+      {"shovel", 6, 3.0f, 0.7f, life::DamageType::Blunt},  {"spear", 15, 3.6f, 0.7f, life::DamageType::Pierce},
+  };
+  for (const Kind& k : kinds)
+    if (t.kind == k.kind) {
+      w.damage = k.damage * (1.0f + 0.3f * float(t.tier));
+      w.reach = k.reach;
+      w.swing = k.swing;
+      w.type = k.type;
+    }
+  if (t.damage > 0) w.damage = t.damage;
+  if (t.reach > 0) w.reach = t.reach;
+  if (t.swing > 0) w.swing = t.swing;
+  return w;
 }
 
 }  // namespace pb::survival

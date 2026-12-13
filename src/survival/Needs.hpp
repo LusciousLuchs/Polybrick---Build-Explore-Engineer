@@ -20,6 +20,7 @@ struct DifficultyRules {
   float toolWear;         // durability used per use
   bool keepInventory;     // on death
   float coldRate;         // how fast warmth falls per degree below comfortable, per minute
+  float creatureDamage;   // multiplies what animals' attacks do to you
 };
 const DifficultyRules& difficultyRules(Difficulty d);
 

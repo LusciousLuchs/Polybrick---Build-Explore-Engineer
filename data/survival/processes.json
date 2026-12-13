@@ -16,6 +16,9 @@
     {"id": "make_stone_hammer", "name": "Haft a stone hammer", "station": "hand", "seconds": 5,
      "inputs": [{"item": "pb:stone", "count": 1}, {"item": "pb:stick", "count": 1}, {"item": "pb:cordage", "count": 1}],
      "outputs": [{"item": "pb:stone_hammer", "count": 1}]},
+    {"id": "make_flint_spear", "name": "Haft a flint spear", "station": "hand", "seconds": 6,
+     "inputs": [{"item": "pb:flint", "count": 1}, {"item": "pb:stick", "count": 3}, {"item": "pb:cordage", "count": 2}],
+     "outputs": [{"item": "pb:flint_spear", "count": 1}]},
     {"id": "build_campfire", "name": "Build a campfire", "station": "hand", "seconds": 5,
      "inputs": [{"item": "pb:stone", "count": 6}, {"item": "pb:stick", "count": 4}],
      "outputs": [{"item": "pb:campfire", "count": 1}]},
@@ -53,6 +56,8 @@
      "inputs": [{"item": "pb:log", "count": 2}], "outputs": [{"item": "pb:charcoal", "count": 3}]},
     {"id": "roast_berries", "name": "Roast berries", "station": "pb:campfire", "seconds": 8,
      "inputs": [{"item": "pb:berries", "count": 3}], "outputs": [{"item": "pb:roasted_berries", "count": 2}]},
+    {"id": "roast_meat", "name": "Roast meat", "station": "pb:campfire", "seconds": 10,
+     "inputs": [{"item": "pb:raw_meat", "count": 1}], "outputs": [{"item": "pb:cooked_meat", "count": 1}]},
     {"id": "fire_pot", "name": "Fire a clay pot", "station": "pb:campfire", "seconds": 25,
      "inputs": [{"item": "pb:clay_pot", "count": 1}], "outputs": [{"item": "pb:fired_pot", "count": 1}]},
     {"id": "boil_water", "name": "Boil water", "station": "pb:campfire", "seconds": 15,
@@ -94,6 +99,9 @@
      "outputs": [{"item": "pb:bronze_hammer", "count": 1}]},
     {"id": "cast_bronze_knife", "name": "Cast a bronze knife", "station": "pb:casting_station", "seconds": 10,
      "inputs": [{"item": "pb:bronze_ingot", "count": 1}, {"item": "pb:stick", "count": 1}],
-     "outputs": [{"item": "pb:bronze_knife", "count": 1}]}
+     "outputs": [{"item": "pb:bronze_knife", "count": 1}]},
+    {"id": "cast_bronze_spear", "name": "Cast a bronze spear", "station": "pb:casting_station", "seconds": 12,
+     "inputs": [{"item": "pb:bronze_ingot", "count": 1}, {"item": "pb:stick", "count": 3}],
+     "outputs": [{"item": "pb:bronze_spear", "count": 1}]}
   ]
 }

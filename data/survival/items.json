@@ -1,6 +1,6 @@
 {
   "format": "polybrick.items", "version": 1,
-  "comment": "Survival items. stack: how many fit in one slot (tools are 1). tool: kind (axe, pick, shovel, knife, hammer), tier (0 stone, 1 copper, 2 bronze), speed (harvest speed multiplier), durability (uses). food: what eating or drinking restores. fuel: seconds of burning. place: a station (stations.json) or a terrain material (pb:dirt ...). color: icon colour.",
+  "comment": "Survival items. stack: how many fit in one slot (tools are 1). tool: kind (axe, pick, shovel, knife, hammer, spear), tier (0 stone, 1 copper, 2 bronze), speed (harvest speed multiplier), durability (uses), and optionally damage, reach (metres) and swing (seconds) as a weapon (otherwise set by kind and tier). food: what eating or drinking restores. fuel: seconds of burning. place: a station (stations.json) or a terrain material (pb:dirt ...). color: icon colour.",
   "items": [
     {"id": "pb:log", "name": "Log", "stack": 20, "fuel": 90, "color": [124, 88, 56]},
     {"id": "pb:stick", "name": "Stick", "stack": 50, "fuel": 12, "color": [150, 112, 70]},
@@ -36,6 +36,13 @@
     {"id": "pb:roasted_berries", "name": "Roasted berries", "stack": 30, "color": [120, 30, 44],
      "food": {"hunger": 10, "health": 2}},
     {"id": "pb:coconut", "name": "Coconut", "stack": 20, "color": [120, 88, 56], "food": {"hunger": 10, "thirst": 14}},
+    {"id": "pb:raw_meat", "name": "Raw meat", "stack": 20, "color": [196, 82, 86], "food": {"hunger": 6, "health": -4},
+     "description": "Cook it at a campfire first: raw meat makes you ill."},
+    {"id": "pb:cooked_meat", "name": "Cooked meat", "stack": 20, "color": [140, 84, 52], "food": {"hunger": 32, "health": 4}},
+    {"id": "pb:hide", "name": "Hide", "stack": 20, "color": [168, 128, 92], "description": "A rough animal hide."},
+    {"id": "pb:bone", "name": "Bone", "stack": 50, "color": [230, 224, 206], "description": "Hard and light. Carves into points."},
+    {"id": "pb:chitin", "name": "Chitin", "stack": 50, "color": [96, 70, 50],
+     "description": "Plates of a giant insect's shell: hard, light and sharp-edged."},
     {"id": "pb:cactus_flesh", "name": "Cactus flesh", "stack": 30, "color": [96, 156, 96], "food": {"hunger": 2, "thirst": 10}},
     {"id": "pb:clay_pot", "name": "Clay pot (unfired)", "stack": 10, "color": [178, 112, 82]},
     {"id": "pb:fired_pot", "name": "Fired pot", "stack": 10, "color": [184, 96, 62],
@@ -74,6 +81,11 @@
      "tool": {"kind": "hammer", "tier": 2, "speed": 1.6, "durability": 500}},
     {"id": "pb:bronze_knife", "name": "Bronze knife", "stack": 1, "color": [184, 146, 76],
      "tool": {"kind": "knife", "tier": 2, "speed": 1.6, "durability": 500}},
+    {"id": "pb:flint_spear", "name": "Flint spear", "stack": 1, "color": [120, 100, 76],
+     "description": "A long reach and a sharp point. For hunting, and for keeping things at a distance.",
+     "tool": {"kind": "spear", "tier": 0, "speed": 1.0, "durability": 80}},
+    {"id": "pb:bronze_spear", "name": "Bronze spear", "stack": 1, "color": [184, 146, 76],
+     "tool": {"kind": "spear", "tier": 2, "speed": 1.0, "durability": 400}},
 
     {"id": "pb:workbench", "name": "Workbench", "stack": 1, "place": "pb:workbench", "color": [176, 130, 84]},
     {"id": "pb:stoneworking_bench", "name": "Stoneworking bench", "stack": 1, "place": "pb:stoneworking_bench", "color": [146, 144, 140]},

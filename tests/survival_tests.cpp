@@ -16,6 +16,7 @@ using world::CellPos;
 static PartLibrary g_parts;
 static world::FeatureLibrary g_features;
 static Rules g_rules;
+static life::SpeciesLibrary g_species;
 
 static ItemIndex item(const char* id) {
   const ItemIndex i = g_rules.findItem(id);
@@ -515,10 +516,176 @@ static void testDemandingDeath() {
   CHECK(w.player().inv.count(item("pb:log")) == 0);  // Demanding: you lose your pack
 }
 
+static void tickFine(SurvivalWorld& w, float seconds, Activity a = {}) {
+  for (float t = 0; t < seconds; t += 0.05f) w.tick(0.05f, a);
+}
+
+static DVec3 eyeOf(const SurvivalWorld& w) { return {w.player().pos.x, w.player().pos.y + 1.62, w.player().pos.z}; }
+
+static DVec3 aimAt(const SurvivalWorld& w, std::uint32_t id) {
+  const DVec3 e = eyeOf(w), c = w.life()->center(*w.life()->find(id));
+  const double l = std::sqrt((c.x - e.x) * (c.x - e.x) + (c.y - e.y) * (c.y - e.y) + (c.z - e.z) * (c.z - e.z));
+  return {(c.x - e.x) / l, (c.y - e.y) / l, (c.z - e.z) / l};
+}
+
+// Puts an animal a few metres in front of the player (+z), on the ground.
+static std::uint32_t placeAnimal(SurvivalWorld& w, const char* species, double ahead) {
+  const DVec3& p = w.player().pos;
+  const double x = p.x, z = p.z + ahead;
+  const double y = double(w.terrain().surfaceY(std::int64_t(std::floor(x / world::kCellM)), std::int64_t(std::floor(z / world::kCellM)))) * kPlateM;
+  return w.life()->spawn(g_species.find(species), {x, y, z});
+}
+
+static void clearAnimals(SurvivalWorld& w) {
+  w.life()->autoSpawn = false;
+  std::vector<std::uint32_t> ids;
+  for (const auto& c : w.life()->creatures()) ids.push_back(c.id);
+  for (auto id : ids) w.life()->remove(id);
+}
+
+static void testWildlife() {
+  // Every item an animal leaves exists.
+  for (const auto& d : g_species.defs())
+    for (const auto& dr : d.drops) CHECK(g_rules.findItem(dr.item) != kNoItem);
+  CHECK(g_rules.weapon(item("pb:flint_spear")).damage > g_rules.weapon(item("pb:flint_knife")).damage);
+  CHECK(g_rules.weapon(item("pb:flint_spear")).reach > g_rules.weapon(kNoItem).reach);
+  CHECK(g_rules.weapon(item("pb:bronze_spear")).damage > g_rules.weapon(item("pb:flint_spear")).damage);
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  CHECK(w.life() != nullptr);
+  // Animals come out around you, on dry ground.
+  tickFine(w, 2.0f);
+  CHECK(w.life()->creatures().size() > 3);
+  for (const auto& c : w.life()->creatures()) {
+    const std::int64_t x = std::int64_t(std::floor(c.pos.x / world::kCellM)), z = std::int64_t(std::floor(c.pos.z / world::kCellM));
+    CHECK(std::abs(c.pos.y - w.terrain().surfaceY(x, z) * kPlateM) < 0.7);
+    CHECK(!w.terrain().water(x, w.terrain().surfaceY(x, z), z));
+  }
+
+  // ---- Hunting: a spear into a sleeping deer ----
+  clearAnimals(w);
+  Player& pl = w.player();
+  pl.inv.clear();
+  pl.inv.add(item("pb:flint_spear"), 1);
+  pl.hotbar = slotOf(w, item("pb:flint_spear"));
+  const std::uint32_t deer = placeAnimal(w, "pb:deer", 2.6);
+  w.life()->findMut(deer)->mode = life::Mode::Sleep;
+  w.life()->findMut(deer)->hold = 100;
+  CHECK(w.canStrike(deer, eyeOf(w), aimAt(w, deer)).ok);
+  CHECK(!w.canStrike(deer, eyeOf(w), {0, 0, -1}).ok);  // looking the other way
+  const Result r = w.strike(deer, eyeOf(w), aimAt(w, deer));
+  CHECK(r.ok && r.message.find("killed the deer") != std::string::npos);
+  CHECK(!w.life()->find(deer)->alive());
+  CHECK(pl.inv.slots[std::size_t(pl.hotbar)].durability > 0);  // the spear wore a little
+  bool hitEvent = false;
+  for (const auto& h : w.takeHits()) hitEvent |= h.victim == deer && h.killed;
+  CHECK(hitEvent);
+  // Butchering needs a knife.
+  CHECK(!w.canButcher(deer).ok && w.canButcher(deer).message.find("knife") != std::string::npos);
+  pl.inv.add(item("pb:flint_knife"), 1);
+  float secs = 0;
+  CHECK(w.canButcher(deer, &secs).ok && secs > 1);
+  CHECK(w.butcher(deer).ok);
+  CHECK(w.life()->find(deer) == nullptr);
+  CHECK(pl.inv.count(item("pb:raw_meat")) >= 3);
+  CHECK(pl.inv.count(item("pb:hide")) >= 1);
+  CHECK(pl.inv.count(item("pb:bone")) >= 1);
+  CHECK(w.life()->depletion(life::Ecosystem::regionAt(pl.pos.x, pl.pos.z + 2.6), g_species.find("pb:deer"), w.time(),
+                            w.daySeconds()) == 1);
+
+  // Raw meat makes you ill; cooked meat is a good meal.
+  pl.needs.health = 50;
+  pl.needs.hunger = 20;
+  const Result ate = w.consume(slotOf(w, item("pb:raw_meat")));
+  CHECK(ate.ok && ate.message.find("queasy") != std::string::npos);
+  CHECK(pl.needs.health < 50);
+  pl.inv.add(item("pb:campfire"), 1);
+  pl.inv.add(item("pb:log"), 2);
+  const std::uint32_t fire = placeNearby(w, slotOf(w, item("pb:campfire")));
+  CHECK(fire != 0);
+  CHECK(w.addFuel(fire, slotOf(w, item("pb:log")), 2).ok);
+  CHECK(w.setLit(fire, true).ok);
+  CHECK(w.queue(fire, proc("roast_meat"), 2).ok);
+  runFor(w, 25);
+  CHECK(w.takeOutput(fire).ok);
+  CHECK(pl.inv.count(item("pb:cooked_meat")) == 2);
+  const float hungerBefore = pl.needs.hunger;
+  CHECK(w.consume(slotOf(w, item("pb:cooked_meat"))).ok);
+  CHECK(pl.needs.hunger > hungerBefore + 25);
+
+  // ---- A bear: walk up to it and it hurts ----
+  pl.needs = Needs{};
+  w.takeHits();
+  const std::uint32_t bear = placeAnimal(w, "pb:bear", 3.5);
+  tickFine(w, 6.0f);
+  CHECK(pl.needs.health < 85);
+  float normalHit = 0;
+  for (const auto& h : w.takeHits())
+    if (h.victim == life::kPlayer && h.attacker == bear) normalHit = h.damage;
+  CHECK(normalHit > 20);
+  // Keep standing there and it kills you.
+  tickFine(w, 20.0f);
+  CHECK(pl.dead);
+  CHECK(pl.killedBy == "Bear");
+  w.respawn();
+  CHECK(!pl.dead && pl.killedBy.empty());
+
+  // ---- Relaxed: animals bite softly ----
+  {
+    WorldInfo ri = info;
+    ri.difficulty = Difficulty::Relaxed;
+    SurvivalWorld rw(g_rules, g_features, ri, &g_species);
+    rw.startNew();
+    clearAnimals(rw);
+    const std::uint32_t b2 = placeAnimal(rw, "pb:bear", 3.5);
+    tickFine(rw, 6.0f);
+    float relaxedHit = 0;
+    for (const auto& h : rw.takeHits())
+      if (h.victim == life::kPlayer && h.attacker == b2) relaxedHit = h.damage;
+    CHECK(relaxedHit > 0 && relaxedHit < 18);
+  }
+
+  // ---- Venom keeps hurting after the sting ----
+  {
+    SurvivalWorld vw(g_rules, g_features, info, &g_species);
+    vw.startNew();
+    clearAnimals(vw);
+    const std::uint32_t sc = placeAnimal(vw, "pb:giant_scorpion", 3.0);
+    vw.setTime(vw.daySeconds() * (vw.day() - 1 + 1.0));  // midnight: scorpions are out
+    float poisoned = 0;
+    for (int i = 0; i < 200 && poisoned <= 0; ++i) {
+      vw.tick(0.05f, {});
+      poisoned = vw.player().poison;
+    }
+    CHECK(poisoned > 0);
+    vw.life()->remove(sc);
+    const float h0 = vw.player().needs.health;
+    tickFine(vw, 2.0f);
+    CHECK(vw.player().needs.health < h0 - 1);
+  }
+
+  // ---- Kills are saved with the world ----
+  const std::string dir = "build/test_world_life";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo info2;
+  double t2 = 0;
+  CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+  SurvivalWorld w2(g_rules, g_features, info2, &g_species);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("load: %s\n", errors.c_str());
+  CHECK(w2.life()->depletion(life::Ecosystem::regionAt(w.player().spawn.x, w.player().spawn.z + 2.6),
+                             g_species.find("pb:deer"), w2.time(), w2.daySeconds()) == 1);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
-      !g_rules.load("data/survival", g_parts, errors)) {
+      !g_rules.load("data/survival", g_parts, errors) || !g_species.load("data/life/species.json", errors)) {
     std::printf("can't load data: %s\n", errors.c_str());
     return 1;
   }
@@ -530,5 +697,6 @@ int main() {
   testNeeds();
   testPlayThrough();
   testDemandingDeath();
+  testWildlife();
   return testResult();
 }

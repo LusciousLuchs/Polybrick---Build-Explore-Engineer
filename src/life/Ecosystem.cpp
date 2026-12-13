@@ -1,0 +1,1238 @@
+#include "life/Ecosystem.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdlib>
+
+#include "core/util/Json.hpp"
+#include "world/Noise.hpp"
+
+namespace pb::life {
+
+namespace {
+
+constexpr double kPi = 3.14159265358979323846;
+constexpr std::uint64_t kSpawnSalt = 0x5ec1e5ull;
+
+double hdist(DVec3 a, DVec3 b) { return std::hypot(a.x - b.x, a.z - b.z); }
+float yawTo(DVec3 from, DVec3 to) { return float(std::atan2(to.x - from.x, to.z - from.z)); }
+float wrap(float a) {
+  while (a > float(kPi)) a -= float(2 * kPi);
+  while (a < -float(kPi)) a += float(2 * kPi);
+  return a;
+}
+DVec3 ahead(DVec3 p, float yaw, double d) { return {p.x + std::sin(yaw) * d, p.y, p.z + std::cos(yaw) * d}; }
+
+bool hunting(Mode m) { return m == Mode::Stalk || m == Mode::Chase || m == Mode::Attack || m == Mode::Charge; }
+bool calm(Mode m) {
+  return m == Mode::Idle || m == Mode::Wander || m == Mode::Follow || m == Mode::Graze || m == Mode::Browse ||
+         m == Mode::Forage || m == Mode::Rest || m == Mode::Sleep;
+}
+
+const char* const kModeNames[] = {"idle",  "wander", "follow", "graze",  "browse", "forage", "rest",
+                                  "sleep", "alert",  "freeze", "flee",   "warn",   "stalk",  "chase",
+                                  "charge", "attack", "retreat", "eat",  "burrowed", "ambush", "dead"};
+
+}  // namespace
+
+const char* modeName(Mode m) { return kModeNames[int(m)]; }
+
+Ecosystem::Ecosystem(const SpeciesLibrary& lib) : lib_(lib) {}
+
+void Ecosystem::clear() {
+  creatures_.clear();
+  byId_.clear();
+  active_.clear();
+  kills_.clear();
+  hits_.clear();
+  notices_.clear();
+  nextId_ = 1;
+  nextGroup_ = 1;
+}
+
+const Creature* Ecosystem::find(std::uint32_t id) const {
+  auto it = byId_.find(id);
+  return it == byId_.end() ? nullptr : &creatures_[it->second];
+}
+
+Creature* Ecosystem::findMut(std::uint32_t id) {
+  auto it = byId_.find(id);
+  return it == byId_.end() ? nullptr : &creatures_[it->second];
+}
+
+float Ecosystem::rand(Creature& c) {
+  c.rng = noise::mix64(c.rng);
+  return float(noise::unit(c.rng));
+}
+
+std::uint64_t Ecosystem::regionKey(std::int64_t rx, std::int64_t rz) {
+  return (std::uint64_t(std::uint32_t(std::int32_t(rx))) << 32) | std::uint32_t(std::int32_t(rz));
+}
+
+std::uint64_t Ecosystem::regionAt(double x, double z) {
+  return regionKey(std::int64_t(std::floor(x / kRegionM)), std::int64_t(std::floor(z / kRegionM)));
+}
+
+std::uint32_t Ecosystem::spawn(SpeciesIndex s, DVec3 pos, std::uint32_t group, bool leader, bool young,
+                               std::uint64_t home) {
+  const SpeciesDef& d = lib_.def(s);
+  Creature c;
+  c.id = nextId_++;
+  c.species = s;
+  c.pos = pos;
+  c.group = group;
+  c.leader = leader;
+  c.young = young;
+  c.home = home ? home : regionAt(pos.x, pos.z);
+  c.rng = noise::mix64(seed_ ^ noise::mix64(c.id * 0x9E37ull + s));
+  c.scale = (d.scaleMin + (d.scaleMax - d.scaleMin) * rand(c)) * (young ? 0.6f : 1.0f);
+  c.maxHealth = c.health = d.health * (young ? 0.5f : 1.0f);
+  c.yaw = float(rand(c) * 2 * kPi);
+  c.hunger = rand(c) * 0.5f;
+  c.think = rand(c) * 0.5f;
+  c.warned = 1000;
+  c.avoid = rand(c) < 0.5f ? 1 : -1;
+  c.goal = pos;
+  c.mode = d.has(kAmbush) ? Mode::Ambush : Mode::Idle;
+  byId_[c.id] = creatures_.size();
+  creatures_.push_back(c);
+  return c.id;
+}
+
+void Ecosystem::remove(std::uint32_t id) {
+  auto it = byId_.find(id);
+  if (it == byId_.end()) return;
+  const std::size_t i = it->second;
+  byId_.erase(it);
+  if (i + 1 != creatures_.size()) {
+    creatures_[i] = creatures_.back();
+    byId_[creatures_[i].id] = i;
+  }
+  creatures_.pop_back();
+}
+
+DVec3 Ecosystem::center(const Creature& c) const {
+  const SpeciesDef& d = lib_.def(c.species);
+  const double h = (c.alive() ? d.height : d.width) * c.scale * 0.5;
+  return {c.pos.x, c.pos.y + h, c.pos.z};
+}
+
+bool Ecosystem::active(const SpeciesDef& d, const Clock& clock) const {
+  const float t = clock.timeOfDay;
+  const bool day = t > 0.24f && t < 0.77f;
+  switch (d.schedule) {
+    case Schedule::Day: return day;
+    case Schedule::Night: return !day;
+    case Schedule::Twilight: return !(t > 0.38f && t < 0.62f);
+    default: return true;
+  }
+}
+
+const Creature* Ecosystem::leaderOf(const Creature& c) const {
+  if (c.group == 0 || c.leader) return nullptr;
+  for (const Creature& o : creatures_)
+    if (o.group == c.group && o.leader && o.alive()) return &o;
+  return nullptr;
+}
+
+int Ecosystem::groupSize(std::uint32_t group) const {
+  if (group == 0) return 1;
+  int n = 0;
+  for (const Creature& o : creatures_)
+    if (o.group == group && o.alive()) ++n;
+  return n;
+}
+
+int Ecosystem::groupIndex(const Creature& c) const {
+  if (c.group == 0) return 0;
+  int n = 0;
+  for (const Creature& o : creatures_) {
+    if (o.id == c.id) return n;
+    if (o.group == c.group && o.alive()) ++n;
+  }
+  return n;
+}
+
+void Ecosystem::setMode(Creature& c, Mode m) {
+  if (c.mode == m) return;
+  c.mode = m;
+  c.modeTime = 0;
+  c.windup = -1;
+}
+
+void Ecosystem::notice(Creature& c, const std::string& text) {
+  if (text.empty() || c.warned < 20) return;
+  c.warned = 0;
+  notices_.push_back({c.id, text});
+}
+
+// ---- Regions -----------------------------------------------------------------------------------------------------------
+
+int Ecosystem::depletion(std::uint64_t region, SpeciesIndex s, double now, double daySeconds) const {
+  auto it = kills_.find(region);
+  if (it == kills_.end()) return 0;
+  const double regrow = double(lib_.def(s).regrowDays) * daySeconds;
+  int n = 0;
+  for (const Kill& k : it->second)
+    if (k.species == s && now < k.time + regrow) ++n;
+  return n;
+}
+
+void Ecosystem::recordKill(std::uint64_t region, SpeciesIndex s, double time) { kills_[region].push_back({s, time}); }
+
+void Ecosystem::spawnRegions(const Habitat& h, const Observer& player, const Clock& clock) {
+  // Forget kills that have been replaced.
+  for (auto it = kills_.begin(); it != kills_.end();) {
+    auto& v = it->second;
+    v.erase(std::remove_if(v.begin(), v.end(),
+                           [&](const Kill& k) {
+                             return k.species >= lib_.size() ||
+                                    clock.time >= k.time + double(lib_.def(k.species).regrowDays) * clock.daySeconds;
+                           }),
+            v.end());
+    it = v.empty() ? kills_.erase(it) : std::next(it);
+  }
+  if (!player.present) return;
+  const std::int64_t prx = std::int64_t(std::floor(player.pos.x / kRegionM));
+  const std::int64_t prz = std::int64_t(std::floor(player.pos.z / kRegionM));
+  // Distance from the player to the nearest point of a region.
+  auto dist = [&](std::int64_t rx, std::int64_t rz) {
+    const double x0 = rx * kRegionM, z0 = rz * kRegionM;
+    const double dx = std::max({x0 - player.pos.x, 0.0, player.pos.x - (x0 + kRegionM)});
+    const double dz = std::max({z0 - player.pos.z, 0.0, player.pos.z - (z0 + kRegionM)});
+    return std::hypot(dx, dz);
+  };
+  // Put away far regions and their animals.
+  for (auto it = active_.begin(); it != active_.end();) {
+    const std::int64_t rx = std::int32_t(std::uint32_t(it->first >> 32)), rz = std::int32_t(std::uint32_t(it->first));
+    if (dist(rx, rz) > despawnRadius) {
+      const std::uint64_t key = it->first;
+      for (std::size_t i = creatures_.size(); i-- > 0;)
+        if (creatures_[i].home == key) remove(creatures_[i].id);
+      it = active_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  // Fill near ones, nearest first.
+  const int R = int(std::ceil(spawnRadius / kRegionM)) + 1;
+  std::vector<std::pair<double, std::uint64_t>> todo;
+  for (std::int64_t dx = -R; dx <= R; ++dx)
+    for (std::int64_t dz = -R; dz <= R; ++dz) {
+      const std::int64_t rx = prx + dx, rz = prz + dz;
+      const std::uint64_t key = regionKey(rx, rz);
+      if (active_.count(key)) continue;
+      const double d = dist(rx, rz);
+      if (d <= spawnRadius) todo.push_back({d, key});
+    }
+  std::sort(todo.begin(), todo.end());
+  for (auto& [d, key] : todo) activate(key, h, player, clock);
+}
+
+void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock) {
+  active_[region] = 1;
+  const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
+  const double x0 = rx * kRegionM, z0 = rz * kRegionM;
+  // The region's biomes, from five spots (water counts as no habitat).
+  world::Biome biomes[5];
+  bool dry[5];
+  const double sx[5] = {0.5, 0.25, 0.75, 0.25, 0.75}, sz[5] = {0.5, 0.25, 0.25, 0.75, 0.75};
+  for (int i = 0; i < 5; ++i) {
+    const double x = x0 + sx[i] * kRegionM, z = z0 + sz[i] * kRegionM;
+    biomes[i] = h.biome(x, z);
+    dry[i] = !h.water(x, z);
+  }
+  // Each visit puts the animals in different places; how many there are depends only on the region and the kills.
+  const std::uint64_t visit = std::uint64_t(clock.time / 60.0);
+  const double areaKm2 = kRegionM * kRegionM / 1e6;
+  for (SpeciesIndex s = 0; s < lib_.size(); ++s) {
+    const SpeciesDef& d = lib_.def(s);
+    double dens = 0;
+    for (int i = 0; i < 5; ++i)
+      if (dry[i]) dens += d.density[int(biomes[i])];
+    dens /= 5;
+    if (dens <= 0) continue;
+    const double avgGroup = (d.groupMin + d.groupMax) * 0.5;
+    const double groupsF = dens * areaKm2 / avgGroup;
+    int groups = int(std::floor(groupsF));
+    if (noise::unit(noise::hash(seed_, kSpawnSalt + s, rx, rz)) < groupsF - groups) ++groups;
+    if (groups == 0) continue;
+    std::vector<int> sizes;
+    for (int g = 0; g < groups; ++g) {
+      const double u = noise::unit(noise::hash(seed_, kSpawnSalt + 1000 + s * 31 + std::uint64_t(g), rx, rz));
+      sizes.push_back(d.groupMin + std::min(d.groupMax - d.groupMin, int(u * (d.groupMax - d.groupMin + 1))));
+    }
+    // Take out the animals killed here that haven't been replaced, from the last groups first.
+    int gone = depletion(region, s, clock.time, clock.daySeconds);
+    for (int g = groups - 1; g >= 0 && gone > 0; --g) {
+      const int take = std::min(gone, sizes[std::size_t(g)]);
+      sizes[std::size_t(g)] -= take;
+      gone -= take;
+    }
+    for (int g = 0; g < groups; ++g) {
+      const int n = sizes[std::size_t(g)];
+      if (n <= 0 || creatures_.size() >= maxCreatures) continue;
+      // A spot in the region where this species lives, away from the player.
+      DVec3 at;
+      bool found = false;
+      for (int t = 0; t < 12 && !found; ++t) {
+        const std::uint64_t hh = noise::hash(seed_ ^ noise::mix64(visit), kSpawnSalt + 2000 + s * 131 + std::uint64_t(g) * 17 + std::uint64_t(t), rx, rz);
+        const double x = x0 + 2 + noise::unit(hh) * (kRegionM - 4), z = z0 + 2 + noise::unit(noise::mix64(hh)) * (kRegionM - 4);
+        if (h.water(x, z) || d.density[int(h.biome(x, z))] <= 0) continue;
+        const double y = h.groundY(x, z);
+        if (player.present && hdist({x, y, z}, player.pos) < 28) continue;
+        const double half = d.width * 0.5;
+        if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
+        at = {x, y, z};
+        found = true;
+      }
+      if (!found) continue;
+      const bool social = n > 1 || d.has(kHerd) || d.has(kPack);
+      const std::uint32_t group = social ? newGroup() : 0;
+      for (int i = 0; i < n && creatures_.size() < maxCreatures; ++i) {
+        DVec3 p = at;
+        if (i > 0) {
+          const std::uint64_t hh = noise::hash(seed_, kSpawnSalt + 3000 + std::uint64_t(i), std::int64_t(at.x * 10), std::int64_t(at.z * 10));
+          const double a = noise::unit(hh) * 2 * kPi, r = 1.5 + noise::unit(noise::mix64(hh)) * (2.0 + n * 0.4);
+          const DVec3 q{at.x + std::sin(a) * r, 0, at.z + std::cos(a) * r};
+          if (!h.water(q.x, q.z)) p = {q.x, h.groundY(q.x, q.z), q.z};
+        }
+        const bool young = i > 0 && d.youngChance > 0 &&
+                           noise::unit(noise::hash(seed_, kSpawnSalt + 4000 + std::uint64_t(i), rx + g, rz)) < d.youngChance;
+        const std::uint32_t id = spawn(s, p, group, i == 0 && group != 0, young, region);
+        Creature& c = *findMut(id);
+        if (d.has(kBurrow) && !active(d, clock)) c.mode = Mode::Burrowed;
+      }
+    }
+  }
+}
+
+// ---- Senses and decisions ----------------------------------------------------------------------------------------------
+
+void Ecosystem::alarmGroup(const Creature& c, DVec3 threat, std::uint32_t threatId, bool fight) {
+  if (c.group == 0) return;
+  for (Creature& o : creatures_) {
+    if (o.id == c.id || o.group != c.group || !o.alive() || hdist(o.pos, c.pos) > 35) continue;
+    if (fight && !o.young) {
+      o.target = threatId;
+      o.angerAt = threatId;
+      o.anger = std::max(o.anger, 12.0f);
+      setMode(o, Mode::Chase);
+    } else if (o.mode != Mode::Flee) {
+      o.target = threatId;
+      o.goal = threat;
+      o.anger = std::max(o.anger, 6.0f);
+      o.angerAt = threatId;
+      setMode(o, Mode::Flee);
+    }
+    o.think = 0.3f;
+  }
+}
+
+void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, const Clock& clock) {
+  const SpeciesDef& d = lib_.def(c.species);
+  const bool on = active(d, clock);
+  const double pd = player.present ? hdist(c.pos, player.pos) : 1e9;
+  c.think = (pd > 80 ? 1.0f : 0.25f) + rand(c) * 0.1f;
+
+  // Senses: sleeping animals only hear, and day animals see less at night.
+  const bool asleep = c.mode == Mode::Sleep || c.mode == Mode::Burrowed;
+  const bool sentinel = d.has(kSentinel) && (c.leader || groupIndex(c) == 1);
+  float sight = d.sight * (sentinel ? 1.5f : 1.0f) * (d.schedule == Schedule::Day && !on ? 0.6f : 1.0f);
+  if (asleep) sight = 0;
+  float hearing = d.hearing * (player.sprinting ? 2.0f : player.sneaking ? 0.5f : 1.0f) * (asleep ? 0.5f : 1.0f);
+  const bool sensesPlayer = player.present && std::abs(player.pos.y - c.pos.y) < 12 && pd < std::max(sight, hearing);
+  if (c.target == kPlayer && !player.present) {
+    c.target = 0;
+    c.anger = 0;
+    if (!calm(c.mode)) setMode(c, Mode::Idle);
+  }
+  auto targetPos = [&](std::uint32_t id, DVec3& out) {
+    if (id == kPlayer) {
+      if (!player.present) return false;
+      out = player.pos;
+      return true;
+    }
+    const Creature* o = find(id);
+    if (!o || !o->alive()) return false;
+    out = o->pos;
+    return true;
+  };
+  auto attackOrChase = [&](std::uint32_t who, bool charge) {
+    c.target = who;
+    if (charge && d.has(kCharge)) setMode(c, Mode::Charge);
+    else if (c.mode != Mode::Attack && c.mode != Mode::Charge) setMode(c, Mode::Chase);
+  };
+
+  // Burrowers rest under the sand and burst out when something steps close.
+  if (c.mode == Mode::Burrowed) {
+    if (sensesPlayer && pd < 3.0) {
+      c.target = kPlayer;
+      c.anger = 10;
+      c.angerAt = kPlayer;
+      setMode(c, Mode::Attack);
+      notice(c, d.warning);
+      return;
+    }
+    if (!on) return;
+    setMode(c, Mode::Idle);
+  }
+
+  // Busy: an attack in progress, warning, eating, or the alert pause before bolting play out in act().
+  if (c.mode == Mode::Dead) return;
+  if (c.mode == Mode::Warn && c.modeTime < 2.2f) return;
+  if (c.mode == Mode::Alert && c.modeTime < 1.0f) return;
+  if (c.windup >= 0) return;
+
+  // Whoever hurt it: get away, or get even.
+  if (c.anger > 0) {
+    DVec3 tp;
+    if (targetPos(c.angerAt, tp)) {
+      const double td = hdist(c.pos, tp);
+      const bool fights = d.temperament != Temperament::Skittish && d.temperament != Temperament::Wary && d.attack.damage > 0;
+      if (fights || (d.has(kKick) && td < d.length * c.scale * 0.5 + 1.2 && c.cooldown <= 0)) {
+        if (c.young) {
+          c.target = c.angerAt;
+          c.goal = tp;
+          setMode(c, Mode::Flee);
+          return;
+        }
+        if (c.mode == Mode::Retreat) return;
+        attackOrChase(c.angerAt, d.has(kCharge) && c.mode != Mode::Charge && td > 3);
+        return;
+      }
+      c.target = c.angerAt;
+      c.goal = tp;
+      setMode(c, Mode::Flee);
+      return;
+    }
+    c.anger = 0;
+  }
+
+  // Predators of this species nearby.
+  const Creature* threat = nullptr;
+  double threatD = 1e9;
+  if (!d.fears.empty() && !asleep) {
+    for (const Creature& o : creatures_) {
+      if (!o.alive() || o.mode == Mode::Burrowed) continue;
+      if (std::find(d.fears.begin(), d.fears.end(), o.species) == d.fears.end()) continue;
+      const double od = hdist(o.pos, c.pos);
+      // A stalking hunter is hard to notice; one that's resting is ignored unless it's close.
+      const double range = o.mode == Mode::Stalk ? sight * 0.35 : hunting(o.mode) ? sight : sight * 0.45;
+      if (od < range && od < threatD) {
+        threat = &o;
+        threatD = od;
+      }
+    }
+  }
+  if (threat) {
+    if (d.has(kFreeze) && threatD > 7 && threat->target != c.id && c.mode != Mode::Flee) {
+      c.target = threat->id;
+      setMode(c, Mode::Freeze);
+      return;
+    }
+    c.target = threat->id;
+    c.goal = threat->pos;
+    if (c.mode != Mode::Flee) alarmGroup(c, threat->pos, threat->id, false);
+    setMode(c, Mode::Flee);
+    return;
+  }
+
+  // The player, by temperament.
+  if (sensesPlayer) {
+    switch (d.temperament) {
+      case Temperament::Skittish: {
+        const double flee = player.sprinting ? std::max(sight, hearing) : std::max(double(sight) * 0.6, double(hearing));
+        if (pd < flee) {
+          if (d.has(kFreeze) && pd > 7 && !player.sprinting && c.mode != Mode::Flee) {
+            c.target = kPlayer;
+            setMode(c, Mode::Freeze);
+            return;
+          }
+          if (sentinel && c.mode != Mode::Alert && c.mode != Mode::Flee && pd > 8) {
+            c.target = kPlayer;
+            setMode(c, Mode::Alert);
+            return;
+          }
+          c.target = kPlayer;
+          c.goal = player.pos;
+          if (c.mode != Mode::Flee) alarmGroup(c, player.pos, kPlayer, false);
+          setMode(c, Mode::Flee);
+          return;
+        }
+        break;
+      }
+      case Temperament::Wary: {
+        if (pd < std::max(10.0f, sight * 0.5f) || (player.sprinting && pd < sight)) {
+          c.target = kPlayer;
+          c.goal = player.pos;
+          setMode(c, Mode::Flee);
+          return;
+        }
+        if (d.has(kCurious) && on && pd < sight * 1.4 && (c.mode == Mode::Follow ? c.target == kPlayer : rand(c) < 0.15f)) {
+          c.target = kPlayer;
+          setMode(c, Mode::Follow);
+          return;
+        }
+        break;
+      }
+      case Temperament::Defensive: {
+        // Too close to it, or to the group's young.
+        bool young = false;
+        if (d.has(kGuardYoung))
+          for (const Creature& o : creatures_)
+            if (o.group == c.group && c.group != 0 && o.young && o.alive() && hdist(o.pos, player.pos) < d.personalSpace)
+              young = true;
+        if ((pd < d.personalSpace || young) && !c.young) {
+          if (c.warned > 8 && (d.has(kTrumpet) || d.has(kCharge)) && c.mode != Mode::Warn) {
+            c.target = kPlayer;
+            setMode(c, Mode::Warn);
+            notice(c, d.warning);
+            return;
+          }
+          if (pd < d.personalSpace * 0.6 || young || c.mode == Mode::Warn) {
+            c.anger = 8;
+            c.angerAt = kPlayer;
+            if (d.has(kHerd)) alarmGroup(c, player.pos, kPlayer, true);
+            attackOrChase(kPlayer, true);
+            return;
+          }
+        }
+        if (c.young && pd < d.personalSpace) {
+          c.target = kPlayer;
+          c.goal = player.pos;
+          setMode(c, Mode::Flee);
+          return;
+        }
+        break;
+      }
+      case Temperament::Territorial: {
+        if (pd < d.sight * 0.6f) {
+          if (c.mode != Mode::Warn && c.warned > 12 && pd > d.personalSpace) {
+            c.target = kPlayer;
+            setMode(c, Mode::Warn);
+            notice(c, d.warning);
+            return;
+          }
+          if (pd < d.personalSpace || (c.mode == Mode::Warn && c.modeTime > 4)) {
+            c.anger = 10;
+            c.angerAt = kPlayer;
+            attackOrChase(kPlayer, true);
+            return;
+          }
+          c.target = kPlayer;
+          setMode(c, Mode::Warn);
+          return;
+        }
+        break;
+      }
+      case Temperament::Predator: {
+        const int pack = d.has(kPack) ? groupSize(c.group) : 1;
+        const bool bold = c.hunger > 0.7f && on && (!d.has(kPack) || pack >= 3) && pd < sight * 0.7;
+        if (bold || pd < d.personalSpace) {
+          if (!hunting(c.mode)) notice(c, d.warning);
+          c.anger = 10;
+          c.angerAt = kPlayer;
+          if (d.has(kPack)) alarmGroup(c, player.pos, kPlayer, true);
+          c.target = kPlayer;
+          setMode(c, d.has(kStalk) && pd > 12 && c.mode != Mode::Chase ? Mode::Stalk : Mode::Chase);
+          return;
+        }
+        if (d.has(kRoar) && c.leader && pd < sight && c.warned > 30 && calm(c.mode)) {
+          c.target = kPlayer;
+          setMode(c, Mode::Warn);
+          notice(c, d.warning);
+          return;
+        }
+        if (pd < 9 && !on) {  // disturbed while resting: get up and move off
+          c.target = kPlayer;
+          setMode(c, Mode::Retreat);
+          return;
+        }
+        break;
+      }
+      case Temperament::Hostile: {
+        const double engage = on ? sight : sight * 0.4;
+        if (d.has(kAmbush) && c.mode == Mode::Ambush && pd > 7 && !on) break;  // by day it waits for you to come closer
+        if (pd < engage) {
+          if (c.mode != Mode::Chase && c.mode != Mode::Attack) notice(c, d.warning);
+          c.target = kPlayer;
+          if (c.mode != Mode::Attack) setMode(c, Mode::Chase);
+          return;
+        }
+        break;
+      }
+    }
+  }
+
+  // Hunting other animals.
+  if (!d.prey.empty()) {
+    if (hunting(c.mode) && c.target != kPlayer) {
+      DVec3 tp;
+      if (targetPos(c.target, tp) && hdist(tp, c.pos) < sight * 1.5 && c.modeTime < 25) return;  // keep at it
+      c.target = 0;
+      setMode(c, Mode::Idle);
+    }
+    if (on && c.hunger > 0.5f && calm(c.mode)) {
+      std::uint32_t prey = 0;
+      // The pack leader picks the prey; the rest join in.
+      if (const Creature* l = leaderOf(c); l && d.has(kPack)) {
+        if (hunting(l->mode) && l->target != kPlayer) prey = l->target;
+      } else {
+        double best = sight;
+        for (const Creature& o : creatures_) {
+          if (!o.alive() || o.mode == Mode::Burrowed) continue;
+          if (std::find(d.prey.begin(), d.prey.end(), o.species) == d.prey.end()) continue;
+          const double od = hdist(o.pos, c.pos) * (o.young ? 0.7 : 1.0);
+          if (od < best) {
+            best = od;
+            prey = o.id;
+          }
+        }
+      }
+      if (prey) {
+        DVec3 tp;
+        targetPos(prey, tp);
+        c.target = prey;
+        setMode(c, d.has(kStalk) && hdist(tp, c.pos) > 12 ? Mode::Stalk : Mode::Chase);
+        return;
+      }
+    }
+  } else if (hunting(c.mode) && c.anger <= 0) {
+    // Hostile or territorial animals that lost the player.
+    DVec3 tp;
+    const double give = std::max(sight, hearing) * 1.6;
+    if (!targetPos(c.target, tp) || hdist(tp, c.pos) > give) {
+      c.target = 0;
+      setMode(c, d.has(kAmbush) ? Mode::Ambush : Mode::Idle);
+    }
+    return;
+  }
+
+  // Fleeing until safe.
+  if (c.mode == Mode::Flee || c.mode == Mode::Freeze) {
+    DVec3 tp;
+    const bool known = targetPos(c.target, tp);
+    if (known) c.goal = tp;
+    if (known && hdist(tp, c.pos) < std::max(sight, hearing) * 1.1 && c.modeTime < 14) return;
+    c.target = 0;
+    setMode(c, Mode::Idle);
+    c.hold = 0;
+  }
+  if (c.mode == Mode::Eat && c.modeTime < 35) return;
+  if (c.mode == Mode::Retreat && c.modeTime < 3.5f) return;
+  if (c.mode == Mode::Warn) {
+    c.target = 0;
+    setMode(c, Mode::Idle);
+  }
+  if (c.mode == Mode::Follow && c.target == kPlayer && (!sensesPlayer || !on)) {
+    c.target = 0;
+    setMode(c, Mode::Idle);
+  }
+  if (!calm(c.mode) && c.mode != Mode::Ambush) setMode(c, Mode::Idle);
+
+  // Calm: what it does with its day.
+  if (c.hold > 0 && c.mode != Mode::Idle) {
+    // Stay with the group.
+    if (const Creature* l = leaderOf(c); l && hdist(l->pos, c.pos) > 6 + groupSize(c.group) && c.mode != Mode::Sleep &&
+                                         c.mode != Mode::Rest) {
+      setMode(c, Mode::Follow);
+      c.target = l->id;
+    }
+    return;
+  }
+  if (d.has(kAmbush)) {
+    setMode(c, Mode::Ambush);
+    c.hold = 10;
+    return;
+  }
+  const Creature* l = leaderOf(c);
+  if (!on) {
+    if (d.has(kBurrow) && !player.present) {
+      setMode(c, Mode::Burrowed);
+      return;
+    }
+    if (d.has(kBurrow) && pd > 6) {
+      setMode(c, Mode::Burrowed);
+      return;
+    }
+    if (l && hdist(l->pos, c.pos) > 4) {
+      c.target = l->id;
+      setMode(c, Mode::Follow);
+      c.hold = 3;
+      return;
+    }
+    setMode(c, d.schedule == Schedule::Twilight ? Mode::Rest : Mode::Sleep);
+    c.hold = 20 + rand(c) * 20;
+    return;
+  }
+  if (l && hdist(l->pos, c.pos) > 5 + groupSize(c.group)) {
+    c.target = l->id;
+    setMode(c, Mode::Follow);
+    c.hold = 4;
+    return;
+  }
+  const std::int64_t hx = std::int32_t(std::uint32_t(c.home >> 32)), hz = std::int32_t(std::uint32_t(c.home));
+  const DVec3 home{(hx + 0.5) * kRegionM, 0, (hz + 0.5) * kRegionM};
+  const float roll = rand(c);
+  auto wander = [&]() {
+    const bool farFromHome = hdist(c.pos, home) > 70;
+    const double a = farFromHome ? std::atan2(home.x - c.pos.x, home.z - c.pos.z) + (rand(c) - 0.5) : rand(c) * 2 * kPi;
+    const double r = (l ? 3.0 : 8.0) + rand(c) * (l ? 5.0 : 16.0);
+    const DVec3 from = l ? l->pos : c.pos;
+    c.goal = {from.x + std::sin(a) * r, 0, from.z + std::cos(a) * r};
+    setMode(c, Mode::Wander);
+    c.hold = 15;
+  };
+  switch (d.diet) {
+    case Diet::Grazer:
+      if (roll < 0.6f) {
+        setMode(c, Mode::Graze);
+        c.hold = 4 + rand(c) * 8;
+      } else if (roll < 0.88f) {
+        wander();
+      } else {
+        setMode(c, Mode::Idle);
+        c.hold = 2 + rand(c) * 3;
+      }
+      break;
+    case Diet::Browser: {
+      DVec3 tree;
+      if (roll < 0.6f && d.has(kBrowseTall) && h.findFood(Habitat::Food::TallTree, c.pos, 30, tree)) {
+        c.goal = tree;
+        setMode(c, Mode::Browse);
+        c.hold = 10 + rand(c) * 10;
+      } else if (roll < 0.75f) {
+        setMode(c, Mode::Graze);
+        c.hold = 4 + rand(c) * 4;
+      } else {
+        wander();
+      }
+      break;
+    }
+    case Diet::Omnivore: {
+      DVec3 bush;
+      if (roll < 0.45f && d.has(kForageBushes) && h.findFood(Habitat::Food::Bush, c.pos, 30, bush)) {
+        c.goal = bush;
+        setMode(c, Mode::Forage);
+        c.hold = 10 + rand(c) * 8;
+      } else if (roll < 0.6f && d.has(kRoot)) {
+        c.goal = c.pos;
+        setMode(c, Mode::Forage);
+        c.hold = 4 + rand(c) * 6;
+      } else if (roll < 0.9f) {
+        wander();
+      } else {
+        setMode(c, Mode::Idle);
+        c.hold = 3;
+      }
+      break;
+    }
+    case Diet::Carnivore:
+      if (roll < 0.55f) {
+        wander();
+      } else if (roll < 0.8f || c.hunger < 0.3f) {
+        setMode(c, Mode::Rest);
+        c.hold = 8 + rand(c) * 10;
+      } else {
+        setMode(c, Mode::Idle);
+        c.hold = 3;
+      }
+      break;
+  }
+}
+
+// ---- Movement ----------------------------------------------------------------------------------------------------------
+
+bool Ecosystem::canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* yOut) const {
+  const SpeciesDef& d = lib_.def(c.species);
+  if (h.water(at.x, at.z)) return false;
+  const double y = h.groundY(at.x, at.z);
+  if (y - fromY > d.stepHeight + 0.01) return false;  // too steep to step up
+  if (fromY - y > 3.0) return false;                    // a cliff
+  const double half = d.width * c.scale * 0.5;
+  if (h.blocked({at.x - half, y + d.stepHeight, at.z - half}, {at.x + half, y + std::max(0.3, double(d.height) * c.scale), at.z + half}))
+    return false;
+  if (yOut) *yOut = y;
+  return true;
+}
+
+void Ecosystem::steer(Creature& c, float dt, const Habitat& h, DVec3 goal, float speed, bool away) {
+  const SpeciesDef& d = lib_.def(c.species);
+  double vx = goal.x - c.pos.x, vz = goal.z - c.pos.z;
+  if (away) {
+    vx = -vx;
+    vz = -vz;
+  }
+  if (std::hypot(vx, vz) < 0.05 || speed <= 0) {
+    c.speed = std::max(0.0f, c.speed - 8 * dt);
+    return;
+  }
+  float want = float(std::atan2(vx, vz));
+  if (c.mode == Mode::Flee && d.has(kZigzag)) {
+    c.zig += dt * 4.5f;
+    want += std::sin(c.zig) * 0.8f;
+  }
+  // Probe ahead; turn round whatever is in the way.
+  const double look = std::clamp(double(c.speed) * 0.5, 0.5, 2.0) + d.length * c.scale * 0.5;
+  const float offsets[] = {0, 0.6f, -0.6f, 1.2f, -1.2f, 1.9f, -1.9f, 2.6f, -2.6f};
+  float pick = 99;
+  for (float o : offsets) {
+    const float a = want + o * float(c.avoid);
+    if (canStand(c, ahead(c.pos, a, look), c.pos.y, h) && canStand(c, ahead(c.pos, a, look * 0.5), c.pos.y, h)) {
+      pick = o * float(c.avoid);
+      break;
+    }
+  }
+  if (pick > 50) {
+    c.speed = 0;
+    c.avoid = -c.avoid;
+    c.yaw = wrap(c.yaw + float(c.avoid) * d.turn * dt);
+    return;
+  }
+  if (std::abs(pick) > 0.01f && c.modeTime > 0.5f && rand(c) < 0.02f) c.avoid = -c.avoid;
+  const float turn = d.turn * (c.mode == Mode::Charge ? 0.45f : 1.0f);
+  const float diff = wrap(want + pick - c.yaw);
+  c.yaw = wrap(c.yaw + std::clamp(diff, -turn * dt, turn * dt));
+  // Slow down for sharp turns.
+  const float target = speed * (std::abs(diff) > 1.2f ? 0.4f : 1.0f);
+  const float accel = 6.0f + d.run;
+  c.speed += std::clamp(target - c.speed, -accel * dt, accel * dt);
+  const DVec3 np = ahead(c.pos, c.yaw, double(c.speed) * dt);
+  double y;
+  if (canStand(c, np, c.pos.y, h, &y)) {
+    c.pos.x = np.x;
+    c.pos.z = np.z;
+    c.pos.y += (y - c.pos.y) * std::min(1.0, double(dt) * 14.0);
+    if (std::abs(y - c.pos.y) < 0.01) c.pos.y = y;
+  } else {
+    c.speed = 0;
+    c.avoid = -c.avoid;
+  }
+}
+
+// ---- Fighting ----------------------------------------------------------------------------------------------------------
+
+void Ecosystem::damage(Creature& v, float amount, DamageType type, DVec3 point, DVec3 dir, std::uint32_t attacker,
+                       const Clock& clock) {
+  if (!v.alive()) return;
+  const SpeciesDef& d = lib_.def(v.species);
+  HitEvent e;
+  e.point = point;
+  e.dir = dir;
+  e.damage = amount;
+  e.type = type;
+  e.attacker = attacker;
+  e.victim = v.id;
+  e.victimSpecies = v.species;
+  v.health -= amount;
+  v.hurt = 0.35f;
+  if (v.health <= 0) {
+    v.health = 0;
+    e.killed = true;
+    setMode(v, Mode::Dead);
+    v.deadTime = 0;
+    v.speed = 0;
+    v.windup = -1;
+    recordKill(v.home, v.species, clock.time);
+    // The group gets a new leader.
+    if (v.leader && v.group) {
+      v.leader = false;
+      for (Creature& o : creatures_)
+        if (o.group == v.group && o.alive() && !o.young) {
+          o.leader = true;
+          break;
+        }
+    }
+    if (attacker != kPlayer)
+      if (Creature* a = findMut(attacker)) {
+        a->target = v.id;
+        a->goal = v.pos;
+        a->anger = 0;
+        setMode(*a, Mode::Eat);
+      }
+  } else {
+    v.anger = 12;
+    v.angerAt = attacker;
+    v.think = 0;
+    // Knocked back a little.
+    v.pos.x += dir.x * 0.25;
+    v.pos.z += dir.z * 0.25;
+    const bool fights = d.temperament != Temperament::Skittish && d.temperament != Temperament::Wary && d.attack.damage > 0;
+    if (v.group) {
+      DVec3 from = point;
+      if (attacker == kPlayer) from = {point.x - dir.x * 2, point.y, point.z - dir.z * 2};
+      else if (const Creature* a = find(attacker)) from = a->pos;
+      alarmGroup(v, from, attacker, fights && (d.has(kHerd) || d.has(kPack) || d.has(kGuardYoung)));
+    }
+    if (fights && v.mode == Mode::Warn) setMode(v, Mode::Idle);
+  }
+  hits_.push_back(e);
+}
+
+void Ecosystem::strike(Creature& c, const Observer& player, const Clock& clock) {
+  const SpeciesDef& d = lib_.def(c.species);
+  const float dmg = d.attack.damage * (c.young ? 0.4f : 1.0f) * std::clamp(c.scale, 0.7f, 1.3f);
+  const DVec3 me = center(c);
+  if (c.target == kPlayer) {
+    if (!player.present) return;
+    HitEvent e;
+    e.point = {player.pos.x, player.pos.y + 1.0, player.pos.z};
+    const double l = std::max(1e-6, hdist(me, player.pos));
+    e.dir = {(player.pos.x - me.x) / l, 0, (player.pos.z - me.z) / l};
+    e.damage = dmg;
+    e.type = d.attack.type;
+    e.attacker = c.id;
+    e.victim = kPlayer;
+    e.venom = d.has(kVenom) ? d.attack.venom : 0;
+    hits_.push_back(e);
+    return;
+  }
+  if (Creature* t = findMut(c.target); t && t->alive()) {
+    const DVec3 tc = center(*t);
+    const double l = std::max(1e-6, hdist(me, tc));
+    damage(*t, dmg, d.attack.type, tc, {(tc.x - me.x) / l, 0, (tc.z - me.z) / l}, c.id, clock);
+  }
+}
+
+bool Ecosystem::hit(std::uint32_t id, float amount, DamageType type, DVec3 point, DVec3 dir, const Clock& clock) {
+  Creature* c = findMut(id);
+  if (!c || !c->alive() || c->mode == Mode::Burrowed) return false;
+  damage(*c, amount, type, point, dir, kPlayer, clock);
+  return true;
+}
+
+// ---- Acting ------------------------------------------------------------------------------------------------------------
+
+void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& player, const Clock& clock) {
+  const SpeciesDef& d = lib_.def(c.species);
+  auto targetPos = [&](DVec3& out) {
+    if (c.target == kPlayer) {
+      if (!player.present) return false;
+      out = player.pos;
+      return true;
+    }
+    const Creature* o = find(c.target);
+    if (!o || (!o->alive() && c.mode != Mode::Eat)) return false;
+    out = o->pos;
+    return true;
+  };
+  auto face = [&](DVec3 p) {
+    const float diff = wrap(yawTo(c.pos, p) - c.yaw);
+    c.yaw = wrap(c.yaw + std::clamp(diff, -d.turn * dt, d.turn * dt));
+  };
+  auto stop = [&]() { c.speed = std::max(0.0f, c.speed - (6 + d.run) * dt); };
+  // How far from its front to the target's edge.
+  auto gap = [&](DVec3 tp) {
+    double r = 0.3;
+    if (c.target != kPlayer)
+      if (const Creature* o = find(c.target)) r = lib_.def(o->species).width * o->scale * 0.5;
+    return hdist(c.pos, tp) - d.length * c.scale * 0.5 - r;
+  };
+  const float reach = d.attack.reach;
+
+  switch (c.mode) {
+    case Mode::Dead:
+    case Mode::Burrowed:
+      c.speed = 0;
+      break;
+    case Mode::Idle:
+    case Mode::Rest:
+    case Mode::Sleep:
+    case Mode::Ambush:
+      stop();
+      break;
+    case Mode::Graze:
+      // Nose down, a step now and then.
+      if (std::fmod(c.modeTime, 5.0f) < 1.2f) steer(c, dt, h, ahead(c.pos, c.yaw + 0.3f * float(c.avoid), 2), d.walk * 0.35f);
+      else stop();
+      break;
+    case Mode::Browse:
+    case Mode::Forage:
+      if (hdist(c.pos, c.goal) > d.length * c.scale * 0.5 + 0.9) steer(c, dt, h, c.goal, d.walk);
+      else {
+        stop();
+        if (hdist(c.pos, c.goal) > 0.2) face(c.goal);
+      }
+      if (c.speed < 0.05f && c.modeTime > 8 && hdist(c.pos, c.goal) > 3) c.hold = 0;  // can't get there
+      break;
+    case Mode::Wander:
+      if (hdist(c.pos, c.goal) < 1.5 || (c.modeTime > 4 && c.speed < 0.05f)) {
+        setMode(c, Mode::Idle);
+        c.hold = 1 + rand(c) * 3;
+      } else {
+        steer(c, dt, h, c.goal, d.walk);
+      }
+      break;
+    case Mode::Follow: {
+      DVec3 tp;
+      if (!targetPos(tp)) {
+        setMode(c, Mode::Idle);
+        break;
+      }
+      const double td = hdist(c.pos, tp);
+      if (c.target == kPlayer) {  // curious: watch from a distance
+        if (td > 18) steer(c, dt, h, tp, d.walk);
+        else if (td < 11) steer(c, dt, h, tp, d.walk, true);
+        else {
+          stop();
+          face(tp);
+        }
+      } else if (td > 3 + groupSize(c.group) * 0.5) {
+        steer(c, dt, h, tp, td > 15 ? d.run * 0.7f : d.walk * 1.2f);
+      } else {
+        setMode(c, Mode::Idle);
+        c.hold = 1;
+      }
+      break;
+    }
+    case Mode::Alert:
+    case Mode::Freeze:
+    case Mode::Warn: {
+      stop();
+      DVec3 tp;
+      if (targetPos(tp)) face(tp);
+      if (c.mode == Mode::Alert && c.modeTime > 1.0f) {
+        if (targetPos(tp)) {
+          c.goal = tp;
+          alarmGroup(c, tp, c.target, false);
+        }
+        setMode(c, Mode::Flee);
+      }
+      if (c.mode == Mode::Freeze && targetPos(tp) && (hdist(tp, c.pos) < 6 || c.modeTime > 7)) {
+        c.goal = tp;
+        setMode(c, Mode::Flee);
+      }
+      break;
+    }
+    case Mode::Flee: {
+      DVec3 tp;
+      if (targetPos(tp)) c.goal = tp;
+      // Prey sprints, then tires; hunters that keep going catch it.
+      const float tire = c.modeTime < 6 ? 1.0f : std::max(0.55f, 1.0f - (c.modeTime - 6) * 0.07f);
+      steer(c, dt, h, c.goal, d.run * tire, true);
+      break;
+    }
+    case Mode::Retreat: {
+      DVec3 tp;
+      if (targetPos(tp)) c.goal = tp;
+      steer(c, dt, h, c.goal, d.walk * 1.6f, true);
+      if (c.modeTime > 3.5f) {
+        c.anger = 0;
+        setMode(c, Mode::Idle);
+      }
+      break;
+    }
+    case Mode::Stalk: {
+      DVec3 tp;
+      if (!targetPos(tp)) {
+        setMode(c, Mode::Idle);
+        break;
+      }
+      if (hdist(tp, c.pos) < 11) setMode(c, Mode::Chase);
+      else steer(c, dt, h, tp, d.walk * 0.55f);
+      break;
+    }
+    case Mode::Chase:
+    case Mode::Charge: {
+      DVec3 tp;
+      if (!targetPos(tp)) {
+        setMode(c, Mode::Idle);
+        break;
+      }
+      const double g = gap(tp);
+      if (g <= reach) {
+        setMode(c, Mode::Attack);
+        break;
+      }
+      // Pack members come at the prey from the sides.
+      DVec3 aim = tp;
+      if (d.has(kPack) && !c.leader && g > 4) {
+        const int i = groupIndex(c);
+        const float side = (i % 2 ? 1.0f : -1.0f) * (1.0f + float(i / 2) * 0.6f);
+        const float a = yawTo(c.pos, tp) + float(kPi) * 0.5f;
+        aim = {tp.x + std::sin(a) * side * 3, tp.y, tp.z + std::cos(a) * side * 3};
+      }
+      float speed = d.run * (c.mode == Mode::Charge ? 1.1f : 1.0f);
+      if (d.has(kPounce) && g < 3) speed *= 1.4f;
+      if (c.young) speed *= 0.8f;
+      steer(c, dt, h, aim, speed);
+      if (c.mode == Mode::Charge && c.modeTime > 5) setMode(c, Mode::Chase);
+      if (c.target != kPlayer && c.modeTime > 25) setMode(c, Mode::Idle);  // gave up the hunt
+      break;
+    }
+    case Mode::Attack: {
+      DVec3 tp;
+      if (!targetPos(tp)) {
+        setMode(c, Mode::Idle);
+        break;
+      }
+      const double g = gap(tp);
+      // Keep up with a target that's running, and lunge into the blow.
+      if (g > reach * 0.5) steer(c, dt, h, tp, std::min(d.run, float(g / std::max(0.1f, d.attack.windup)) + 1.0f));
+      else {
+        stop();
+        face(tp);
+      }
+      if (c.windup >= 0) {
+        c.windup += dt;
+        if (c.windup >= d.attack.windup) {
+          if (gap(tp) <= reach + 0.6) strike(c, player, clock);
+          c.windup = -1;
+          c.cooldown = d.attack.cooldown;
+          // Chargers break off after a hit and come round again.
+          if (d.has(kCharge) && c.target == kPlayer) {
+            setMode(c, Mode::Retreat);
+            c.goal = tp;
+          }
+        }
+      } else if (g > reach + 1.5) {
+        setMode(c, Mode::Chase);
+      } else if (c.cooldown <= 0 && std::abs(wrap(yawTo(c.pos, tp) - c.yaw)) < 0.7f) {
+        c.windup = 0;
+      }
+      break;
+    }
+    case Mode::Eat: {
+      stop();
+      const Creature* food = find(c.target);
+      if (!food) {
+        setMode(c, Mode::Rest);
+        c.hold = 10;
+        break;
+      }
+      if (hdist(c.pos, food->pos) > d.length * c.scale * 0.5 + 0.8) steer(c, dt, h, food->pos, d.walk);
+      else face(food->pos);
+      c.hunger = std::max(0.0f, c.hunger - dt / 30.0f);
+      break;
+    }
+  }
+}
+
+// ---- The frame ---------------------------------------------------------------------------------------------------------
+
+void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const Clock& clock) {
+  if (dt <= 0) return;
+  dt = std::min(dt, 0.25f);
+  spawnCheck_ -= dt;
+  if (autoSpawn && spawnCheck_ <= 0) {
+    spawnCheck_ = 1.0f;
+    spawnRegions(h, player, clock);
+  }
+  for (std::size_t i = 0; i < creatures_.size(); ++i) {
+    Creature& c = creatures_[i];
+    const SpeciesDef& d = lib_.def(c.species);
+    c.modeTime += dt;
+    c.hurt = std::max(0.0f, c.hurt - dt);
+    c.cooldown = std::max(0.0f, c.cooldown - dt);
+    c.warned += dt;
+    if (!c.alive()) {
+      c.deadTime += dt;
+      continue;
+    }
+    c.anger = std::max(0.0f, c.anger - dt);
+    c.hold = std::max(0.0f, c.hold - dt);
+    if (d.hungerHours > 0) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
+    c.think -= dt;
+    if (c.think <= 0) think(c, h, player, clock);
+    act(c, dt, h, player, clock);
+    // Walk cycle: one stride per body length or so.
+    const float stride = std::max(0.25f, d.length * c.scale * 0.9f);
+    c.gait = std::fmod(c.gait + c.speed * dt / stride * float(2 * kPi), float(2 * kPi));
+  }
+  // Keep apart from each other.
+  for (std::size_t i = 0; i < creatures_.size(); ++i)
+    for (std::size_t j = i + 1; j < creatures_.size(); ++j) {
+      Creature& a = creatures_[i];
+      Creature& b = creatures_[j];
+      if (!a.alive() || !b.alive() || a.mode == Mode::Burrowed || b.mode == Mode::Burrowed) continue;
+      const double r = (lib_.def(a.species).width * a.scale + lib_.def(b.species).width * b.scale) * 0.55;
+      const double dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = dx * dx + dz * dz;
+      if (dd >= r * r || dd < 1e-8) continue;
+      const double l = std::sqrt(dd), push = (r - l) * 0.5 * std::min(1.0, double(dt) * 8);
+      const DVec3 na{a.pos.x - dx / l * push, a.pos.y, a.pos.z - dz / l * push};
+      const DVec3 nb{b.pos.x + dx / l * push, b.pos.y, b.pos.z + dz / l * push};
+      if (canStand(a, na, a.pos.y, h)) a.pos = na;
+      if (canStand(b, nb, b.pos.y, h)) b.pos = nb;
+    }
+  // Old carcasses go.
+  for (std::size_t i = creatures_.size(); i-- > 0;)
+    if (!creatures_[i].alive() && creatures_[i].deadTime > carcassSeconds) remove(creatures_[i].id);
+}
+
+// ---- Queries -----------------------------------------------------------------------------------------------------------
+
+bool Ecosystem::raycast(DVec3 o, DVec3 dir, double maxT, bool dead, std::uint32_t& id, double& tOut) const {
+  bool hitAny = false;
+  double best = maxT;
+  for (const Creature& c : creatures_) {
+    if (c.mode == Mode::Burrowed || (!c.alive() && !dead)) continue;
+    const SpeciesDef& d = lib_.def(c.species);
+    // The body box, in the animal's own frame (a carcass lies on its side).
+    const double hw = std::max(0.15, double(c.alive() ? d.width : d.height) * c.scale * 0.5);
+    const double hh = std::max(0.12, double(c.alive() ? d.height : d.width) * c.scale * 0.5);
+    const double hl = std::max(0.15, double(d.length) * c.scale * 0.5);
+    const DVec3 cc = center(c);
+    const double s = std::sin(-double(c.yaw)), co = std::cos(-double(c.yaw));
+    const double rx = o.x - cc.x, rz = o.z - cc.z;
+    const DVec3 lo{rx * co + rz * s, o.y - cc.y, -rx * s + rz * co};
+    const DVec3 ld{dir.x * co + dir.z * s, dir.y, -dir.x * s + dir.z * co};
+    const double L[3] = {-hw, -hh, -hl}, H[3] = {hw, hh, hl}, O[3] = {lo.x, lo.y, lo.z}, D[3] = {ld.x, ld.y, ld.z};
+    double t0 = 0, t1 = best;
+    bool ok = true;
+    for (int k = 0; k < 3 && ok; ++k) {
+      if (std::abs(D[k]) < 1e-12) {
+        if (O[k] < L[k] || O[k] > H[k]) ok = false;
+        continue;
+      }
+      double a = (L[k] - O[k]) / D[k], b = (H[k] - O[k]) / D[k];
+      if (a > b) std::swap(a, b);
+      t0 = std::max(t0, a);
+      t1 = std::min(t1, b);
+      if (t0 > t1) ok = false;
+    }
+    if (ok && t0 < best) {
+      best = t0;
+      id = c.id;
+      hitAny = true;
+    }
+  }
+  if (hitAny) tOut = best;
+  return hitAny;
+}
+
+std::vector<HitEvent> Ecosystem::takeHits() {
+  std::vector<HitEvent> out;
+  out.swap(hits_);
+  return out;
+}
+
+std::vector<Notice> Ecosystem::takeNotices() {
+  std::vector<Notice> out;
+  out.swap(notices_);
+  return out;
+}
+
+// ---- Saving ------------------------------------------------------------------------------------------------------------
+
+void Ecosystem::write(json::Writer& w) const {
+  w.beginObject().key("kills").beginArray();
+  for (auto& [region, list] : kills_)
+    for (const Kill& k : list)
+      w.beginArray().value(std::to_string(region)).value(lib_.def(k.species).id).value(k.time).endArray();
+  w.endArray().endObject();
+}
+
+void Ecosystem::read(const json::Value& v, std::string& warnings) {
+  kills_.clear();
+  for (json::Value k : v.get("kills").items()) {
+    const SpeciesIndex s = lib_.find(std::string(k.at(1).asString()));
+    if (s == kNoSpecies) {
+      warnings += "a kill of unknown species " + std::string(k.at(1).asString()) + " was dropped\n";
+      continue;
+    }
+    recordKill(std::strtoull(std::string(k.at(0).asString()).c_str(), nullptr, 10), s, k.at(2).asNumber());
+  }
+}
+
+}  // namespace pb::life

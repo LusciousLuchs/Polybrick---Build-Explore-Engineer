@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "core/assembly/Scene.hpp"
+#include "life/Ecosystem.hpp"
 #include "survival/Inventory.hpp"
 #include "survival/Needs.hpp"
 #include "survival/Rules.hpp"
@@ -71,11 +72,14 @@ struct Player {
   std::deque<Job> handQueue;
   Tray handOutput;                // hand-made things that didn't fit in the pack
   bool dead = false;
+  float poison = 0;               // health still to lose to venom
+  float swing = 0;                // seconds until you can strike again
+  std::string killedBy;           // what killed you last ("a bear"), empty for hunger, cold, ...
 };
 
 // What the client reports about the player each frame.
 struct Activity {
-  bool sprinting = false, working = false, swimming = false;
+  bool sprinting = false, working = false, swimming = false, sneaking = false;
 };
 
 class SurvivalWorld {
@@ -84,7 +88,10 @@ class SurvivalWorld {
   static constexpr float kPlayerWidth = 0.6f, kPlayerHeight = 1.8f;
   static constexpr int kMaxQueue = 8;
 
-  SurvivalWorld(const Rules& rules, const world::FeatureLibrary& features, WorldInfo info);
+  // Without a species library the world has no animals.
+  SurvivalWorld(const Rules& rules, const world::FeatureLibrary& features, WorldInfo info,
+                const life::SpeciesLibrary* species = nullptr);
+  ~SurvivalWorld();
   SurvivalWorld(const SurvivalWorld&) = delete;
   SurvivalWorld& operator=(const SurvivalWorld&) = delete;
 
@@ -167,6 +174,19 @@ class SurvivalWorld {
   Result placePart(PartInstance p);                    // takes the part from the bin; p.id is assigned
   Result dismantle(PartId id);
 
+  // ---- Wildlife ----
+  life::Ecosystem* life() { return life_.get(); }
+  const life::Ecosystem* life() const { return life_.get(); }
+  // Strike an animal with what's in your hand, along a ray from your eye.
+  Result canStrike(std::uint32_t creature, DVec3 eye, DVec3 dir) const;
+  Result strike(std::uint32_t creature, DVec3 eye, DVec3 dir);
+  // Butcher a carcass (needs a knife) for meat, hide and bone.
+  Result canButcher(std::uint32_t creature, float* seconds = nullptr) const;
+  Result butcher(std::uint32_t creature);
+  // Hits since the last call (animals on animals, animals on you, you on animals), for effects.
+  std::vector<life::HitEvent> takeHits();
+  std::vector<life::Notice> takeNotices();
+
   // ---- Saving ----
   // A world is a folder: world.json, terrain.json and build.pbb.
   bool save(const std::string& dir, std::string& errors);
@@ -191,6 +211,24 @@ class SurvivalWorld {
     const SurvivalWorld& w_;
   };
 
+  // The world as animals see it.
+  class WorldHabitat : public life::Habitat {
+   public:
+    explicit WorldHabitat(const SurvivalWorld& w) : w_(w) {}
+    double groundY(double x, double z) const override;
+    bool water(double x, double z) const override;
+    world::Biome biome(double x, double z) const override;
+    bool blocked(DVec3 lo, DVec3 hi) const override;
+    bool findFood(Food f, DVec3 near, double radius, DVec3& at) const override;
+    void forget() const { features_.clear(); }
+    void forgetChunk(std::uint64_t key) const { features_.erase(key); }
+
+   private:
+    const std::vector<world::Feature>& features(std::int64_t cx, std::int64_t cz) const;
+    const SurvivalWorld& w_;
+    mutable std::unordered_map<std::uint64_t, std::vector<world::Feature>> features_;
+  };
+
   Station* stationMut(std::uint32_t id);
   bool cellBlocked(world::CellPos c, bool checkPlayer, std::string* why) const;
   bool boxHitsStation(const TickBox& ticks, std::uint32_t except = 0) const;
@@ -213,6 +251,11 @@ class SurvivalWorld {
   std::unordered_map<std::uint64_t, double> harvested_;  // feature id -> time it was harvested
   double time_ = 0;
   std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls
+  std::unique_ptr<life::Ecosystem> life_;
+  WorldHabitat habitat_;
+  std::vector<life::HitEvent> hits_;
+  std::vector<life::Notice> notices_;
+  float habitatRefresh_ = 0;
 };
 
 }  // namespace pb::survival

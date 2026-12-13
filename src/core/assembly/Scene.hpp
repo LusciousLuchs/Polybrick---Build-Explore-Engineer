@@ -106,6 +106,9 @@ class Scene {
   void worldConnectors(const PartInstance& p, std::vector<WorldConnector>& out) const;
   WorldConnector worldConnector(const PartInstance& p, std::uint16_t conn) const;
 
+  // Does any part's solid body overlap `box` (ticks)? `top`, if given, gets the highest top among them.
+  bool solidIn(const TickBox& box, std::int64_t* top = nullptr) const;
+
   // Nearest part face or ground hit along a ray (origin and direction in ticks). Ignores parts in `ignore`.
   bool raycast(DVec3 origin, DVec3 dir, RayHit& hit, std::span<const PartId> ignore = {}) const;
 
