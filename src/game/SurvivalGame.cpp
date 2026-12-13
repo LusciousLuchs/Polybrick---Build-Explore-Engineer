@@ -1,0 +1,1393 @@
+#include "game/SurvivalGame.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstdio>
+#include <ctime>
+
+#include "app/SettingsWindow.hpp"
+#include "imgui.h"
+#include "rlImGui.hpp"
+
+using namespace foundry::compat;
+
+namespace pb {
+
+using survival::ItemIndex;
+using survival::ProcessIndex;
+using survival::Result;
+using survival::SurvivalWorld;
+using world::CellPos;
+
+namespace {
+
+constexpr double kCellM = world::kCellM;
+constexpr double kEyeHeight = 1.62;
+constexpr double kHalfW = SurvivalWorld::kPlayerWidth / 2, kHeight = SurvivalWorld::kPlayerHeight;
+constexpr double kGravity = 22.0, kJump = 6.6, kWalk = 4.3, kSprint = 6.6, kSwim = 2.6;
+constexpr double kStepUp = 0.37;   // a brick: walk up terrain steps without jumping
+constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
+
+ImU32 col(Color c, float a = 1) { return IM_COL32(c.r, c.g, c.b, int(255 * a)); }
+ImVec4 col4(std::uint8_t r, std::uint8_t g, std::uint8_t b, float a = 1) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, a); }
+
+float smooth(float a, float b, float x) {
+  const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+  return t * t * (3 - 2 * t);
+}
+Vector3 lerp3(Vector3 a, Vector3 b, float t) { return {a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t, a.z + (b.z - a.z) * t}; }
+Color lerpC(Color a, Color b, float t) {
+  auto l = [t](unsigned char x, unsigned char y) { return (unsigned char)std::lround(x + (y - x) * t); };
+  return {l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), 255};
+}
+
+bool rayAabb(DVec3 o, DVec3 d, DVec3 lo, DVec3 hi, double& t) {
+  double t0 = 0, t1 = 1e300;
+  const double O[3] = {o.x, o.y, o.z}, D[3] = {d.x, d.y, d.z}, L[3] = {lo.x, lo.y, lo.z}, H[3] = {hi.x, hi.y, hi.z};
+  for (int k = 0; k < 3; ++k) {
+    if (std::abs(D[k]) < 1e-12) {
+      if (O[k] < L[k] || O[k] > H[k]) return false;
+      continue;
+    }
+    double a = (L[k] - O[k]) / D[k], b = (H[k] - O[k]) / D[k];
+    if (a > b) std::swap(a, b);
+    t0 = std::max(t0, a);
+    t1 = std::min(t1, b);
+    if (t0 > t1) return false;
+  }
+  t = t0;
+  return true;
+}
+
+IVec3 dirVec(Dir d) {
+  switch (d) {
+    case Dir::PosX: return {1, 0, 0};
+    case Dir::NegX: return {-1, 0, 0};
+    case Dir::PosY: return {0, 1, 0};
+    case Dir::NegY: return {0, -1, 0};
+    case Dir::PosZ: return {0, 0, 1};
+    default: return {0, 0, -1};
+  }
+}
+
+std::string clock(float tod) {
+  const int mins = int(tod * 24 * 60) % (24 * 60);
+  char b[16];
+  std::snprintf(b, sizeof b, "%02d:%02d", mins / 60, mins % 60);
+  return b;
+}
+
+}  // namespace
+
+SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLibrary& features, BrickRenderer& renderer,
+                           Settings& settings, Updater& updater, SurvivalPaths paths,
+                           std::unique_ptr<SurvivalWorld> world)
+    : rules_(rules),
+      features_(features),
+      r_(renderer),
+      settings_(settings),
+      updater_(updater),
+      paths_(std::move(paths)),
+      world_(std::move(world)) {
+  terrain_.init(world_->terrain());
+  std::string err;
+  nature_.init(features_, rules_, paths_.gameRoot, err);
+  if (!err.empty()) std::fprintf(stderr, "nature models: %s\n", err.c_str());
+  yaw_ = world_->player().yaw;
+  pitch_ = world_->player().pitch;
+  say("Welcome to " + world_->info().name + ". Press F1 for controls.");
+}
+
+SurvivalGame::~SurvivalGame() { shutdown(); }
+
+void SurvivalGame::shutdown() {
+  if (shutDown_) return;
+  shutDown_ = true;
+  save();
+  terrain_.shutdown();
+  nature_.shutdown();
+  if (IsCursorHidden()) EnableCursor();
+}
+
+bool SurvivalGame::save(std::string* error) {
+  world_->player().yaw = yaw_;
+  world_->player().pitch = pitch_;
+  std::string err;
+  const bool ok = world_->save(paths_.worldDir, err);
+  if (!ok) say("Couldn't save the world: " + err, true);
+  if (error) *error = err;
+  return ok;
+}
+
+void SurvivalGame::setTimeOfDay(float t) {
+  const double day = std::floor(world_->time() / world_->daySeconds());
+  world_->setTime((day + t) * world_->daySeconds());
+}
+
+void SurvivalGame::say(std::string s, bool bad) {
+  if (s.empty()) return;
+  messages_.push_back({std::move(s), 0, bad});
+  while (messages_.size() > 6) messages_.pop_front();
+}
+
+// ---- Camera ------------------------------------------------------------------------------------------------------------
+
+DVec3 SurvivalGame::eye() const {
+  const DVec3& p = world_->player().pos;
+  return {p.x, p.y + kEyeHeight + std::sin(bob_) * 0.03, p.z};
+}
+
+DVec3 SurvivalGame::forward() const {
+  return {std::cos(pitch_) * std::sin(yaw_), std::sin(pitch_), std::cos(pitch_) * std::cos(yaw_)};
+}
+
+Camera3D SurvivalGame::camera() const {
+  const DVec3 e = eye(), f = forward();
+  Camera3D c{};
+  c.position = {float(e.x), float(e.y), float(e.z)};
+  c.target = {float(e.x + f.x), float(e.y + f.y), float(e.z + f.z)};
+  c.up = {0, 1, 0};
+  c.fovy = settings_.fov;
+  c.projection = CAMERA_PERSPECTIVE;
+  return c;
+}
+
+// ---- Physics -----------------------------------------------------------------------------------------------------------
+
+bool SurvivalGame::inWater(DVec3 p) const { return world_->waterAt(p); }
+
+bool SurvivalGame::solidBox(DVec3 lo, DVec3 hi, double* topOut) const {
+  bool hit = false;
+  double top = -1e9;
+  auto note = [&](double t) {
+    hit = true;
+    top = std::max(top, t);
+  };
+  const world::Terrain& t = world_->terrain();
+  const std::int64_t x0 = std::int64_t(std::floor(lo.x / kCellM)), x1 = std::int64_t(std::floor((hi.x - 1e-6) / kCellM));
+  const std::int64_t y0 = std::int64_t(std::floor(lo.y / kPlateM)), y1 = std::int64_t(std::floor((hi.y - 1e-6) / kPlateM));
+  const std::int64_t z0 = std::int64_t(std::floor(lo.z / kCellM)), z1 = std::int64_t(std::floor((hi.z - 1e-6) / kCellM));
+  for (std::int64_t x = x0; x <= x1; ++x)
+    for (std::int64_t z = z0; z <= z1; ++z)
+      for (std::int64_t y = y0; y <= y1; ++y)
+        if (t.solid(x, y, z)) note((y + 1) * kPlateM);
+  // Parts and stations, as boxes in ticks.
+  const TickBox box{{std::int64_t(std::floor(lo.x / kTickM)), std::int64_t(std::floor(lo.y / kTickM)), std::int64_t(std::floor(lo.z / kTickM))},
+                    {std::int64_t(std::ceil(hi.x / kTickM)), std::int64_t(std::ceil(hi.y / kTickM)), std::int64_t(std::ceil(hi.z / kTickM))}};
+  auto overlaps = [](const TickBox& a, const TickBox& b) {
+    return a.min.x < b.max.x && b.min.x < a.max.x && a.min.y < b.max.y && b.min.y < a.max.y && a.min.z < b.max.z && b.min.z < a.max.z;
+  };
+  for (const PartInstance& p : world_->scene().parts()) {
+    const TickBox b = world_->scene().worldBounds(p);
+    if (overlaps(b, box)) note(b.max.y * kTickM);
+  }
+  for (const survival::Station& s : world_->stations()) {
+    CellPos slo, shi;
+    world_->stationBox(s.def, s.cell, s.rot, slo, shi);
+    const TickBox b{{slo.x * kTicksPerStud, slo.y * kTicksPerPlate, slo.z * kTicksPerStud},
+                    {shi.x * kTicksPerStud, shi.y * kTicksPerPlate, shi.z * kTicksPerStud}};
+    if (overlaps(b, box)) note(b.max.y * kTickM);
+  }
+  // Tree trunks and rocks (features with a solid radius).
+  const std::int64_t cx = std::int64_t(std::floor(lo.x / kChunkM)), cz = std::int64_t(std::floor(lo.z / kChunkM));
+  for (std::int64_t dx = -1; dx <= 1; ++dx)
+    for (std::int64_t dz = -1; dz <= 1; ++dz) {
+      auto it = featureCache_.find(world::chunkKey(cx + dx, cz + dz));
+      if (it == featureCache_.end()) continue;
+      for (const world::Feature& f : it->second) {
+        const world::FeatureDef& d = features_.def(f.def);
+        if (d.radius <= 0) continue;
+        const double r = d.radius * f.scale * (d.height < 2.0f ? 0.8 : 1.0);
+        const double h = d.height < 2.0f ? d.height * f.scale : 3.0;  // trunks: you walk under the leaves
+        if (f.x + r > lo.x && f.x - r < hi.x && f.z + r > lo.z && f.z - r < hi.z && f.y + h > lo.y && f.y < hi.y)
+          note(f.y + h);
+      }
+    }
+  if (topOut) *topOut = top;
+  return hit;
+}
+
+void SurvivalGame::updateLook(float) {
+  if (noInput_) return;
+  const Vector2 d = GetMouseDelta();
+  const float s = 0.0024f * settings_.mouseSensitivity;
+  yaw_ -= d.x * s;
+  pitch_ += d.y * s * (settings_.invertY ? 1.0f : -1.0f);
+  pitch_ = std::clamp(pitch_, -1.54f, 1.54f);
+}
+
+void SurvivalGame::updateMovement(float dt) {
+  survival::Player& pl = world_->player();
+  DVec3& p = pl.pos;
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0;
+  double fwd = 0, side = 0;
+  bool jump = false, sprintKey = false;
+  if (input) {
+    if (IsKeyDown(KEY_W)) fwd += 1;
+    if (IsKeyDown(KEY_S)) fwd -= 1;
+    if (IsKeyDown(KEY_D)) side -= 1;
+    if (IsKeyDown(KEY_A)) side += 1;
+    jump = IsKeyDown(KEY_SPACE);
+    sprintKey = IsKeyDown(KEY_LEFT_SHIFT);
+  }
+  swimming_ = inWater({p.x, p.y + 0.9, p.z});
+  sprinting_ = sprintKey && fwd > 0 && pl.needs.stamina > 1 && !swimming_;
+  const double speed = swimming_ ? kSwim : sprinting_ ? kSprint : kWalk;
+  const double sy = std::sin(yaw_), cy = std::cos(yaw_);
+  DVec3 want{sy * fwd + cy * side, 0, cy * fwd - sy * side};
+  const double len = std::sqrt(want.x * want.x + want.z * want.z);
+  if (len > 1e-6) {
+    want.x *= speed / len;
+    want.z *= speed / len;
+  }
+  // Snappy on the ground, floaty in the air and water.
+  const double accel = grounded_ ? 14.0 : swimming_ ? 4.0 : 2.5;
+  vel_.x += (want.x - vel_.x) * std::min(1.0, accel * dt);
+  vel_.z += (want.z - vel_.z) * std::min(1.0, accel * dt);
+
+  if (swimming_) {
+    const double target = jump ? 2.4 : -0.6;
+    vel_.y += (target - vel_.y) * std::min(1.0, 3.0 * dt);
+  } else {
+    vel_.y -= kGravity * dt;
+    if (jump && grounded_) {
+      vel_.y = kJump;
+      pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
+    }
+  }
+  vel_.y = std::max(vel_.y, -40.0);
+
+  // Move in small steps, one axis at a time; step up low ledges while on the ground.
+  const int steps = std::max(1, int(std::ceil(std::max({std::abs(vel_.x), std::abs(vel_.y), std::abs(vel_.z)}) * dt / 0.08)));
+  const double h = dt / steps;
+  bool landed = false;
+  for (int i = 0; i < steps; ++i) {
+    for (int axis = 0; axis < 2; ++axis) {
+      const double dv = (axis == 0 ? vel_.x : vel_.z) * h;
+      if (dv == 0) continue;
+      DVec3 np = p;
+      (axis == 0 ? np.x : np.z) += dv;
+      const DVec3 lo{np.x - kHalfW, np.y, np.z - kHalfW}, hi{np.x + kHalfW, np.y + kHeight, np.z + kHalfW};
+      double top;
+      if (!solidBox(lo, hi, &top)) {
+        p = np;
+        continue;
+      }
+      const double rise = top - np.y;
+      if ((grounded_ || swimming_) && rise > 0 && rise <= kStepUp + 1e-6) {
+        const DVec3 lo2{lo.x, top + 1e-4, lo.z}, hi2{hi.x, top + 1e-4 + kHeight, hi.z};
+        if (!solidBox(lo2, hi2)) {
+          np.y = top + 1e-4;
+          p = np;
+          continue;
+        }
+      }
+      (axis == 0 ? vel_.x : vel_.z) = 0;
+    }
+    const double dy = vel_.y * h;
+    DVec3 np = p;
+    np.y += dy;
+    const DVec3 lo{np.x - kHalfW, np.y, np.z - kHalfW}, hi{np.x + kHalfW, np.y + kHeight, np.z + kHalfW};
+    double top;
+    if (solidBox(lo, hi, &top)) {
+      if (dy < 0) {
+        p.y = std::max(p.y + dy, top + 1e-4);
+        landed = true;
+      }
+      vel_.y = 0;
+    } else {
+      p = np;
+    }
+  }
+  // Grounded: something solid just under the feet.
+  grounded_ = landed || solidBox({p.x - kHalfW, p.y - 0.03, p.z - kHalfW}, {p.x + kHalfW, p.y, p.z + kHalfW});
+  // Stay inside the world (it's ringed by ocean anyway).
+  const double lim = world_->gen().halfCells() * kCellM;
+  p.x = std::clamp(p.x, -lim, lim);
+  p.z = std::clamp(p.z, -lim, lim);
+  if (p.y < -60) {  // fell through somewhere impossible: put back on top
+    const std::int64_t x = std::int64_t(std::floor(p.x / kCellM)), z = std::int64_t(std::floor(p.z / kCellM));
+    p.y = world_->terrain().surfaceY(x, z) * kPlateM + 0.1;
+    vel_ = {};
+  }
+  const double hv = std::sqrt(vel_.x * vel_.x + vel_.z * vel_.z);
+  if (grounded_ && hv > 0.5) bob_ += float(hv * dt * 2.2);
+}
+
+// ---- Features near the player ------------------------------------------------------------------------------------------
+
+void SurvivalGame::updateFeatures() {
+  const DVec3& p = world_->player().pos;
+  const std::int64_t ccx = std::int64_t(std::floor(p.x / kChunkM)), ccz = std::int64_t(std::floor(p.z / kChunkM));
+  const float dist = std::min(settings_.terrainDistance, 150.0f);
+  const int R = int(std::ceil(dist / kChunkM));
+  // Re-read the ring around the player now and then: harvested things grow back.
+  featureRefresh_ += frameTime_;
+  if (featureRefresh_ > 5) {
+    featureRefresh_ = 0;
+    for (std::int64_t dx = -2; dx <= 2; ++dx)
+      for (std::int64_t dz = -2; dz <= 2; ++dz) featureCache_.erase(world::chunkKey(ccx + dx, ccz + dz));
+  }
+  // Fill in missing chunks, nearest first, a few per frame.
+  int budget = loading_ ? 64 : 6;
+  for (int r = 0; r <= R && budget > 0; ++r)
+    for (std::int64_t dx = -r; dx <= r && budget > 0; ++dx)
+      for (std::int64_t dz = -r; dz <= r && budget > 0; ++dz) {
+        if (std::max(std::llabs(dx), std::llabs(dz)) != r) continue;
+        const std::uint64_t key = world::chunkKey(ccx + dx, ccz + dz);
+        if (featureCache_.count(key)) continue;
+        std::vector<world::Feature> fs;
+        world_->standingFeatures(ccx + dx, ccz + dz, fs);
+        featureCache_[key] = std::move(fs);
+        --budget;
+      }
+  for (auto it = featureCache_.begin(); it != featureCache_.end();) {
+    const std::int64_t cx = std::int32_t(std::uint32_t(it->first >> 32)), cz = std::int32_t(std::uint32_t(it->first));
+    if (std::llabs(cx - ccx) > R + 2 || std::llabs(cz - ccz) > R + 2) it = featureCache_.erase(it);
+    else ++it;
+  }
+}
+
+// ---- Aim ---------------------------------------------------------------------------------------------------------------
+
+void SurvivalGame::updateTarget() {
+  target_ = {};
+  const DVec3 o = eye(), d = forward();
+  const double reach = SurvivalWorld::kReach;
+  double best = reach;
+
+  // Terrain.
+  {
+    double t;
+    Dir face;
+    CellPos c;
+    if (world_->terrain().raycastCell({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, reach / kTickM, t, face, c) &&
+        t * kTickM < best) {
+      best = t * kTickM;
+      target_.kind = TargetKind::Terrain;
+      target_.cell = c;
+      target_.face = face;
+    }
+  }
+  // Parts.
+  {
+    RayHit hit;
+    if (world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.part != kGround &&
+        hit.t * kTickM < best) {
+      best = hit.t * kTickM;
+      target_.kind = TargetKind::Part;
+      target_.part = hit.part;
+      target_.face = hit.face;
+    }
+  }
+  // Stations.
+  {
+    std::uint32_t id;
+    double t;
+    if (world_->raycastStation(o, d, reach, id, t) && t < best) {
+      best = t;
+      target_.kind = TargetKind::Station;
+      target_.station = id;
+    }
+  }
+  // Features (as boxes).
+  const std::int64_t cx = std::int64_t(std::floor(o.x / kChunkM)), cz = std::int64_t(std::floor(o.z / kChunkM));
+  for (std::int64_t dx = -1; dx <= 1; ++dx)
+    for (std::int64_t dz = -1; dz <= 1; ++dz) {
+      auto it = featureCache_.find(world::chunkKey(cx + dx, cz + dz));
+      if (it == featureCache_.end()) continue;
+      for (const world::Feature& f : it->second) {
+        const world::FeatureDef& def = features_.def(f.def);
+        const double r = std::max(0.3, double(def.radius)) * f.scale * (def.height > 2 ? 1.0 : 1.2);
+        const double h = std::max(0.25, double(def.height) * f.scale);
+        double t;
+        if (rayAabb(o, d, {f.x - r, f.y, f.z - r}, {f.x + r, f.y + h, f.z + r}, t) && t < best) {
+          best = t;
+          target_.kind = TargetKind::Feature;
+          target_.feature = f;
+        }
+      }
+    }
+  // Water, if nothing solid is nearer.
+  for (double t = 0.2; t < best; t += 0.15) {
+    const DVec3 q{o.x + d.x * t, o.y + d.y * t, o.z + d.z * t};
+    if (inWater(q)) {
+      best = t;
+      target_.kind = TargetKind::Water;
+      break;
+    }
+  }
+  target_.distance = best;
+  target_.point = {o.x + d.x * best, o.y + d.y * best, o.z + d.z * best};
+}
+
+void SurvivalGame::selectPart(PartIndex p, MaterialIndex m) {
+  buildPart_ = p;
+  buildMaterial_ = m;
+  held_ = {};
+  if (p == kNoPart) return;
+  PartInstance pi;
+  pi.def = p;
+  pi.material = m;
+  held_.parts.push_back(pi);
+  held_.normalize(rules_.parts());
+}
+
+bool SurvivalGame::stationGhost(CellPos& cell) const {
+  const survival::Player& pl = world_->player();
+  const survival::ItemStack& s = pl.inv.slots[std::size_t(pl.hotbar)];
+  if (s.empty() || rules_.item(s.item).placesStation == survival::kHand) return false;
+  if (target_.kind != TargetKind::Terrain || target_.face != Dir::PosY) return false;
+  CellPos lo, hi;
+  world_->stationBox(rules_.item(s.item).placesStation, {0, 0, 0}, stationRot_, lo, hi);
+  // Centre the footprint on the aimed cell, standing on its top.
+  cell = {target_.cell.x - hi.x / 2, target_.cell.y + 1, target_.cell.z - hi.z / 2};
+  return true;
+}
+
+void SurvivalGame::updateActions(float dt) {
+  survival::Player& pl = world_->player();
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !pl.dead;
+  targetText_.clear();
+  targetWhy_.clear();
+
+  // Hotbar.
+  if (input) {
+    for (int i = 0; i < survival::Inventory::kHotbar; ++i)
+      if (IsKeyPressed(KEY_ONE + i)) pl.hotbar = i;
+    const float wheel = GetMouseWheelMove();
+    if (wheel != 0 && !buildMode_) pl.hotbar = (pl.hotbar + (wheel < 0 ? 1 : survival::Inventory::kHotbar - 1)) % survival::Inventory::kHotbar;
+    if (IsKeyPressed(KEY_B)) {
+      buildMode_ = !buildMode_;
+      if (buildMode_ && buildPart_ == kNoPart && !pl.inv.parts.empty())
+        selectPart(pl.inv.parts.begin()->first.first, pl.inv.parts.begin()->first.second);
+      say(buildMode_ ? "Building: right-click places, R/T turn, Tab picks a part" : "Building off");
+    }
+    if (IsKeyPressed(KEY_R)) {
+      if (buildMode_ && !held_.empty()) held_.turn(Orientation::yaw(IsKeyDown(KEY_LEFT_SHIFT) ? 3 : 1));
+      stationRot_ = (stationRot_ + 1) & 3;
+    }
+    if (IsKeyPressed(KEY_T) && buildMode_ && !held_.empty()) held_.turn(Orientation::about(Axis::X, 1));
+  }
+
+  // Describe what's aimed at.
+  float seconds = 0;
+  Result can;
+  std::string key;
+  switch (target_.kind) {
+    case TargetKind::Feature: {
+      const world::FeatureDef& d = features_.def(target_.feature.def);
+      can = world_->canHarvest(target_.feature.id, &seconds);
+      targetText_ = d.name;
+      key = "f" + std::to_string(target_.feature.id);
+      break;
+    }
+    case TargetKind::Terrain: {
+      const world::Mat m = world_->terrain().cell(target_.cell.x, target_.cell.y, target_.cell.z);
+      targetText_ = world::matInfo(m).name;
+      can = world_->canDig(target_.cell, &seconds);
+      key = "t" + std::to_string(target_.cell.x) + "," + std::to_string(target_.cell.y) + "," + std::to_string(target_.cell.z);
+      break;
+    }
+    case TargetKind::Part: {
+      if (const PartInstance* p = world_->scene().find(target_.part)) {
+        targetText_ = rules_.parts().part(p->def).name + " (" + rules_.parts().material(p->material).name + ")";
+        can = Result::yes();
+        seconds = 0.4f;
+        key = "p" + std::to_string(target_.part);
+      }
+      break;
+    }
+    case TargetKind::Station:
+      if (const survival::Station* s = world_->station(target_.station)) {
+        targetText_ = rules_.station(s->def).name + "  [E] use";
+        std::string why;
+        if (!world_->stationWorking(*s, &why)) targetText_ += "  (" + why + ")";
+      }
+      break;
+    case TargetKind::Water: targetText_ = "Water  [E] drink"; break;
+    default: break;
+  }
+  if (!can.ok && !can.message.empty()) targetWhy_ = can.message;
+
+  // Hold the left button to work.
+  const bool workKey = input && IsMouseButtonDown(MOUSE_BUTTON_LEFT) && !buildMode_;
+  if (workKey && can.ok && !key.empty() && seconds > 0) {
+    if (key != workKey_) {
+      workKey_ = key;
+      work_ = 0;
+    }
+    workNeeded_ = seconds;
+    work_ += dt;
+    if (work_ >= workNeeded_) {
+      Result r;
+      if (target_.kind == TargetKind::Feature) {
+        r = world_->harvest(target_.feature.id);
+        featureCache_.erase(world::chunkKey(std::int64_t(std::floor(target_.feature.x / kChunkM)),
+                                            std::int64_t(std::floor(target_.feature.z / kChunkM))));
+      } else if (target_.kind == TargetKind::Terrain) {
+        r = world_->dig(target_.cell);
+        featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
+      } else if (target_.kind == TargetKind::Part) {
+        r = world_->dismantle(target_.part);
+      }
+      say(r.message, !r.ok);
+      work_ = 0;
+      workKey_.clear();
+    }
+  } else {
+    work_ = 0;
+    workKey_.clear();
+  }
+
+  // Building ghost.
+  ghost_ = {};
+  if (buildMode_ && !held_.empty() && pl.inv.partCount(buildPart_, buildMaterial_) > 0) {
+    RayHit hit;
+    const DVec3 o = eye(), d = forward();
+    if (world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.t * kTickM < SurvivalWorld::kReach + 1) {
+      PlacerOptions opt;
+      opt.leadCycle = leadCycle_;
+      ghost_ = findPlacement(world_->scene(), held_, hit, opt);
+    }
+  }
+
+  if (!input) return;
+  const survival::ItemStack& hand = pl.inv.slots[std::size_t(pl.hotbar)];
+  const survival::ItemDef* handDef = hand.empty() ? nullptr : &rules_.item(hand.item);
+
+  if (IsKeyPressed(KEY_E)) {
+    if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
+    else if (target_.kind == TargetKind::Water || swimming_) {
+      const Result r = world_->drinkWater();
+      say(r.message, !r.ok);
+    }
+  }
+  if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+    Result r;
+    bool acted = true;
+    if (buildMode_) {
+      if (ghost_.valid) {
+        for (PartInstance p : placedParts(held_, ghost_.offset)) {
+          p.material = buildMaterial_;
+          r = world_->placePart(p);
+        }
+        if (r.ok) r.message.clear();
+      } else {
+        r = Result::no(pl.inv.partCount(buildPart_, buildMaterial_) > 0 ? (ghost_.reason.empty() ? "It doesn't fit there" : ghost_.reason)
+                                                                        : "You have none of those: make them at a workstation");
+      }
+    } else if (handDef && handDef->placesStation != survival::kHand) {
+      CellPos c;
+      r = stationGhost(c) ? world_->placeStation(pl.hotbar, c, stationRot_) : Result::no("Aim at flat ground");
+    } else if (handDef && handDef->placesTerrain) {
+      if (target_.kind == TargetKind::Terrain) {
+        const IVec3 n = dirVec(target_.face);
+        r = world_->placeTerrain({target_.cell.x + n.x, target_.cell.y + n.y, target_.cell.z + n.z}, pl.hotbar);
+        featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
+        if (r.ok) r.message.clear();
+      } else {
+        r = Result::no("Aim at the ground");
+      }
+    } else if (handDef && handDef->isFood) {
+      r = world_->consume(pl.hotbar);
+    } else if (handDef && handDef->id == "pb:fired_pot") {
+      r = world_->fillPot(pl.hotbar);
+    } else if (target_.kind == TargetKind::Water) {
+      r = world_->drinkWater();
+    } else if (target_.kind == TargetKind::Station) {
+      stationWindow_ = target_.station;
+    } else {
+      acted = false;
+    }
+    if (acted) say(r.message, !r.ok);
+  }
+  if (IsKeyPressed(KEY_TAB)) {
+    if (buildMode_) ++leadCycle_;
+  }
+}
+
+// ---- Frame -------------------------------------------------------------------------------------------------------------
+
+void SurvivalGame::update(float dt) {
+  frameTime_ = dt;
+  for (Message& m : messages_) m.age += dt;
+  while (!messages_.empty() && messages_.front().age > 6) messages_.pop_front();
+
+  const Camera3D cam = camera();
+  terrain_.update(cam.position, settings_.terrainDistance);
+  updateFeatures();
+
+  if (loading_) {
+    loadTime_ += dt;
+    // Wait for the ground under the player (and a little around) before letting physics run.
+    if (terrain_.readyAround(cam.position, 2) || loadTime_ > 20) {
+      loading_ = false;
+      const DVec3& p = world_->player().pos;
+      // Not inside the ground (a build or a dig may have changed the spot since the last save).
+      if (solidBox({p.x - kHalfW, p.y, p.z - kHalfW}, {p.x + kHalfW, p.y + kHeight, p.z + kHalfW})) {
+        const std::int64_t x = std::int64_t(std::floor(p.x / kCellM)), z = std::int64_t(std::floor(p.z / kCellM));
+        world_->player().pos.y = world_->terrain().surfaceY(x, z) * kPlateM + 0.05;
+      }
+    }
+    return;
+  }
+
+  survival::Player& pl = world_->player();
+  const bool uiOpen = paused_ || showInventory_ || stationWindow_ != 0 || pl.dead || showSettings_;
+  if (!noInput_) {
+    if (uiOpen && IsCursorHidden()) EnableCursor();
+    if (!uiOpen && !IsCursorHidden() && IsWindowFocused()) DisableCursor();
+  }
+
+  if (!noInput_) {
+    if (IsKeyPressed(KEY_ESCAPE)) {
+      if (showSettings_) showSettings_ = false;
+      else if (stationWindow_ != 0) stationWindow_ = 0;
+      else if (showInventory_) showInventory_ = false;
+      else if (buildMode_) buildMode_ = false;
+      else paused_ = !paused_;
+    }
+    if (!paused_ && !pl.dead && (IsKeyPressed(KEY_I) || (IsKeyPressed(KEY_TAB) && !buildMode_))) {
+      showInventory_ = !showInventory_;
+      stationWindow_ = 0;
+    }
+    if (IsKeyPressed(KEY_F1)) showHelp_ = !showHelp_;
+    if (IsKeyPressed(KEY_F3)) showStats_ = !showStats_;
+    if (IsKeyPressed(KEY_F12)) {
+      const std::time_t now = std::time(nullptr);
+      char name[64];
+      std::strftime(name, sizeof name, "polybrick-%Y%m%d-%H%M%S.png", std::localtime(&now));
+      TakeScreenshot(name);
+      say(std::string("Screenshot saved: ") + name);
+    }
+  }
+
+  if (paused_) return;  // the world stands still while paused
+  if (!uiOpen) updateLook(dt);
+  updateMovement(dt);
+  updateTarget();
+  updateActions(dt);
+  if (stationWindow_ != 0) {
+    const survival::Station* s = world_->station(stationWindow_);
+    if (!s) stationWindow_ = 0;
+  }
+
+  survival::Activity act;
+  act.sprinting = sprinting_ && (std::abs(vel_.x) + std::abs(vel_.z) > 1);
+  act.working = work_ > 0;
+  act.swimming = swimming_;
+  const bool wasDead = pl.dead;
+  world_->tick(dt, act);
+  if (pl.dead && !wasDead) {
+    work_ = 0;
+    say("You died.", true);
+  }
+
+  if (settings_.autosaveMinutes > 0) {
+    autosave_ += dt;
+    if (autosave_ > settings_.autosaveMinutes * 60.0f) {
+      autosave_ = 0;
+      if (save()) say("Saved");
+    }
+  }
+}
+
+Lighting SurvivalGame::lighting() const {
+  Lighting L;
+  const float tod = world_->timeOfDay();
+  const float a = float((tod - 0.25f) * 2 * 3.14159265f);
+  const float sunY = std::sin(a);                     // up at noon
+  const float day = smooth(-0.12f, 0.25f, sunY);       // 0 night, 1 day
+  const float dusk = (1 - smooth(0.0f, 0.35f, std::abs(sunY))) * smooth(-0.25f, 0.0f, sunY);
+  Vector3 sun{std::cos(a) * 0.85f, sunY, 0.35f};
+  if (sunY < 0) sun = {-sun.x, -sunY * 0.8f + 0.2f, -0.3f};  // the moon lights the night from the other side
+  L.sunDir = sun;
+  const Vector3 dayCol{1.0f, 0.96f, 0.88f}, duskCol{1.0f, 0.62f, 0.36f}, moonCol{0.16f, 0.2f, 0.32f};
+  L.sunCol = lerp3(lerp3(moonCol, dayCol, day), duskCol, dusk * 0.7f);
+  L.fillCol = lerp3({0.08f, 0.1f, 0.18f}, {0.75f, 0.84f, 1.0f}, day);
+  L.ambSky = lerp3({0.09f, 0.11f, 0.2f}, {0.74f, 0.80f, 0.90f}, day);
+  L.ambGround = lerp3({0.05f, 0.05f, 0.07f}, {0.46f, 0.44f, 0.40f}, day);
+  const Color nightSky{12, 18, 36, 255}, daySky{148, 196, 236, 255}, duskSky{236, 150, 96, 255};
+  L.sky = lerpC(lerpC(nightSky, daySky, day), duskSky, dusk * 0.6f);
+  // Lit fires and furnaces near the camera.
+  const DVec3 e = eye();
+  std::vector<std::pair<double, Lamp>> lamps;
+  for (const survival::Station& s : world_->stations()) {
+    const survival::StationDef& d = rules_.station(s.def);
+    if (!s.lit || !d.hasLight) continue;
+    const DVec3 c = world_->stationCenter(s);
+    const double dist = std::hypot(c.x - e.x, c.z - e.z);
+    if (dist > 80) continue;
+    Lamp l;
+    l.pos = {float(c.x), float(c.y + 0.4), float(c.z)};
+    const float power = 1.2f + 2.4f * (1 - day);
+    l.color = {d.light[0] / 255.f * power, d.light[1] / 255.f * power, d.light[2] / 255.f * power};
+    l.reach = 10;
+    lamps.push_back({dist, l});
+    // The shader has no glow, so light the flame itself from just in front of it, on the camera's side: a small,
+    // strong lamp that makes the faces you see bright whatever the hour.
+    if (dist < 45) {
+      const DVec3 f{c.x, c.y + 0.25, c.z};
+      double vx = e.x - f.x, vy = e.y - f.y, vz = e.z - f.z;
+      const double vl = std::max(1e-6, std::sqrt(vx * vx + vy * vy + vz * vz));
+      Lamp g;
+      g.pos = {float(f.x + vx / vl * 0.45), float(f.y + vy / vl * 0.45), float(f.z + vz / vl * 0.45)};
+      g.color = {d.light[0] / 255.f * 7, d.light[1] / 255.f * 7, d.light[2] / 255.f * 7};
+      g.reach = 1.1f;
+      lamps.push_back({dist - 0.01, g});
+    }
+  }
+  std::sort(lamps.begin(), lamps.end(), [](auto& x, auto& y) { return x.first < y.first; });
+  for (std::size_t i = 0; i < lamps.size() && i < 16; ++i) L.lamps.push_back(lamps[i].second);
+  return L;
+}
+
+void SurvivalGame::drawWorld() {
+  const Camera3D cam = camera();
+  ViewSettings view;
+  view.viewDistance = settings_.terrainDistance;
+  view.detailDistance = settings_.detailDistance;
+  view.studGrid = false;
+  const Lighting L = lighting();
+  r_.begin(cam, view, L);
+  const DVec3 f = forward();
+  const Vector3 fwd{float(f.x), float(f.y), float(f.z)};
+  terrain_.draw(r_, cam.position, fwd, settings_.terrainDistance);
+
+  // Features: trees far, small things only near.
+  const float fdist = std::min(settings_.terrainDistance, 150.0f);
+  const float detail = std::max(30.0f, settings_.detailDistance);
+  for (auto& [key, list] : featureCache_)
+    for (const world::Feature& ft : list) {
+      const float dx = float(ft.x) - cam.position.x, dz = float(ft.z) - cam.position.z;
+      const float d = std::sqrt(dx * dx + dz * dz);
+      if (d > fdist) continue;
+      const world::FeatureDef& def = features_.def(ft.def);
+      if (def.height * ft.scale < 1.0f && d > 45) continue;
+      if (d > 12 && dx * fwd.x + dz * fwd.z < -8 && std::abs(fwd.y) < 0.85f) continue;  // behind
+      nature_.drawFeature(r_, ft, d, detail);
+    }
+
+  // Stations.
+  for (const survival::Station& s : world_->stations()) {
+    CellPos lo, hi;
+    world_->stationBox(s.def, s.cell, s.rot, lo, hi);
+    const Vector3 base{float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM), float((lo.z + hi.z) * 0.5 * kCellM)};
+    const bool aimed = target_.kind == TargetKind::Station && target_.station == s.id;
+    nature_.drawStation(r_, s.def, base, s.rot, s.lit, 1, aimed ? 0.15f : 0, WHITE);
+  }
+
+  // Parts.
+  const PartId hover = target_.kind == TargetKind::Part ? target_.part : 0;
+  r_.drawScene(world_->scene(), {}, {}, hover);
+
+  // What's aimed at.
+  if (target_.kind == TargetKind::Terrain && !buildMode_) {
+    const CellPos& c = target_.cell;
+    r_.drawBoxOutline({{c.x * kTicksPerStud, c.y * kTicksPerPlate, c.z * kTicksPerStud},
+                       {(c.x + 1) * kTicksPerStud, (c.y + 1) * kTicksPerPlate, (c.z + 1) * kTicksPerStud}},
+                      Color{20, 20, 20, 255});
+  }
+  if (target_.kind == TargetKind::Feature && !buildMode_) {
+    const world::FeatureDef& d = features_.def(target_.feature.def);
+    const double rr = std::max(0.3, double(d.radius)) * target_.feature.scale;
+    const double h = std::max(0.25, double(d.height) * target_.feature.scale);
+    const world::Feature& ft = target_.feature;
+    r_.drawBoxOutline({{std::int64_t((ft.x - rr) / kTickM), std::int64_t(ft.y / kTickM), std::int64_t((ft.z - rr) / kTickM)},
+                       {std::int64_t((ft.x + rr) / kTickM), std::int64_t((ft.y + h) / kTickM), std::int64_t((ft.z + rr) / kTickM)}},
+                      Color{250, 250, 250, 255});
+  }
+
+  // Placement ghosts.
+  const survival::Player& pl = world_->player();
+  if (buildMode_ && !held_.empty() && ghost_.found) {
+    const Color tint = ghost_.valid ? Color{90, 230, 120, 255} : Color{240, 70, 60, 255};
+    rlDisableDepthMask();
+    for (PartInstance p : placedParts(held_, ghost_.offset)) {
+      p.material = buildMaterial_;
+      r_.drawPart(p, 0.6f, 0.35f, tint);
+    }
+    rlEnableDepthMask();
+  }
+  CellPos sc;
+  if (!buildMode_ && stationGhost(sc)) {
+    const survival::ItemStack& s = pl.inv.slots[std::size_t(pl.hotbar)];
+    const survival::StationIndex def = rules_.item(s.item).placesStation;
+    CellPos lo, hi;
+    world_->stationBox(def, sc, stationRot_, lo, hi);
+    const bool ok = world_->canPlaceStation(pl.hotbar, sc, stationRot_).ok;
+    const Vector3 base{float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM), float((lo.z + hi.z) * 0.5 * kCellM)};
+    rlDisableDepthMask();
+    nature_.drawStation(r_, def, base, stationRot_, false, 0.55f, 0.4f, ok ? Color{90, 230, 120, 255} : Color{240, 70, 60, 255});
+    rlEnableDepthMask();
+  }
+
+  // The sea, last (it's see-through).
+  const float day = smooth(-0.12f, 0.25f, world_->sunHeight());
+  terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
+  r_.end();
+}
+
+void SurvivalGame::draw() {
+  if (loading_) {
+    ClearBackground(Color{148, 196, 236, 255});
+    rlImGuiBegin();
+    ImGui::GetIO().FontGlobalScale = settings_.uiScale;
+    drawLoading();
+    rlImGuiEnd();
+    return;
+  }
+  drawWorld();
+  // Under water: tint the view.
+  const DVec3 e = eye();
+  if (inWater(e)) DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{30, 70, 120, 110});
+
+  rlImGuiBegin();
+  ImGui::GetIO().FontGlobalScale = settings_.uiScale;
+  drawHud();
+  if (showInventory_) drawInventory();
+  if (stationWindow_ != 0) drawStationWindow();
+  if (showHelp_) drawHelp();
+  if (showStats_) drawStats();
+  if (world_->player().dead) drawDeath();
+  if (paused_) drawPause();
+  if (showSettings_ || settingsChanged_) {
+    std::string err;
+    if (!drawSettingsWindow(settings_, &showSettings_, settingsChanged_, updater_, paths_.settingsFile, err))
+      say("Can't save settings: " + err, true);
+  }
+  rlImGuiEnd();
+}
+
+// ---- Interface ---------------------------------------------------------------------------------------------------------
+
+std::string SurvivalGame::itemLabel(ItemIndex item) const {
+  // The name on up to two short lines, to fit a slot: "Stone axe" -> "Stone\naxe", "Roasted berries" -> "Roast.\nberries".
+  const std::string& n = rules_.item(item).name;
+  std::vector<std::string> words;
+  std::string w;
+  for (char ch : n) {
+    if (ch == ' ') {
+      if (!w.empty()) words.push_back(w);
+      w.clear();
+    } else {
+      w += ch;
+    }
+  }
+  if (!w.empty()) words.push_back(w);
+  auto fit = [](std::string x) {
+    if (x.size() > 7) x = x.substr(0, 5) + ".";
+    return x;
+  };
+  if (words.empty()) return {};
+  if (words.size() == 1) return fit(words[0]);
+  std::string second = words[1];
+  for (std::size_t i = 2; i < words.size(); ++i) second += " " + words[i];
+  return fit(words[0]) + "\n" + fit(second);
+}
+
+void SurvivalGame::itemSwatch(ItemIndex item, float size) {
+  ImDrawList* dl = ImGui::GetWindowDrawList();
+  const ImVec2 p = ImGui::GetCursorScreenPos();
+  const survival::ItemDef& d = rules_.item(item);
+  dl->AddRectFilled(p, ImVec2(p.x + size, p.y + size), IM_COL32(d.r, d.g, d.b, 255), 3);
+  ImGui::Dummy(ImVec2(size, size));
+}
+
+void SurvivalGame::drawHud() {
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float W = float(GetScreenWidth()), H = float(GetScreenHeight());
+  const float s = settings_.uiScale;
+  const survival::Player& pl = world_->player();
+  const ImVec2 c(W * 0.5f, H * 0.5f);
+  // Crosshair.
+  if (!pl.dead && !paused_) {
+    dl->AddLine(ImVec2(c.x - 8 * s, c.y), ImVec2(c.x + 8 * s, c.y), IM_COL32(255, 255, 255, 200), 2);
+    dl->AddLine(ImVec2(c.x, c.y - 8 * s), ImVec2(c.x, c.y + 8 * s), IM_COL32(255, 255, 255, 200), 2);
+  }
+  // What you're aiming at, and why you can't.
+  auto centred = [&](float y, const std::string& t, ImU32 colr) {
+    if (t.empty()) return;
+    const ImVec2 sz = ImGui::CalcTextSize(t.c_str());
+    dl->AddRectFilled(ImVec2(c.x - sz.x / 2 - 6, y - 3), ImVec2(c.x + sz.x / 2 + 6, y + sz.y + 3), IM_COL32(0, 0, 0, 120), 4);
+    dl->AddText(ImVec2(c.x - sz.x / 2, y), colr, t.c_str());
+  };
+  if (!showInventory_ && stationWindow_ == 0 && !paused_) {
+    centred(c.y + 24 * s, targetText_, IM_COL32(255, 255, 255, 235));
+    centred(c.y + 46 * s, targetWhy_, IM_COL32(255, 140, 120, 235));
+    if (work_ > 0 && workNeeded_ > 0) {
+      const float w = 160 * s, y = c.y + 70 * s;
+      dl->AddRectFilled(ImVec2(c.x - w / 2, y), ImVec2(c.x + w / 2, y + 8 * s), IM_COL32(0, 0, 0, 140), 3);
+      dl->AddRectFilled(ImVec2(c.x - w / 2, y), ImVec2(c.x - w / 2 + w * std::min(1.0f, work_ / workNeeded_), y + 8 * s),
+                        IM_COL32(250, 210, 90, 230), 3);
+    }
+    if (buildMode_) {
+      std::string t = buildPart_ == kNoPart ? "Building: no parts yet (make some at a workstation)"
+                                            : "Building: " + rules_.parts().part(buildPart_).name + " (" +
+                                                  rules_.parts().material(buildMaterial_).name + ") x" +
+                                                  std::to_string(pl.inv.partCount(buildPart_, buildMaterial_));
+      centred(H - 120 * s, t, IM_COL32(190, 240, 200, 255));
+      if (!ghost_.valid && ghost_.found && !ghost_.reason.empty()) centred(c.y + 46 * s, ghost_.reason, IM_COL32(255, 140, 120, 235));
+    }
+  }
+  // Clock and place.
+  {
+    const DVec3& p = pl.pos;
+    const world::Column col = world_->terrain().column(std::int64_t(std::floor(p.x / kCellM)), std::int64_t(std::floor(p.z / kCellM)));
+    char b[160];
+    std::snprintf(b, sizeof b, "Day %d  %s   %s   %.0f C", world_->day(), clock(world_->timeOfDay()).c_str(),
+                  world::biomeName(col.biome), world_->airTemperature(p) + world_->fireWarmth(p));
+    dl->AddRectFilled(ImVec2(10, 10), ImVec2(20 + ImGui::CalcTextSize(b).x, 16 + ImGui::GetFontSize() + 6), IM_COL32(0, 0, 0, 110), 4);
+    dl->AddText(ImVec2(15, 13), IM_COL32(255, 255, 255, 230), b);
+  }
+  drawHotbar();
+  drawNeeds();
+  drawMessages();
+}
+
+void SurvivalGame::drawHotbar() {
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float W = float(GetScreenWidth()), H = float(GetScreenHeight()), s = settings_.uiScale;
+  const survival::Player& pl = world_->player();
+  const float box = 52 * s, gap = 6 * s;
+  const float total = survival::Inventory::kHotbar * box + (survival::Inventory::kHotbar - 1) * gap;
+  const float x0 = (W - total) / 2, y0 = H - box - 14 * s;
+  for (int i = 0; i < survival::Inventory::kHotbar; ++i) {
+    const ImVec2 a(x0 + i * (box + gap), y0), b(a.x + box, a.y + box);
+    const bool sel = i == pl.hotbar && !buildMode_;
+    dl->AddRectFilled(a, b, IM_COL32(20, 24, 30, 170), 6);
+    dl->AddRect(a, b, sel ? IM_COL32(255, 220, 90, 255) : IM_COL32(255, 255, 255, 60), 6, 0, sel ? 3.0f : 1.0f);
+    const survival::ItemStack& st = pl.inv.slots[std::size_t(i)];
+    if (!st.empty()) {
+      const survival::ItemDef& d = rules_.item(st.item);
+      const float m = 9 * s;
+      dl->AddRectFilled(ImVec2(a.x + m, a.y + m), ImVec2(b.x - m, b.y - m), IM_COL32(d.r, d.g, d.b, 255), 4);
+      const std::string lab = itemLabel(st.item);
+      const float fs = ImGui::GetFontSize() * 0.8f;
+      dl->AddText(ImGui::GetFont(), fs, ImVec2(a.x + m + 3, a.y + m + 3), IM_COL32(0, 0, 0, 200), lab.c_str());
+      dl->AddText(ImGui::GetFont(), fs, ImVec2(a.x + m + 2, a.y + m + 2), IM_COL32(255, 255, 255, 255), lab.c_str());
+      if (st.count > 1) {
+        const std::string n = std::to_string(st.count);
+        const ImVec2 np(b.x - ImGui::CalcTextSize(n.c_str()).x - 4, b.y - ImGui::GetFontSize() - 2);
+        dl->AddText(ImVec2(np.x + 1, np.y + 1), IM_COL32(0, 0, 0, 200), n.c_str());
+        dl->AddText(np, IM_COL32(255, 255, 255, 255), n.c_str());
+      }
+      if (d.isTool) {
+        const float f = std::clamp(st.durability / float(d.tool.durability), 0.0f, 1.0f);
+        dl->AddRectFilled(ImVec2(a.x + 5, b.y - 6), ImVec2(a.x + 5 + (box - 10) * f, b.y - 3),
+                          f > 0.3f ? IM_COL32(120, 220, 120, 255) : IM_COL32(240, 120, 80, 255));
+      }
+    }
+    const std::string k = std::to_string(i + 1);
+    dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.7f, ImVec2(b.x - 9 * s, a.y + 1), IM_COL32(255, 255, 255, 150), k.c_str());
+  }
+  // The selected item's name, above the bar.
+  const survival::ItemStack& st = pl.inv.slots[std::size_t(pl.hotbar)];
+  if (!st.empty() && !buildMode_) {
+    const std::string& n = rules_.item(st.item).name;
+    const ImVec2 sz = ImGui::CalcTextSize(n.c_str());
+    dl->AddText(ImVec2((W - sz.x) / 2, y0 - sz.y - 6), IM_COL32(255, 255, 255, 220), n.c_str());
+  }
+}
+
+void SurvivalGame::drawNeeds() {
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float H = float(GetScreenHeight()), s = settings_.uiScale;
+  const survival::Needs& n = world_->player().needs;
+  struct Bar {
+    const char* name;
+    float v;
+    ImU32 c;
+  } bars[] = {{"Health", n.health, IM_COL32(220, 70, 70, 255)},
+              {"Food", n.hunger, IM_COL32(230, 150, 60, 255)},
+              {"Water", n.thirst, IM_COL32(80, 160, 240, 255)},
+              {"Stamina", n.stamina, IM_COL32(230, 220, 90, 255)},
+              {"Warmth", n.warmth, IM_COL32(240, 120, 170, 255)}};
+  const float w = 180 * s, h = 12 * s, gap = 6 * s;
+  float y = H - 5 * (h + gap) - 14 * s;
+  for (const Bar& b : bars) {
+    const float x = 14 * s;
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), IM_COL32(0, 0, 0, 140), 3);
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(b.v / 100.0f, 0.0f, 1.0f), y + h), b.c, 3);
+    if (b.v < 20) dl->AddRect(ImVec2(x - 1, y - 1), ImVec2(x + w + 1, y + h + 1), IM_COL32(255, 60, 60, 200), 3.0f, 0, 2.0f);
+    dl->AddText(ImVec2(x + w + 8, y + (h - ImGui::GetFontSize()) / 2), IM_COL32(255, 255, 255, 220), b.name);
+    y += h + gap;
+  }
+}
+
+void SurvivalGame::drawMessages() {
+  ImDrawList* dl = ImGui::GetForegroundDrawList();
+  const float W = float(GetScreenWidth()), s = settings_.uiScale;
+  float y = 50 * s;
+  for (const Message& m : messages_) {
+    const float a = std::clamp(6.0f - m.age, 0.0f, 1.0f);
+    const ImVec2 sz = ImGui::CalcTextSize(m.text.c_str());
+    const float x = W - sz.x - 20 * s;
+    dl->AddRectFilled(ImVec2(x - 6, y - 3), ImVec2(x + sz.x + 6, y + sz.y + 3), IM_COL32(0, 0, 0, int(120 * a)), 4);
+    dl->AddText(ImVec2(x, y), m.bad ? IM_COL32(255, 150, 130, int(255 * a)) : IM_COL32(255, 255, 255, int(255 * a)), m.text.c_str());
+    y += sz.y + 10;
+  }
+}
+
+bool SurvivalGame::processRow(std::uint32_t owner, ProcessIndex pi, int id) {
+  const survival::ProcessDef& p = rules_.process(pi);
+  int maxB = 0;
+  const Result can = world_->canQueue(owner, pi, 1, &maxB);
+  ImGui::PushID(id);
+  bool queued = false;
+  // Buttons first, so long recipes never cover them.
+  ImGui::BeginDisabled(!can.ok);
+  if (ImGui::Button("Make")) {
+    const Result r = world_->queue(owner, pi, 1);
+    say(r.message, !r.ok);
+    queued = r.ok;
+  }
+  ImGui::SameLine();
+  ImGui::BeginDisabled(maxB < 5);
+  if (ImGui::Button("x5")) {
+    const Result r = world_->queue(owner, pi, 5);
+    say(r.message, !r.ok);
+    queued = r.ok;
+  }
+  ImGui::EndDisabled();
+  ImGui::EndDisabled();
+  ImGui::SameLine();
+  ImGui::BeginGroup();
+  if (!can.ok) ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+  ImGui::Text("%s  (%.0f s)", p.name.c_str(), p.seconds);
+  std::string needs;
+  for (const survival::Amount& a : p.inputs) {
+    if (!needs.empty()) needs += ", ";
+    needs += std::to_string(a.count) + " " + rules_.item(a.item).name + " (" +
+             std::to_string(world_->player().inv.count(a.item)) + ")";
+  }
+  for (const std::string& t : p.tools) needs += (needs.empty() ? "" : "; ") + std::string(std::string("aeiou").find(t.empty() ? char(0) : t[0]) != std::string::npos ? "uses an " : "uses a ") + t;
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+  ImGui::TextWrapped("%s", needs.c_str());
+  ImGui::PopStyleColor();
+  if (!can.ok) ImGui::PopStyleColor();
+  ImGui::EndGroup();
+  if (!can.ok && !can.message.empty() && ImGui::IsItemHovered()) ImGui::SetTooltip("%s", can.message.c_str());
+  ImGui::PopID();
+  return queued;
+}
+
+void SurvivalGame::drawQueue(std::uint32_t owner) {
+  const std::deque<survival::Job>* q = world_->jobs(owner);
+  if (!q || q->empty()) return;
+  ImGui::SeparatorText("Working on");
+  for (std::size_t i = 0; i < q->size(); ++i) {
+    const survival::Job& j = (*q)[i];
+    const survival::ProcessDef& p = rules_.process(j.process);
+    ImGui::PushID(int(i));
+    char label[160];
+    std::snprintf(label, sizeof label, "%s%s", p.name.c_str(), j.batches > 1 ? (" x" + std::to_string(j.batches)).c_str() : "");
+    ImGui::ProgressBar(i == 0 ? j.progress / p.seconds : 0.0f, ImVec2(220 * settings_.uiScale, 0), label);
+    ImGui::SameLine();
+    if (ImGui::SmallButton("Cancel")) {
+      const Result r = world_->cancel(owner, i);
+      say(r.message, !r.ok);
+      ImGui::PopID();
+      break;
+    }
+    ImGui::PopID();
+  }
+}
+
+void SurvivalGame::drawInventory() {
+  const float s = settings_.uiScale;
+  survival::Player& pl = world_->player();
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(980 * s, 560 * s), ImGuiCond_FirstUseEver);
+  if (!ImGui::Begin("Inventory", &showInventory_, ImGuiWindowFlags_NoCollapse)) {
+    ImGui::End();
+    return;
+  }
+  const ImGuiStyle& style = ImGui::GetStyle();
+  const float packW = 9 * 48 * s + 8 * style.ItemSpacing.x + 2 * style.WindowPadding.x + style.ScrollbarSize + 4;
+  ImGui::BeginChild("pack", ImVec2(packW, 0), ImGuiChildFlags_Borders);
+  ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+  ImGui::TextWrapped("Click a slot, then another, to move. Right-click food to eat. The top row is your hotbar.");
+  ImGui::PopStyleColor();
+  const float box = 48 * s;
+  for (int i = 0; i < survival::Inventory::kSlots; ++i) {
+    if (i % 9 != 0) ImGui::SameLine();
+    if (i == 9) ImGui::Separator();
+    ImGui::PushID(i);
+    const survival::ItemStack& st = pl.inv.slots[std::size_t(i)];
+    ImVec4 bg = st.empty() ? ImVec4(0.24f, 0.26f, 0.30f, 1) : col4(rules_.item(st.item).r, rules_.item(st.item).g, rules_.item(st.item).b);
+    if (heldSlot_ == i) bg = ImVec4(1, 0.85f, 0.35f, 1);
+    ImGui::PushStyleColor(ImGuiCol_Button, bg);
+    std::string label = st.empty() ? "" : itemLabel(st.item) + (st.count > 1 ? "\n" + std::to_string(st.count) : "");
+    if (ImGui::Button("##s", ImVec2(box, box))) {
+      if (heldSlot_ < 0) {
+        if (!st.empty()) heldSlot_ = i;
+      } else {
+        pl.inv.move(heldSlot_, i);
+        heldSlot_ = -1;
+      }
+    }
+    if (!label.empty()) {  // white with a shadow reads on any item colour
+      const ImVec2 p0 = ImGui::GetItemRectMin();
+      const float fs = ImGui::GetFontSize() * 0.8f;
+      ImDrawList* wdl = ImGui::GetWindowDrawList();
+      wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 4, p0.y + 4), IM_COL32(0, 0, 0, 200), label.c_str());
+      wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 3, p0.y + 3), IM_COL32(255, 255, 255, 255), label.c_str());
+    }
+    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !st.empty() && rules_.item(st.item).isFood) {
+      const Result r = world_->consume(i);
+      say(r.message, !r.ok);
+    }
+    ImGui::PopStyleColor();
+    if (!st.empty() && ImGui::IsItemHovered()) {
+      const survival::ItemDef& d = rules_.item(st.item);
+      ImGui::BeginTooltip();
+      ImGui::Text("%s x%d", d.name.c_str(), st.count);
+      if (!d.description.empty()) ImGui::TextWrapped("%s", d.description.c_str());
+      if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
+      if (d.isFood) ImGui::Text("Food +%.0f  Water +%.0f", d.food.hunger, d.food.thirst);
+      if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
+      ImGui::EndTooltip();
+    }
+    ImGui::PopID();
+  }
+  ImGui::SeparatorText("Parts");
+  if (pl.inv.parts.empty()) ImGui::TextDisabled("No parts yet. Make them at a workbench (wood) or other workstations.");
+  for (auto& [k, n] : pl.inv.parts) {
+    const bool sel = buildPart_ == k.first && buildMaterial_ == k.second;
+    char label[160];
+    std::snprintf(label, sizeof label, "%s (%s) x%d", rules_.parts().part(k.first).name.c_str(),
+                  rules_.parts().material(k.second).name.c_str(), n);
+    if (ImGui::Selectable(label, sel)) {
+      selectPart(k.first, k.second);
+      buildMode_ = true;
+      showInventory_ = false;
+    }
+  }
+  if (!pl.handOutput.empty()) {
+    ImGui::SeparatorText("Didn't fit in your pack");
+    for (auto& [it, n] : pl.handOutput.items) ImGui::BulletText("%s x%d", rules_.item(it).name.c_str(), n);
+    if (ImGui::Button("Take")) say(world_->takeOutput(0).message);
+  }
+  ImGui::EndChild();
+  ImGui::SameLine();
+  ImGui::BeginChild("craft", ImVec2(0, 0), ImGuiChildFlags_Borders);
+  ImGui::TextUnformatted("Made by hand");
+  ImGui::Separator();
+  int id = 0;
+  for (ProcessIndex p = 0; p < rules_.processes().size(); ++p)
+    if (rules_.process(p).station == survival::kHand) processRow(0, p, id++);
+  drawQueue(0);
+  ImGui::EndChild();
+  ImGui::End();
+  if (!showInventory_) heldSlot_ = -1;
+}
+
+void SurvivalGame::drawStationWindow() {
+  const survival::Station* st = world_->station(stationWindow_);
+  if (!st) {
+    stationWindow_ = 0;
+    return;
+  }
+  const survival::StationDef& def = rules_.station(st->def);
+  const float s = settings_.uiScale;
+  survival::Player& pl = world_->player();
+  bool open = true;
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(620 * s, 600 * s), ImGuiCond_FirstUseEver);
+  if (!ImGui::Begin((def.name + "###station").c_str(), &open, ImGuiWindowFlags_NoCollapse)) {
+    ImGui::End();
+    if (!open) stationWindow_ = 0;
+    return;
+  }
+  const std::uint32_t id = st->id;
+  std::string why;
+  const bool working = world_->stationWorking(*st, &why);
+  if (working) ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), "%s", st->queue.empty() ? "Ready" : "Working");
+  else ImGui::TextColored(ImVec4(1, 0.6f, 0.4f, 1), "%s", why.c_str());
+  if (def.fuel) {
+    ImGui::SeparatorText("Fire");
+    char f[64];
+    std::snprintf(f, sizeof f, "Fuel: %.0f s", st->fuel);
+    ImGui::ProgressBar(std::min(1.0f, st->fuel / 600.0f), ImVec2(240 * s, 0), f);
+    ImGui::SameLine();
+    if (st->lit) {
+      if (ImGui::Button("Put out")) say(world_->setLit(id, false).message);
+    } else if (ImGui::Button("Light")) {
+      const Result r = world_->setLit(id, true);
+      say(r.message, !r.ok);
+    }
+    // Every fuel you carry.
+    std::vector<ItemIndex> fuels;
+    for (int i = 0; i < survival::Inventory::kSlots; ++i) {
+      const survival::ItemStack& it = pl.inv.slots[std::size_t(i)];
+      if (!it.empty() && rules_.item(it.item).fuelSeconds > 0 && std::find(fuels.begin(), fuels.end(), it.item) == fuels.end())
+        fuels.push_back(it.item);
+    }
+    if (fuels.empty()) ImGui::TextDisabled("Carry something that burns: logs, sticks, planks, charcoal.");
+    for (ItemIndex f2 : fuels) {
+      ImGui::PushID(int(f2));
+      int slot = -1;
+      for (int i = 0; i < survival::Inventory::kSlots && slot < 0; ++i)
+        if (pl.inv.slots[std::size_t(i)].item == f2) slot = i;
+      char b[96];
+      std::snprintf(b, sizeof b, "Add %s (%d)", rules_.item(f2).name.c_str(), pl.inv.count(f2));
+      if (ImGui::Button(b) && slot >= 0) {
+        const Result r = world_->addFuel(id, slot, 1);
+        say(r.message, !r.ok);
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("x5") && slot >= 0) {
+        const Result r = world_->addFuel(id, slot, 5);
+        say(r.message, !r.ok);
+      }
+      ImGui::PopID();
+    }
+  }
+  drawQueue(id);
+  if (!st->output.empty()) {
+    ImGui::SeparatorText("Finished");
+    for (auto& [it, n] : st->output.items) ImGui::BulletText("%s x%d", rules_.item(it).name.c_str(), n);
+    for (auto& [k, n] : st->output.parts)
+      ImGui::BulletText("%s (%s) x%d", rules_.parts().part(k.first).name.c_str(), rules_.parts().material(k.second).name.c_str(), n);
+    if (ImGui::Button("Take all")) say(world_->takeOutput(id).message);
+  }
+  ImGui::SeparatorText("Make");
+  ImGui::BeginChild("procs", ImVec2(0, -34 * s));
+  int row = 0;
+  for (ProcessIndex p = 0; p < rules_.processes().size(); ++p) {
+    const survival::ProcessDef& pd = rules_.process(p);
+    if (pd.station == st->def && !pd.isPart) processRow(id, p, row++);
+  }
+  // Parts this station makes, by material.
+  std::vector<const survival::ManufacturingRule*> mats;
+  for (const survival::ManufacturingRule& m : rules_.manufacturing())
+    if (m.station == st->def) mats.push_back(&m);
+  if (!mats.empty()) {
+    ImGui::SeparatorText("Construction parts");
+    if (partMaterialTab_ >= int(mats.size())) partMaterialTab_ = 0;
+    for (int i = 0; i < int(mats.size()); ++i) {
+      if (i) ImGui::SameLine();
+      if (ImGui::RadioButton(rules_.parts().material(mats[std::size_t(i)]->material).name.c_str(), partMaterialTab_ == i)) partMaterialTab_ = i;
+    }
+    ImGui::SetNextItemWidth(200 * s);
+    ImGui::InputTextWithHint("##search", "Search parts", partSearch_, sizeof partSearch_);
+    const MaterialIndex mat = mats[std::size_t(partMaterialTab_)]->material;
+    std::string q = partSearch_;
+    std::transform(q.begin(), q.end(), q.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+    std::string lastCat;
+    for (PartIndex pi = 0; pi < rules_.parts().parts().size(); ++pi) {
+      const ProcessIndex proc = rules_.partProcess(pi, mat);
+      if (proc >= rules_.processes().size()) continue;
+      const PartDef& pd = rules_.parts().part(pi);
+      std::string name = pd.name;
+      std::transform(name.begin(), name.end(), name.begin(), [](unsigned char ch) { return char(std::tolower(ch)); });
+      if (!q.empty() && name.find(q) == std::string::npos) continue;
+      if (pd.category != lastCat) {
+        lastCat = pd.category;
+        ImGui::TextColored(ImVec4(0.7f, 0.8f, 1, 1), "%s", lastCat.c_str());
+      }
+      processRow(id, proc, 10000 + int(pi));
+    }
+  }
+  ImGui::EndChild();
+  if (ImGui::Button("Pick up")) {
+    const Result r = world_->pickUpStation(id);
+    say(r.message, !r.ok);
+    if (r.ok) stationWindow_ = 0;
+  }
+  ImGui::SameLine();
+  ImGui::TextDisabled("Jobs keep running while you're away.");
+  ImGui::End();
+  if (!open) stationWindow_ = 0;
+}
+
+void SurvivalGame::drawPause() {
+  const float s = settings_.uiScale;
+  ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(float(GetScreenWidth()), float(GetScreenHeight())), IM_COL32(0, 0, 0, 120));
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(300 * s, 0));
+  ImGui::Begin("Paused", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+  const ImVec2 bw(-1, 36 * s);
+  if (ImGui::Button("Resume", bw)) paused_ = false;
+  if (ImGui::Button("Save", bw) && save()) say("Saved");
+  if (ImGui::Button("Settings", bw)) showSettings_ = true;
+  if (ImGui::Button("Controls", bw)) showHelp_ = !showHelp_;
+  if (ImGui::Button("Save and exit to main menu", bw)) exitToMenu_ = true;
+  if (ImGui::Button("Save and quit", bw)) quit_ = true;
+  ImGui::Separator();
+  ImGui::TextDisabled("%s, %s", world_->info().name.c_str(), survival::difficultyName(world_->info().difficulty));
+  ImGui::TextDisabled("Seed %llu", (unsigned long long)world_->info().gen.seed);
+  ImGui::End();
+}
+
+void SurvivalGame::drawDeath() {
+  const float s = settings_.uiScale;
+  ImGui::GetBackgroundDrawList()->AddRectFilled(ImVec2(0, 0), ImVec2(float(GetScreenWidth()), float(GetScreenHeight())), IM_COL32(90, 0, 0, 120));
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(340 * s, 0));
+  ImGui::Begin("You died", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
+  const survival::Needs& n = world_->player().needs;
+  const char* cause = n.thirst <= 0 ? "You died of thirst." : n.hunger <= 0 ? "You starved." : n.warmth <= 0 ? "You froze." : "You died.";
+  ImGui::TextUnformatted(cause);
+  ImGui::TextDisabled(survival::difficultyRules(world_->info().difficulty).keepInventory ? "You keep what you carried."
+                                                                                       : "What you carried is lost.");
+  if (ImGui::Button("Try again", ImVec2(-1, 36 * s))) {
+    world_->respawn();
+    vel_ = {};
+  }
+  ImGui::End();
+}
+
+void SurvivalGame::drawLoading() {
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Always, ImVec2(0.5f, 0.5f));
+  ImGui::Begin("##loading", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize);
+  ImGui::Text("Building %s...", world_->info().name.c_str());
+  ImGui::TextDisabled("Shaping %zu pieces of land", terrain_.pending());
+  ImGui::End();
+}
+
+void SurvivalGame::drawHelp() {
+  const float s = settings_.uiScale;
+  ImGui::SetNextWindowPos(ImVec2(float(GetScreenWidth()) - 20, 60 * s), ImGuiCond_Appearing, ImVec2(1, 0));
+  ImGui::Begin("Controls", &showHelp_, ImGuiWindowFlags_AlwaysAutoResize);
+  const char* rows[][2] = {
+      {"W A S D", "Walk"}, {"Shift", "Sprint"}, {"Space", "Jump, swim up"}, {"Mouse", "Look"},
+      {"Hold left button", "Gather, chop, mine, dig, take a part apart"},
+      {"Right button", "Use what's in your hand: place ground, a workstation, eat"},
+      {"E", "Use a workstation, drink water"}, {"Tab or I", "Inventory and hand crafting"},
+      {"1 to 9, wheel", "Choose from the hotbar"}, {"B", "Building mode (parts you've made)"},
+      {"R / T", "Turn a part or workstation"}, {"Tab (building)", "Snap by a different stud"},
+      {"Esc", "Close, pause"}, {"F3", "Stats"}, {"F12", "Screenshot"}};
+  if (ImGui::BeginTable("keys", 2)) {
+    for (auto& r : rows) {
+      ImGui::TableNextRow();
+      ImGui::TableNextColumn();
+      ImGui::TextColored(ImVec4(1, 0.85f, 0.4f, 1), "%s", r[0]);
+      ImGui::TableNextColumn();
+      ImGui::TextUnformatted(r[1]);
+    }
+    ImGui::EndTable();
+  }
+  ImGui::Separator();
+  ImGui::TextWrapped("Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone axe and pick, then a workbench. Keep fed, watered and warm.");
+  ImGui::End();
+}
+
+void SurvivalGame::drawStats() {
+  ImGui::SetNextWindowPos(ImVec2(10, 50 * settings_.uiScale), ImGuiCond_Always);
+  ImGui::Begin("##stats", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
+  const DVec3& p = world_->player().pos;
+  ImGui::Text("%d fps", GetFPS());
+  ImGui::Text("pos %.1f %.1f %.1f", p.x, p.y, p.z);
+  ImGui::Text("terrain: %zu chunks, %zu triangles, %zu building", terrain_.chunkCount(), terrain_.lastTriangles(), terrain_.pending());
+  ImGui::Text("draws %zu, triangles %zu", r_.drawCalls(), r_.triangles());
+  std::size_t nf = 0;
+  for (auto& [k, v] : featureCache_) nf += v.size();
+  ImGui::Text("features %zu in %zu chunks", nf, featureCache_.size());
+  ImGui::Text("parts %zu, stations %zu", world_->scene().partCount(), world_->stations().size());
+  ImGui::End();
+}
+
+}  // namespace pb

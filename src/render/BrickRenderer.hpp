@@ -13,6 +13,21 @@
 
 namespace pb {
 
+// A point light: a fire, a lamp. `color` is colour times power.
+struct Lamp {
+  foundry::compat::Vector3 pos{}, color{1, 0.8f, 0.6f};
+  float reach = 8.0f;  // metres
+};
+
+// The light of the moment: the editor uses the defaults (a bright day); survival sets the sun by time of day.
+struct Lighting {
+  foundry::compat::Vector3 sunDir{-0.45f, 0.82f, 0.36f}, sunCol{1.0f, 0.97f, 0.91f};
+  foundry::compat::Vector3 fillDir{0.55f, 0.25f, -0.8f}, fillCol{0.75f, 0.84f, 1.0f};
+  foundry::compat::Vector3 ambSky{0.74f, 0.80f, 0.90f}, ambGround{0.46f, 0.44f, 0.40f};
+  foundry::compat::Color sky{186, 212, 236, 255};
+  std::vector<Lamp> lamps;  // up to 16 are used
+};
+
 struct ViewSettings {
   float detailDistance = 25.0f;  // metres
   float viewDistance = 400.0f;   // metres
@@ -26,7 +41,7 @@ class BrickRenderer {
   void shutdown();
 
   // Clears to the sky colour, sets the lights and starts 3D drawing.
-  void begin(const foundry::compat::Camera3D& cam, const ViewSettings& view);
+  void begin(const foundry::compat::Camera3D& cam, const ViewSettings& view, const Lighting& light = Lighting{});
   void end();
 
   void drawGround(foundry::compat::Vector3 focus);
@@ -41,6 +56,12 @@ class BrickRenderer {
   // The model matrix that puts part type `def` at `pos` (ticks) turned by `rot`, in metres.
   foundry::compat::Matrix partMatrix(PartIndex def, IVec3 pos, Orientation rot) const;
   foundry::compat::Color colorOf(ColorIndex c, MaterialIndex m) const;
+
+  // Any GPU-resident mesh with the lit shader, optionally textured (texture x colour).
+  void drawMesh(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec,
+                const foundry::compat::Texture2D* tex = nullptr);
+  const ViewSettings& view() const { return view_; }
+  foundry::compat::Vector3 cameraPosition() const { return camPos_; }
 
   std::size_t drawCalls() const { return drawCalls_; }
   std::size_t triangles() const { return triangles_; }
@@ -59,7 +80,9 @@ class BrickRenderer {
   foundry::compat::Mesh box_{}, ground_{};
   foundry::compat::Texture2D studTex_{};
   int locView_ = -1, locSpec_ = -1, locLight_ = -1, locLightCol_ = -1, locFill_ = -1, locFillCol_ = -1,
-      locAmbSky_ = -1, locAmbGround_ = -1, locFog_ = -1, locFogParam_ = -1, locNLamps_ = -1;
+      locAmbSky_ = -1, locAmbGround_ = -1, locFog_ = -1, locFogParam_ = -1, locNLamps_ = -1, locLampPos_ = -1,
+      locLampCol_ = -1, locLampDir_ = -1;
+  foundry::compat::Texture2D defaultTex_{};
   foundry::compat::Vector3 camPos_{};
   ViewSettings view_;
   std::size_t drawCalls_ = 0, triangles_ = 0;

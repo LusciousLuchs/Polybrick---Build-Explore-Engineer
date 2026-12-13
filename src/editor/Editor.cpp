@@ -1,5 +1,7 @@
 #include "editor/Editor.hpp"
 
+#include "app/SettingsWindow.hpp"
+
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -637,6 +639,7 @@ void Editor::drawMenu() {
     }
     if (ImGui::MenuItem("Screenshot", "F12")) screenshot();
     ImGui::Separator();
+    if (ImGui::MenuItem("Exit to main menu")) exitToMenu_ = true;
     if (ImGui::MenuItem("Quit", "Alt+F4")) quit_ = true;
     ImGui::EndMenu();
   }
@@ -880,81 +883,9 @@ void Editor::drawHelp() {
 }
 
 void Editor::drawSettings() {
-  ImGui::SetNextWindowSize(ImVec2(440 * settings_.uiScale, 0), ImGuiCond_FirstUseEver);
-  if (!ImGui::Begin("Settings", &showSettings_, ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::End();
-    return;
-  }
-  bool ch = false;
-  Settings& s = settings_;
-  if (ImGui::CollapsingHeader("Controls", ImGuiTreeNodeFlags_DefaultOpen)) {
-    ch |= ImGui::SliderFloat("Turn speed", &s.orbitSpeed, 0.1f, 5.0f, "%.1f");
-    ch |= ImGui::SliderFloat("Slide speed", &s.panSpeed, 0.1f, 5.0f, "%.1f");
-    ch |= ImGui::SliderFloat("Zoom speed", &s.zoomSpeed, 0.1f, 5.0f, "%.1f");
-    ch |= ImGui::Checkbox("Invert up/down", &s.invertY);
-  }
-  if (ImGui::CollapsingHeader("Display", ImGuiTreeNodeFlags_DefaultOpen)) {
-    if (ImGui::Checkbox("Full screen", &s.fullscreen)) {
-      ch = true;
-      if (s.fullscreen != IsWindowFullscreen()) ToggleFullscreen();
-    }
-    ch |= ImGui::SliderFloat("Field of view", &s.fov, 30.0f, 100.0f, "%.0f deg");
-    if (ImGui::SliderInt("Frame limit", &s.fpsLimit, 0, 500, s.fpsLimit == 0 ? "No limit" : "%d fps")) {
-      ch = true;
-      SetTargetFPS(s.fpsLimit);
-    }
-    ch |= ImGui::Checkbox("V-sync (after restart)", &s.vsync);
-    ch |= ImGui::SliderFloat("Detail distance", &s.detailDistance, 5.0f, 200.0f, "%.0f m");
-    ch |= ImGui::SliderFloat("View distance", &s.viewDistance, 50.0f, 2000.0f, "%.0f m");
-    ch |= ImGui::SliderFloat("Interface size", &s.uiScale, 0.75f, 2.5f, "%.2f");
-    ch |= ImGui::Checkbox("Studded ground", &s.showStudGrid);
-  }
-  if (ImGui::CollapsingHeader("Building", ImGuiTreeNodeFlags_DefaultOpen)) {
-    ch |= ImGui::SliderInt("Autosave every", &s.autosaveMinutes, 0, 30, s.autosaveMinutes == 0 ? "Off" : "%d min");
-  }
-  if (ImGui::CollapsingHeader("Updates", ImGuiTreeNodeFlags_DefaultOpen)) {
-    ch |= ImGui::Checkbox("Check for updates at start-up", &s.checkForUpdates);
-    ImGui::TextDisabled("%s", updater_.message().empty() ? "Not checked yet." : updater_.message().c_str());
-  }
-  if (ImGui::CollapsingHeader("Combat")) {
-    const char* blood[] = {"off", "stylized", "full"};
-    const char* labels[] = {"Off", "Stylised", "Full"};
-    int cur = 1;
-    for (int i = 0; i < 3; ++i)
-      if (s.bloodEffects == blood[i]) cur = i;
-    if (ImGui::Combo("Blood effects", &cur, labels, 3)) {
-      s.bloodEffects = blood[cur];
-      ch = true;
-    }
-    ImGui::TextDisabled("Used once combat arrives (Phase 6).");
-  }
-  if (ImGui::CollapsingHeader("Multiplayer")) {
-    char name[33];
-    std::snprintf(name, sizeof name, "%s", s.playerName.c_str());
-    if (ImGui::InputText("Player name", name, sizeof name)) {
-      s.playerName = name;
-      ch = true;
-    }
-  }
-  ImGui::Separator();
-  if (ImGui::Button("Reset to defaults")) {
-    const bool fs = s.fullscreen;
-    s = Settings{};
-    if (fs != s.fullscreen) ToggleFullscreen();
-    SetTargetFPS(s.fpsLimit);
-    ch = true;
-  }
-  if (ch) {
-    clampSettings(s);
-    settingsChanged_ = true;
-  }
-  ImGui::End();
-  // Save when the window closes (not on every slider step).
-  if (!showSettings_ && settingsChanged_) {
-    std::string err;
-    if (!saveSettings(paths_.settingsFile, settings_, err)) setStatus("Can't save settings: " + err);
-    settingsChanged_ = false;
-  }
+  std::string err;
+  if (!drawSettingsWindow(settings_, &showSettings_, settingsChanged_, updater_, paths_.settingsFile, err))
+    setStatus("Can't save settings: " + err);
 }
 
 std::vector<std::string> Editor::listBlueprints() const {

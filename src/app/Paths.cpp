@@ -80,6 +80,14 @@ std::string blueprintDir() {
   return u8string(pb::u8path(userDir()) / "blueprints");
 }
 
+std::string worldsDir() {
+#ifdef _WIN32
+  std::string docs = knownFolder(CSIDL_PERSONAL);
+  if (!docs.empty()) return u8string(pb::u8path(docs) / "PolyBrick" / "Worlds");
+#endif
+  return u8string(pb::u8path(userDir()) / "worlds");
+}
+
 bool ensureDir(const std::string& dir) {
   std::error_code ec;
   fs::create_directories(pb::u8path(dir), ec);

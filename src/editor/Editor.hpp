@@ -30,6 +30,7 @@ class Editor {
   void update(float dt);
   void draw();
   bool quitRequested() const { return quit_; }
+  bool exitToMenu() const { return exitToMenu_; }
   void shutdown();  // autosaves and saves settings
 
   // ---- Start-up and test hooks ----
@@ -134,7 +135,7 @@ class Editor {
   std::string status_;
   float statusTime_ = 0;
   float time_ = 0;
-  bool quit_ = false;
+  bool quit_ = false, exitToMenu_ = false;
 };
 
 }  // namespace pb

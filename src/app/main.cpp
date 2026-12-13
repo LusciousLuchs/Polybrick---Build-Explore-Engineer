@@ -1,7 +1,13 @@
-// PolyBrick: the game's entry point. Finds the game files, loads settings and the part library, opens the window and
-// runs the build mode editor.
+// PolyBrick: the game's entry point. Finds the game files, loads settings, the part library and the survival rules,
+// opens the window and runs the main menu, the creative editor or a survival world.
 //
 // Options (mostly for testing):
+//   --creative          go straight to creative building     --menu   show the main menu (the default)
+//   --survival NAME     go straight into the survival world NAME (made if it doesn't exist)
+//   --worlds DIR        keep survival worlds here             --seed N, --difficulty relaxed|normal|demanding
+//   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
+//   --inventory         open the survival inventory          --demo   (new world) a starter kit and a lit campfire
+//   --station           open the nearest workstation's window
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
 //   --load FILE         open this blueprint instead of the last autosave
 //   --fresh             start with the welcome model: no autosave, no update check, settings not saved
@@ -10,11 +16,13 @@
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
 //   --camera YAW,PITCH,DIST,X,Y,Z   point the camera   --check-update   check for updates even with --fresh
 //   --update-self-test  check for an update and download it (without installing), print what happened, and quit
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <memory>
 #include <string>
 #include <chrono>
 #include <thread>
@@ -25,7 +33,12 @@
 #include "compat/raylib.hpp"
 #include "core/util/Utf8Path.hpp"
 #include "editor/Editor.hpp"
+#include "game/MainMenu.hpp"
+#include "game/SurvivalGame.hpp"
+#include "survival/Rules.hpp"
+#include "world/WorldGen.hpp"
 #include "render/BrickRenderer.hpp"
+#include "imgui.h"
 #include "ui/rlImGui.hpp"
 
 #ifdef _WIN32
@@ -58,13 +71,62 @@ void fatal(const std::string& msg) {
 #endif
 }
 
+// For trying things out and for screenshots: tools, materials, food, parts, and a workbench and a lit campfire just
+// in front of the player.
+void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, const pb::PartLibrary& lib) {
+  pb::survival::Inventory& inv = w.player().inv;
+  auto give = [&](const char* id, int n) {
+    const pb::survival::ItemIndex i = rules.findItem(id);
+    if (i < rules.items().size()) inv.add(i, n);
+  };
+  give("pb:stone_axe", 1);
+  give("pb:stone_pick", 1);
+  give("pb:flint_knife", 1);
+  give("pb:berries", 8);
+  give("pb:log", 20);
+  give("pb:stone", 20);
+  give("pb:stick", 20);
+  give("pb:plank", 12);
+  give("pb:campfire", 1);
+  give("pb:workbench", 1);
+  const pb::MaterialIndex wood = lib.findMaterial("pb:wood");
+  for (const char* part : {"pb:brick_2x4", "pb:brick_2x2", "pb:plate_2x4", "pb:brick_1x4"})
+    if (lib.findPart(part) != pb::kNoPart) inv.addPart(lib.findPart(part), wood, 12);
+  const pb::DVec3 p = w.player().pos;
+  const double yaw = w.player().yaw;
+  auto placeAt = [&](const char* item, double ahead, double side) -> std::uint32_t {
+    int slot = -1;
+    for (int i = 0; i < pb::survival::Inventory::kSlots; ++i)
+      if (!inv.slots[std::size_t(i)].empty() && rules.item(inv.slots[std::size_t(i)].item).id == item) slot = i;
+    if (slot < 0) return 0;
+    const double x = p.x + std::sin(yaw) * ahead + std::cos(yaw) * side, z = p.z + std::cos(yaw) * ahead - std::sin(yaw) * side;
+    const std::int64_t cx = std::int64_t(std::floor(x / pb::kStudM)), cz = std::int64_t(std::floor(z / pb::kStudM));
+    for (int dy = 0; dy < 6; ++dy) {
+      const pb::world::CellPos c{cx - 2, w.terrain().surfaceY(cx, cz) + dy, cz - 2};
+      if (w.placeStation(slot, c, 0).ok) return w.stations().back().id;
+    }
+    return 0;
+  };
+  placeAt("pb:workbench", 4.0, -1.6);
+  if (const std::uint32_t fire = placeAt("pb:campfire", 3.0, 1.4)) {
+    for (int i = 0; i < pb::survival::Inventory::kSlots; ++i)
+      if (!inv.slots[std::size_t(i)].empty() && rules.item(inv.slots[std::size_t(i)].item).id == "pb:log") {
+        w.addFuel(fire, i, 4);
+        break;
+      }
+    w.setLit(fire, true);
+  }
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string rootArg, load, shot, hold;
+  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty;
   int frames = -1, clickFrame = -1, width = 0, height = 0;
-  bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false;
-  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0};
+  bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
+       openInv = false, demo = false, openStation = false;
+  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1;
+  unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
     if (!std::strcmp(argv[i], "--root")) rootArg = next();
@@ -77,6 +139,17 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--check-update")) forceCheck = true;
     else if (!std::strcmp(argv[i], "--size")) std::sscanf(next(), "%dx%d", &width, &height);
     else if (!std::strcmp(argv[i], "--cursor")) hasCursor = std::sscanf(next(), "%f,%f", &cx, &cy) == 2;
+    else if (!std::strcmp(argv[i], "--creative")) creative = true;
+    else if (!std::strcmp(argv[i], "--menu")) creative = false;
+    else if (!std::strcmp(argv[i], "--survival")) survivalName = next();
+    else if (!std::strcmp(argv[i], "--worlds")) worldsArg = next();
+    else if (!std::strcmp(argv[i], "--seed")) seed = std::strtoull(next(), nullptr, 10);
+    else if (!std::strcmp(argv[i], "--difficulty")) difficulty = next();
+    else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
+    else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
+    else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--station")) openStation = true;
+    else if (!std::strcmp(argv[i], "--look")) hasLook = std::sscanf(next(), "%f,%f", &look[0], &look[1]) == 2;
     else if (!std::strcmp(argv[i], "--camera"))
       hasCam = std::sscanf(next(), "%f,%f,%f,%f,%f,%f", &cam[0], &cam[1], &cam[2], &cam[3], &cam[4], &cam[5]) == 6;
   }
@@ -163,34 +236,166 @@ int main(int argc, char** argv) {
   pb::Updater updater(PB_VERSION, paths.userDir);
   if ((settings.checkForUpdates && !fresh) || forceCheck) updater.checkAsync();
 
-  pb::Editor editor(lib, renderer, settings, updater, paths);
-  const std::string autosavePath = pb::u8string(pb::u8path(paths.blueprintDir) / "autosave.pbb");
-  std::error_code ec;
-  if (!load.empty()) editor.loadBlueprint(load, false);
-  else if (!fresh && std::filesystem::exists(pb::u8path(autosavePath), ec) && editor.loadBlueprint(autosavePath, false)) {
-  } else editor.buildWelcomeModel();
-  if (hasCam) editor.setCamera(cam[0], cam[1], cam[2], {cam[3], cam[4], cam[5]});
-  if (hasCursor) editor.setCursorOverride({cx, cy});
-  if (!hold.empty()) editor.holdNewPart(lib.findPart(hold));
+  // Survival rules and nature. Creative still works if these are damaged.
+  pb::survival::Rules rules;
+  pb::world::FeatureLibrary features;
+  std::string survivalError;
+  {
+    std::string e;
+    if (!features.load(pb::u8string(pb::u8path(paths.gameRoot) / "data" / "world" / "features.json"), e) ||
+        !rules.load(pb::u8string(pb::u8path(paths.gameRoot) / "data" / "survival"), lib, e)) {
+      survivalError = "the survival data is damaged. Please reinstall the game.";
+      logLine("survival data: " + e);
+    }
+  }
+  const std::string worldsDir = !worldsArg.empty() ? worldsArg
+                                : fresh            ? pb::u8string(pb::u8path(paths.userDir) / "test-worlds")
+                                                   : pb::paths::worldsDir();
+  pb::paths::ensureDir(worldsDir);
+
+  enum class Mode { Menu, Creative, Survival } mode = Mode::Menu;
+  std::unique_ptr<pb::Editor> editor;
+  std::unique_ptr<pb::SurvivalGame> game;
+  pb::MainMenu menu(settings, updater, worldsDir, paths.settingsFile, survivalError.empty(), survivalError);
+  const bool scripted = frames > 0;
+
+  auto saveSettingsNow = [&] {
+    if (fresh) return;
+    std::string e;
+    if (!pb::saveSettings(paths.settingsFile, settings, e)) logLine("can't save settings: " + e);
+  };
+  auto startCreative = [&] {
+    editor = std::make_unique<pb::Editor>(lib, renderer, settings, updater, paths);
+    const std::string autosavePath = pb::u8string(pb::u8path(paths.blueprintDir) / "autosave.pbb");
+    std::error_code ec;
+    if (!load.empty()) editor->loadBlueprint(load, false);
+    else if (!fresh && std::filesystem::exists(pb::u8path(autosavePath), ec) && editor->loadBlueprint(autosavePath, false)) {
+    } else editor->buildWelcomeModel();
+    if (hasCam) editor->setCamera(cam[0], cam[1], cam[2], {cam[3], cam[4], cam[5]});
+    if (hasCursor) editor->setCursorOverride({cx, cy});
+    if (!hold.empty()) editor->holdNewPart(lib.findPart(hold));
+    mode = Mode::Creative;
+    logLine("creative");
+  };
+  // Opens a world folder; `info` set means make a new world there.
+  auto startSurvival = [&](const std::string& dir, const pb::survival::WorldInfo* info) -> bool {
+    std::string e;
+    std::unique_ptr<pb::survival::SurvivalWorld> w;
+    if (info) {
+      pb::survival::WorldInfo in = *info;
+      in.game = PB_VERSION;
+      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in);
+      w->startNew();
+      if (demo) giveDemoKit(*w, rules, lib);
+      if (!pb::paths::ensureDir(dir) || !w->save(dir, e)) {
+        menu.setError("Couldn't make the world folder: " + e);
+        return false;
+      }
+    } else {
+      pb::survival::WorldInfo in;
+      double t = 0;
+      if (!pb::survival::SurvivalWorld::readInfo(dir, in, &t, e)) {
+        menu.setError("That world can't be opened: " + e);
+        return false;
+      }
+      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in);
+      if (!w->load(dir, e)) {
+        menu.setError("That world can't be opened: " + e);
+        return false;
+      }
+    }
+    pb::SurvivalPaths sp{paths.gameRoot, dir, paths.settingsFile};
+    game = std::make_unique<pb::SurvivalGame>(rules, features, renderer, settings, updater, sp, std::move(w));
+    if (scripted) game->setNoInput(true);
+    if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
+    if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
+    if (openInv) game->openInventory();
+    if (openStation && !game->world().stations().empty()) game->openStation(game->world().stations().back().id);
+    settings.lastWorld = pb::u8string(pb::u8path(dir).filename());
+    saveSettingsNow();
+    mode = Mode::Survival;
+    logLine("survival: " + dir);
+    return true;
+  };
+
+  if (creative || !load.empty()) startCreative();
+  else if (!survivalName.empty() && survivalError.empty()) {
+    const std::string dir = pb::u8string(pb::u8path(worldsDir) / pb::u8path(survivalName));
+    std::error_code ec;
+    if (std::filesystem::exists(pb::u8path(dir) / "world.json", ec)) startSurvival(dir, nullptr);
+    else {
+      pb::survival::WorldInfo in;
+      in.name = survivalName;
+      in.gen.seed = seed ? seed : 1;
+      if (!difficulty.empty()) pb::survival::difficultyFromId(difficulty, in.difficulty);
+      startSurvival(dir, &in);
+    }
+  }
 
   int frame = 0;
-  while (!editor.quitRequested() && (frames < 0 || frame < frames)) {
-    const float dt = frames > 0 ? 1.0f / 60.0f : std::min(GetFrameTime(), 0.1f);
-    editor.update(dt);
-    if (frame == clickFrame) editor.clickPlace();
+  bool quit = false;
+  while (!quit && (frames < 0 || frame < frames)) {
+    const float dt = scripted ? 1.0f / 60.0f : std::min(GetFrameTime(), 0.1f);
+    if (mode == Mode::Creative) {
+      editor->update(dt);
+      if (frame == clickFrame) editor->clickPlace();
+    } else if (mode == Mode::Survival) {
+      game->update(dt);
+    }
     if (!shot.empty() && frame == frames - 1) TakeScreenshot(shot.c_str());
     BeginDrawing();
-    editor.draw();
-    EndDrawing();
+    if (mode == Mode::Menu) {
+      ClearBackground(Color{118, 176, 228, 255});
+      rlImGuiBegin();
+      ImGui::GetIO().FontGlobalScale = settings.uiScale;
+      const pb::MainMenu::Action a = menu.draw();
+      rlImGuiEnd();
+      EndDrawing();
+      if (a == pb::MainMenu::Action::Quit) quit = true;
+      else if (a == pb::MainMenu::Action::Creative) startCreative();
+      else if (a == pb::MainMenu::Action::NewWorld) startSurvival(menu.worldDir(), &menu.newWorld());
+      else if (a == pb::MainMenu::Action::LoadWorld) startSurvival(menu.worldDir(), nullptr);
+    } else if (mode == Mode::Creative) {
+      editor->draw();
+      EndDrawing();
+      if (editor->quitRequested() || editor->exitToMenu()) {
+        quit = editor->quitRequested();
+        if (!fresh) editor->shutdown();
+        logLine("parts at exit: " + std::to_string(editor->scene().partCount()));
+        editor.reset();
+        mode = Mode::Menu;
+      }
+    } else {
+      game->draw();
+      EndDrawing();
+      if (WindowShouldClose()) quit = true;
+      if (quit || game->quitRequested() || game->exitToMenu()) {
+        quit = quit || game->quitRequested();
+        game->shutdown();
+        game.reset();
+        saveSettingsNow();
+        menu.refresh();
+        mode = Mode::Menu;
+        if (IsCursorHidden()) EnableCursor();
+      }
+    }
     ++frame;
   }
-  if (!fresh) editor.shutdown();
-  logLine("status: " + editor.status());
-  logLine("parts at exit: " + std::to_string(editor.scene().partCount()));
+  std::size_t parts = 0;
+  if (editor) {
+    if (!fresh) editor->shutdown();
+    parts = editor->scene().partCount();
+    editor.reset();
+  }
+  if (game) {
+    parts = game->world().scene().partCount();
+    game->shutdown();
+    game.reset();
+  }
   renderer.shutdown();
   rlImGuiShutdown();
   CloseWindow();
   if (g_log) std::fclose(g_log);
-  std::printf("ok: %d frames, %zu parts\n", frame, editor.scene().partCount());
+  std::printf("ok: %d frames, %zu parts\n", frame, parts);
   return 0;
 }

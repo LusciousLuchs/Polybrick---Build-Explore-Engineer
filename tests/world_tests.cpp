@@ -7,6 +7,7 @@
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
 #include "world/Terrain.hpp"
+#include "world/TerrainMesher.hpp"
 #include "world/WorldGen.hpp"
 
 using namespace pb;
@@ -263,6 +264,64 @@ static void testBuildingOnTerrain() {
   CHECK(rh.point.y >= double(h * 4) - 1e-6);
 }
 
+// Area of upward faces in a mesh list, in square metres.
+static double upArea(const std::vector<MeshArrays>& ms) {
+  double a = 0;
+  for (const auto& m : ms)
+    for (std::size_t i = 0; i + 8 < m.pos.size(); i += 9) {
+      if (m.nrm[i + 1] < 0.5f) continue;
+      const double ax = m.pos[i + 3] - m.pos[i], az = m.pos[i + 5] - m.pos[i + 2];
+      const double bx = m.pos[i + 6] - m.pos[i], bz = m.pos[i + 8] - m.pos[i + 2];
+      a += std::abs(ax * bz - az * bx) * 0.5;
+    }
+  return a;
+}
+
+static void testMesher() {
+  WorldSettings s;
+  s.seed = 4;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  std::int64_t x, z;
+  g.findSpawn(x, z);
+  const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
+  const double chunkArea = double(kChunkCells * kChunkCells) * kCellM * kCellM;
+  for (int lod = 0; lod <= 2; ++lod) {
+    ChunkMesh m;
+    meshChunk(t, cx, cz, lod, snapshotEdits(t, cx, cz), m);
+    // The tops cover the chunk exactly once (no overhangs here).
+    CHECK(std::abs(upArea(m.top) - chunkArea) < 1e-3);
+    CHECK(m.triangles() > 0);
+    // Winding faces outward: the cross product of each triangle agrees with its normal.
+    bool wound = true;
+    for (const auto& ms : {m.top, m.side})
+      for (const auto& a : ms)
+        for (std::size_t i = 0; i + 8 < a.pos.size(); i += 9) {
+          const float ux = a.pos[i + 3] - a.pos[i], uy = a.pos[i + 4] - a.pos[i + 1], uz = a.pos[i + 5] - a.pos[i + 2];
+          const float vx = a.pos[i + 6] - a.pos[i], vy = a.pos[i + 7] - a.pos[i + 1], vz = a.pos[i + 8] - a.pos[i + 2];
+          const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+          if (nx * a.nrm[i] + ny * a.nrm[i + 1] + nz * a.nrm[i + 2] <= 0) wound = false;
+        }
+    CHECK(wound);
+    std::printf("lod %d: %zu triangles\n", lod, m.triangles());
+  }
+  // Dig a pit and tunnel under the surface: the tops still cover the chunk, and the pit shows walls.
+  ChunkMesh before;
+  meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), before);
+  const std::int64_t mx = cx * kChunkCells + 10, mz = cz * kChunkCells + 10;
+  const std::int64_t h = t.surfaceY(mx, mz);
+  for (std::int64_t y = h - 4; y < h; ++y) t.setCell(mx, y, mz, Mat::Air);
+  t.setCell(mx + 1, h - 3, mz, Mat::Air);  // a side tunnel: leaves an overhang
+  ChunkMesh after;
+  meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), after);
+  std::size_t sidesBefore = 0, sidesAfter = 0;
+  for (const auto& a : before.side) sidesBefore += a.triangles();
+  for (const auto& a : after.side) sidesAfter += a.triangles();
+  CHECK(sidesAfter > sidesBefore);
+  // The overhang adds one extra top (the tunnel floor) under the column above it.
+  CHECK(std::abs(upArea(after.top) - (chunkArea + kCellM * kCellM)) < 1e-3);
+}
+
 int main() {
   std::string errors;
   if (!g_lib.loadPack("data", errors) || !g_features.load("data/world/features.json", errors)) {
@@ -276,5 +335,6 @@ int main() {
   testTerrainCells();
   testTerrainAsGround();
   testBuildingOnTerrain();
+  testMesher();
   return testResult();
 }

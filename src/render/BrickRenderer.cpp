@@ -1,6 +1,7 @@
 #include "render/BrickRenderer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <filesystem>
@@ -111,9 +112,18 @@ bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, st
   locFog_ = GetShaderLocation(lit_, "fogColor");
   locFogParam_ = GetShaderLocation(lit_, "fogParam");
   locNLamps_ = GetShaderLocation(lit_, "nLamps");
+  auto arrayLoc = [&](const char* name) {
+    int l = GetShaderLocation(lit_, name);
+    if (l < 0) l = GetShaderLocation(lit_, (std::string(name) + "[0]").c_str());
+    return l;
+  };
+  locLampPos_ = arrayLoc("lampPos");
+  locLampCol_ = arrayLoc("lampCol");
+  locLampDir_ = arrayLoc("lampDir");
 
   mat_ = LoadMaterialDefault();
   mat_.shader = lit_;
+  defaultTex_ = mat_.maps[MATERIAL_MAP_DIFFUSE].texture;
   groundMat_ = LoadMaterialDefault();
   groundMat_.shader = lit_;
   studTex_ = makeStudTexture();
@@ -149,30 +159,47 @@ void BrickRenderer::shutdown() {
   ready_ = false;
 }
 
-void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view) {
+void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view, const Lighting& L) {
   view_ = view;
   camPos_ = cam.position;
   drawCalls_ = triangles_ = 0;
-  ClearBackground(kSky);
+  ClearBackground(L.sky);
   BeginMode3D(cam);
-  const float v[3] = {cam.position.x, cam.position.y, cam.position.z};
-  const float sun[3] = {-0.45f, 0.82f, 0.36f}, sunCol[3] = {1.0f, 0.97f, 0.91f};
-  const float fill[3] = {0.55f, 0.25f, -0.8f}, fillCol[3] = {0.75f, 0.84f, 1.0f};
-  const float sky[3] = {0.74f, 0.80f, 0.90f}, gnd[3] = {0.46f, 0.44f, 0.40f};
-  const float fogC[3] = {kSky.r / 255.f, kSky.g / 255.f, kSky.b / 255.f};
+  auto v3 = [](Vector3 v) { return std::array<float, 3>{v.x, v.y, v.z}; };
+  const auto v = v3(cam.position), sun = v3(L.sunDir), sunCol = v3(L.sunCol), fill = v3(L.fillDir),
+             fillCol = v3(L.fillCol), sky = v3(L.ambSky), gnd = v3(L.ambGround);
+  const float fogC[3] = {L.sky.r / 255.f, L.sky.g / 255.f, L.sky.b / 255.f};
   const float fogStart = view.viewDistance * 0.35f;
   const float fog[3] = {fogStart, view.viewDistance - fogStart, 1.0f};
-  const int lamps = 0;
-  SetShaderValue(lit_, locView_, v, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locLight_, sun, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locLightCol_, sunCol, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locFill_, fill, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locFillCol_, fillCol, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locAmbSky_, sky, SHADER_UNIFORM_VEC3);
-  SetShaderValue(lit_, locAmbGround_, gnd, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locView_, v.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locLight_, sun.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locLightCol_, sunCol.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFill_, fill.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFillCol_, fillCol.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locAmbSky_, sky.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locAmbGround_, gnd.data(), SHADER_UNIFORM_VEC3);
   SetShaderValue(lit_, locFog_, fogC, SHADER_UNIFORM_VEC3);
   SetShaderValue(lit_, locFogParam_, fog, SHADER_UNIFORM_VEC3);
+  const int lamps = (locLampPos_ >= 0 && locLampCol_ >= 0 && locLampDir_ >= 0) ? int(std::min<std::size_t>(L.lamps.size(), 16)) : 0;
+  if (lamps > 0) {
+    float pos[16 * 4], col[16 * 4], dir[16 * 4];
+    for (int i = 0; i < lamps; ++i) {
+      const Lamp& l = L.lamps[std::size_t(i)];
+      pos[i * 4] = l.pos.x; pos[i * 4 + 1] = l.pos.y; pos[i * 4 + 2] = l.pos.z; pos[i * 4 + 3] = l.reach;
+      col[i * 4] = l.color.x; col[i * 4 + 1] = l.color.y; col[i * 4 + 2] = l.color.z; col[i * 4 + 3] = 1;
+      dir[i * 4] = 0; dir[i * 4 + 1] = -1; dir[i * 4 + 2] = 0; dir[i * 4 + 3] = -2;  // all directions
+    }
+    SetShaderValueV(lit_, locLampPos_, pos, SHADER_UNIFORM_VEC4, lamps);
+    SetShaderValueV(lit_, locLampCol_, col, SHADER_UNIFORM_VEC4, lamps);
+    SetShaderValueV(lit_, locLampDir_, dir, SHADER_UNIFORM_VEC4, lamps);
+  }
   SetShaderValue(lit_, locNLamps_, &lamps, SHADER_UNIFORM_INT);
+}
+
+void BrickRenderer::drawMesh(const Mesh& m, Matrix t, Color c, float spec, const Texture2D* tex) {
+  if (tex) mat_.maps[MATERIAL_MAP_DIFFUSE].texture = *tex;
+  drawMeshAt(m, t, c, spec);
+  if (tex) mat_.maps[MATERIAL_MAP_DIFFUSE].texture = defaultTex_;
 }
 
 void BrickRenderer::end() { EndMode3D(); }

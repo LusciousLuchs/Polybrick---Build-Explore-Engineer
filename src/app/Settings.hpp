@@ -12,6 +12,7 @@ struct Settings {
   float panSpeed = 1.0f;         // middle mouse button and WASD
   float zoomSpeed = 1.0f;        // mouse wheel
   bool invertY = false;          // invert vertical camera turning
+  float mouseSensitivity = 1.0f; // looking around in survival (first person)
 
   // Display
   int windowWidth = 1600;
@@ -23,6 +24,11 @@ struct Settings {
   float detailDistance = 25.0f;  // metres: parts nearer than this use their detailed model
   float viewDistance = 400.0f;   // metres: fog reaches full strength here
   float uiScale = 1.0f;
+
+  float terrainDistance = 200.0f; // metres: how far survival terrain is drawn
+
+  // Survival
+  std::string lastWorld;         // folder name of the world "Continue" opens
 
   // Building
   int autosaveMinutes = 2;       // 0 = off

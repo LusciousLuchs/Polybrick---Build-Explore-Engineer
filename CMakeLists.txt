@@ -36,7 +36,7 @@ add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
 target_link_libraries(pb_net PUBLIC pb_core)
 
 # pb_world: world generation and terrain (the ground of survival worlds). No rendering.
-add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Terrain.cpp)
+add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Terrain.cpp src/world/TerrainMesher.cpp)
 target_link_libraries(pb_world PUBLIC pb_core)
 
 # pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
@@ -58,6 +58,11 @@ if(WIN32 AND TARGET foundry_imgui)
     src/app/main.cpp
     src/editor/Editor.cpp
     src/render/BrickRenderer.cpp
+    src/render/TerrainRenderer.cpp
+    src/render/NatureRenderer.cpp
+    src/app/SettingsWindow.cpp
+    src/game/SurvivalGame.cpp
+    src/game/MainMenu.cpp
     packaging/polybrick.rc)
   enable_language(RC)
   string(REGEX MATCH "^([0-9]+)\\.([0-9]+)\\.([0-9]+)" _pbv "${PB_VERSION}")
@@ -68,7 +73,7 @@ if(WIN32 AND TARGET foundry_imgui)
   set_source_files_properties(packaging/polybrick.rc PROPERTIES INCLUDE_DIRECTORIES ${CMAKE_CURRENT_BINARY_DIR})
   target_include_directories(polybrick PRIVATE external/foundry/examples)
   target_compile_definitions(polybrick PRIVATE PB_VERSION="${PB_VERSION}")
-  target_link_libraries(polybrick PRIVATE pb_editor foundry_imgui foundry_scene)
+  target_link_libraries(polybrick PRIVATE pb_survival pb_editor foundry_imgui foundry_scene)
   if(MINGW)
     target_link_options(polybrick PRIVATE -static -mwindows)
   endif()

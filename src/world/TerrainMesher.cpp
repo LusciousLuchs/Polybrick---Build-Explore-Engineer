@@ -1,0 +1,279 @@
+#include "world/TerrainMesher.hpp"
+
+#include <algorithm>
+#include <array>
+#include <bitset>
+#include <cmath>
+#include <map>
+
+namespace pb::world {
+
+namespace {
+
+constexpr std::int32_t kBottom = -100000;  // "solid all the way down"
+
+// A column's solid cells as intervals [lo, hi), lowest first, and its materials.
+struct ColumnRuns {
+  Column col;
+  std::array<std::pair<std::int32_t, std::int32_t>, 8> runs{};
+  int n = 0;
+  const std::vector<std::pair<std::int32_t, Mat>>* edits = nullptr;
+
+  Mat mat(std::int32_t y) const {
+    if (edits)
+      for (auto& [ey, m] : *edits)
+        if (ey == y) return m;
+    return col.materialAt(y);
+  }
+  std::int32_t top() const { return n ? runs[std::size_t(n - 1)].second : kBottom; }
+};
+
+void buildRuns(ColumnRuns& c) {
+  c.n = 1;
+  c.runs[0] = {kBottom, c.col.height};
+  if (!c.edits || c.edits->empty()) return;
+  // Apply the edits in height order: carve out air, add solid cells, then merge neighbours.
+  std::vector<std::pair<std::int32_t, Mat>> e(*c.edits);
+  std::sort(e.begin(), e.end(), [](auto& a, auto& b) { return a.first < b.first; });
+  std::vector<std::pair<std::int32_t, std::int32_t>> r{{kBottom, c.col.height}};
+  for (auto& [y, m] : e) {
+    std::vector<std::pair<std::int32_t, std::int32_t>> next;
+    bool inside = false;
+    for (auto& iv : r) {
+      if (y >= iv.first && y < iv.second) {
+        inside = true;
+        if (m == Mat::Air) {
+          if (iv.first < y) next.push_back({iv.first, y});
+          if (y + 1 < iv.second) next.push_back({y + 1, iv.second});
+          continue;
+        }
+      }
+      next.push_back(iv);
+    }
+    if (!inside && m != Mat::Air) next.push_back({y, y + 1});
+    std::sort(next.begin(), next.end());
+    r.clear();
+    for (auto& iv : next) {
+      if (!r.empty() && r.back().second >= iv.first) r.back().second = std::max(r.back().second, iv.second);
+      else r.push_back(iv);
+    }
+  }
+  // Keep the topmost few (anything deeper is buried out of sight).
+  const std::size_t keep = std::min<std::size_t>(r.size(), c.runs.size());
+  c.n = int(keep);
+  for (std::size_t i = 0; i < keep; ++i) c.runs[i] = r[r.size() - keep + i];
+}
+
+struct Builder {
+  ChunkMesh& out;
+  float minY = 1e9f, maxY = -1e9f;
+
+  // A quad with corners in order around its edge; flipped if needed so it faces along `n`.
+  void quad(MeshArrays& m, const float (&p)[4][3], const float (&t)[4][2], const float (&n)[3]) {
+    const float ax = p[1][0] - p[0][0], ay = p[1][1] - p[0][1], az = p[1][2] - p[0][2];
+    const float bx = p[2][0] - p[0][0], by = p[2][1] - p[0][1], bz = p[2][2] - p[0][2];
+    const float cx = ay * bz - az * by, cy = az * bx - ax * bz, cz = ax * by - ay * bx;
+    const bool flip = cx * n[0] + cy * n[1] + cz * n[2] < 0;
+    static const int kOrder[2][6] = {{0, 1, 2, 0, 2, 3}, {0, 2, 1, 0, 3, 2}};
+    for (int i : kOrder[flip ? 1 : 0]) {
+      m.pos.insert(m.pos.end(), {p[i][0], p[i][1], p[i][2]});
+      m.nrm.insert(m.nrm.end(), {n[0], n[1], n[2]});
+      m.uv.insert(m.uv.end(), {t[i][0], t[i][1]});
+      minY = std::min(minY, p[i][1]);
+      maxY = std::max(maxY, p[i][1]);
+    }
+  }
+
+  // Horizontal face at plate height y over cells [x0, x1) x [z0, z1).
+  void flat(MeshArrays& m, double x0, double x1, double z0, double z1, std::int32_t y, bool up) {
+    const float X0 = float(x0 * kCellM), X1 = float(x1 * kCellM), Z0 = float(z0 * kCellM), Z1 = float(z1 * kCellM);
+    const float Y = float(y * kPlateM);
+    const float p[4][3] = {{X0, Y, Z0}, {X0, Y, Z1}, {X1, Y, Z1}, {X1, Y, Z0}};
+    const float t[4][2] = {{float(x0), float(z0)}, {float(x0), float(z1)}, {float(x1), float(z1)}, {float(x1), float(z0)}};
+    const float n[3] = {0, up ? 1.0f : -1.0f, 0};
+    quad(m, p, t, n);
+  }
+
+  // Vertical face on the side of a column, from plate y0 up to y1. `dir`: 0 +x, 1 -x, 2 +z, 3 -z.
+  void wall(MeshArrays& m, double x0, double x1, double z0, double z1, int dir, std::int32_t y0, std::int32_t y1) {
+    const float Y0 = float(y0 * kPlateM), Y1 = float(y1 * kPlateM);
+    float p[4][3], n[3] = {0, 0, 0};
+    float u0, u1;
+    if (dir < 2) {
+      const float X = float((dir == 0 ? x1 : x0) * kCellM);
+      const float Z0 = float(z0 * kCellM), Z1 = float(z1 * kCellM);
+      const float q[4][3] = {{X, Y0, Z0}, {X, Y1, Z0}, {X, Y1, Z1}, {X, Y0, Z1}};
+      std::copy(&q[0][0], &q[0][0] + 12, &p[0][0]);
+      n[0] = dir == 0 ? 1.0f : -1.0f;
+      u0 = float(z0);
+      u1 = float(z1);
+    } else {
+      const float Z = float((dir == 2 ? z1 : z0) * kCellM);
+      const float X0 = float(x0 * kCellM), X1 = float(x1 * kCellM);
+      const float q[4][3] = {{X0, Y0, Z}, {X0, Y1, Z}, {X1, Y1, Z}, {X1, Y0, Z}};
+      std::copy(&q[0][0], &q[0][0] + 12, &p[0][0]);
+      n[2] = dir == 2 ? 1.0f : -1.0f;
+      u0 = float(x0);
+      u1 = float(x1);
+    }
+    const float t[4][2] = {{u0, float(y0)}, {u0, float(y1)}, {u1, float(y1)}, {u1, float(y0)}};
+    quad(m, p, t, n);
+  }
+};
+
+}  // namespace
+
+std::size_t ChunkMesh::triangles() const {
+  std::size_t n = 0;
+  for (const auto& m : top) n += m.triangles();
+  for (const auto& m : side) n += m.triangles();
+  return n;
+}
+
+EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
+  EditSnapshot s;
+  for (std::int64_t dx = -1; dx <= 1; ++dx)
+    for (std::int64_t dz = -1; dz <= 1; ++dz) {
+      auto it = t.edits().find(chunkKey(cx + dx, cz + dz));
+      if (it == t.edits().end()) continue;
+      for (auto& [k, m] : it->second) {
+        const CellPos c = cellFromKey(k);
+        s.columns[EditSnapshot::key(c.x, c.z)].push_back({std::int32_t(c.y), m});
+      }
+    }
+  return s;
+}
+
+void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out) {
+  lod = std::clamp(lod, 0, 2);
+  const int S = 1 << lod;               // cells per block
+  const int N = kChunkCells / S;        // blocks per chunk side
+  out.cx = cx;
+  out.cz = cz;
+  out.lod = lod;
+  out.top.assign(kMatCount, {});
+  out.side.assign(kMatCount, {});
+  Builder b{out};
+
+  // Columns for the chunk plus a one-block border (for the sides at the chunk's edge).
+  const int W = N + 2;
+  std::vector<ColumnRuns> cols(std::size_t(W * W));
+  std::shared_ptr<const ChunkColumns> own = lod == 0 ? t.chunk(cx, cz) : nullptr;
+  for (int bz = -1; bz <= N; ++bz)
+    for (int bx = -1; bx <= N; ++bx) {
+      ColumnRuns& c = cols[std::size_t((bz + 1) * W + (bx + 1))];
+      const std::int64_t x = cx * kChunkCells + std::int64_t(bx) * S + S / 2;
+      const std::int64_t z = cz * kChunkCells + std::int64_t(bz) * S + S / 2;
+      if (lod == 0) {
+        const bool inside = bx >= 0 && bz >= 0 && bx < N && bz < N;
+        c.col = inside ? own->at(bx, bz) : t.column(x, z);
+        auto it = edits.columns.find(EditSnapshot::key(x, z));
+        if (it != edits.columns.end()) c.edits = &it->second;
+      } else {
+        c.col = t.generator().column(x, z);
+      }
+      buildRuns(c);
+    }
+  auto at = [&](int bx, int bz) -> const ColumnRuns& { return cols[std::size_t((bz + 1) * W + (bx + 1))]; };
+
+  // Tops, merged into rectangles of the same height and material.
+  std::map<std::pair<std::int32_t, int>, std::bitset<kChunkCells * kChunkCells>> tops;
+  for (int bz = 0; bz < N; ++bz)
+    for (int bx = 0; bx < N; ++bx) {
+      const ColumnRuns& c = at(bx, bz);
+      for (int i = 0; i < c.n; ++i) {
+        const std::int32_t y = c.runs[std::size_t(i)].second;
+        tops[{y, int(c.mat(y - 1))}].set(std::size_t(bz * N + bx));
+      }
+    }
+  const double ox = double(cx * kChunkCells), oz = double(cz * kChunkCells);
+  for (auto& [key, mask] : tops) {
+    auto bits = mask;
+    MeshArrays& m = out.top[std::size_t(key.second)];
+    for (int bz = 0; bz < N; ++bz)
+      for (int bx = 0; bx < N; ++bx) {
+        if (!bits.test(std::size_t(bz * N + bx))) continue;
+        int w = 1;
+        while (bx + w < N && bits.test(std::size_t(bz * N + bx + w))) ++w;
+        int h = 1;
+        for (;;) {
+          if (bz + h >= N) break;
+          bool row = true;
+          for (int k = 0; k < w && row; ++k) row = bits.test(std::size_t((bz + h) * N + bx + k));
+          if (!row) break;
+          ++h;
+        }
+        for (int j = 0; j < h; ++j)
+          for (int k = 0; k < w; ++k) bits.reset(std::size_t((bz + j) * N + bx + k));
+        b.flat(m, ox + bx * S, ox + (bx + w) * S, oz + bz * S, oz + (bz + h) * S, key.first, true);
+      }
+  }
+
+  // Undersides (overhangs left by digging) and sides.
+  const int dxs[4] = {1, -1, 0, 0}, dzs[4] = {0, 0, 1, -1};
+  for (int bz = 0; bz < N; ++bz)
+    for (int bx = 0; bx < N; ++bx) {
+      const ColumnRuns& c = at(bx, bz);
+      const double x0 = ox + bx * S, x1 = x0 + S, z0 = oz + bz * S, z1 = z0 + S;
+      for (int i = 0; i < c.n; ++i) {
+        const std::int32_t lo = c.runs[std::size_t(i)].first;
+        if (lo > kBottom) b.flat(out.side[std::size_t(c.mat(lo))], x0, x1, z0, z1, lo, false);
+      }
+      for (int d = 0; d < 4; ++d) {
+        const int nx = bx + dxs[d], nz = bz + dzs[d];
+        const ColumnRuns& nb = at(nx, nz);
+        const bool edge = nx < 0 || nz < 0 || nx >= N || nz >= N;
+        // At the chunk's edge, hang the wall a little lower than the neighbour, so chunks drawn at different detail
+        // don't leave cracks between them.
+        const std::int32_t skirt = edge ? 2 * S : 0;
+        for (int i = 0; i < c.n; ++i) {
+          std::int32_t lo = c.runs[std::size_t(i)].first, hi = c.runs[std::size_t(i)].second;
+          // Subtract the neighbour's solid runs from [lo, hi), walking down from the top.
+          std::int32_t y = hi;
+          while (y > lo) {
+            // The neighbour's run that covers y - 1, if any.
+            std::int32_t coverLo = 0;
+            bool covered = false;
+            for (int j = 0; j < nb.n; ++j) {
+              std::int32_t nlo = nb.runs[std::size_t(j)].first, nhi = nb.runs[std::size_t(j)].second;
+              if (j == nb.n - 1) nhi -= skirt;
+              if (y - 1 >= nlo && y - 1 < nhi) {
+                covered = true;
+                coverLo = nlo;
+              }
+            }
+            if (covered) {
+              y = coverLo;
+              continue;
+            }
+            // Exposed from y down to the next neighbour run (or this run's bottom).
+            std::int32_t stop = lo;
+            for (int j = 0; j < nb.n; ++j) {
+              std::int32_t nhi = nb.runs[std::size_t(j)].second;
+              if (j == nb.n - 1) nhi -= skirt;
+              if (nhi < y && nhi > stop) stop = nhi;
+            }
+            stop = std::max(stop, std::max(lo, y - 512));  // never a wall deeper than ~60 m
+            // Split by material, top down.
+            std::int32_t top = y;
+            Mat cur = c.mat(y - 1);
+            for (std::int32_t k = y - 1; k >= stop; --k) {
+              const Mat mk = c.mat(k);
+              if (mk != cur) {
+                b.wall(out.side[std::size_t(cur)], x0, x1, z0, z1, d, k + 1, top);
+                top = k + 1;
+                cur = mk;
+              }
+            }
+            b.wall(out.side[std::size_t(cur)], x0, x1, z0, z1, d, stop, top);
+            y = stop;
+            if (y <= lo) break;
+          }
+        }
+      }
+    }
+  out.minY = b.minY;
+  out.maxY = b.maxY;
+}
+
+}  // namespace pb::world

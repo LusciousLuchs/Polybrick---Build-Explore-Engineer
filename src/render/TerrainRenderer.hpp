@@ -1,0 +1,82 @@
+// Draws survival terrain: chunk meshes built on worker threads (world::meshChunk), uploaded a few per frame, drawn
+// nearest first with three levels of detail; plus the sea.
+#pragma once
+
+#include <atomic>
+#include <condition_variable>
+#include <deque>
+#include <memory>
+#include <mutex>
+#include <thread>
+#include <unordered_map>
+#include <vector>
+
+#include "render/BrickRenderer.hpp"
+#include "world/TerrainMesher.hpp"
+
+namespace pb {
+
+class TerrainRenderer {
+ public:
+  TerrainRenderer() = default;
+  ~TerrainRenderer();
+  TerrainRenderer(const TerrainRenderer&) = delete;
+  TerrainRenderer& operator=(const TerrainRenderer&) = delete;
+
+  void init(const world::Terrain& terrain);
+  void shutdown();
+
+  // Schedules missing and changed chunks around the camera and uploads finished ones. Call once a frame.
+  void update(foundry::compat::Vector3 cam, float distance);
+  void draw(BrickRenderer& r, foundry::compat::Vector3 cam, foundry::compat::Vector3 forward, float distance);
+  void drawWater(BrickRenderer& r, foundry::compat::Vector3 cam, float distance, foundry::compat::Color tint);
+
+  // Are the chunks around a point built (at any detail)? Used to hold the loading screen.
+  bool readyAround(foundry::compat::Vector3 p, int radiusChunks) const;
+  std::size_t chunkCount() const { return chunks_.size(); }
+  std::size_t pending() const;
+  std::size_t lastTriangles() const { return lastTriangles_; }
+
+ private:
+  struct GpuMesh {
+    foundry::compat::Mesh mesh{};
+    int mat = 0;
+    bool top = true;
+  };
+  struct GpuChunk {
+    int lod = -1;
+    std::uint32_t version = 0;
+    float minY = 0, maxY = 0;
+    std::vector<GpuMesh> meshes;
+  };
+  struct Job {
+    std::int64_t cx, cz;
+    int lod;
+    std::uint32_t version;
+    float priority;
+    world::EditSnapshot edits;
+  };
+
+  void worker();
+  void upload(world::ChunkMesh& m);
+  static void freeChunk(GpuChunk& c);
+  int lodFor(float dist) const;
+
+  const world::Terrain* terrain_ = nullptr;
+  foundry::compat::Texture2D topTex_{}, sideTex_{};
+  foundry::compat::Mesh water_{};
+  std::unordered_map<std::uint64_t, GpuChunk> chunks_;
+  std::unordered_map<std::uint64_t, std::pair<int, std::uint32_t>> scheduled_;  // what's queued or being built
+
+  mutable std::mutex mu_;
+  std::condition_variable cv_;
+  std::vector<Job> jobs_;
+  std::deque<world::ChunkMesh> done_;
+  std::vector<std::thread> threads_;
+  std::atomic<bool> stop_{false};
+  std::atomic<int> busy_{0};
+  std::size_t lastTriangles_ = 0;
+  bool ready_ = false;
+};
+
+}  // namespace pb

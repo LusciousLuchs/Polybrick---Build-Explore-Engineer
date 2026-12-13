@@ -21,6 +21,8 @@ void clampSettings(Settings& s) {
   s.detailDistance = std::clamp(s.detailDistance, 5.0f, 200.0f);
   s.viewDistance = std::clamp(s.viewDistance, 50.0f, 2000.0f);
   s.uiScale = std::clamp(s.uiScale, 0.75f, 2.5f);
+  s.mouseSensitivity = std::clamp(s.mouseSensitivity, 0.1f, 5.0f);
+  s.terrainDistance = std::clamp(s.terrainDistance, 64.0f, 480.0f);
   s.autosaveMinutes = std::clamp(s.autosaveMinutes, 0, 60);
   if (s.bloodEffects != "off" && s.bloodEffects != "stylized" && s.bloodEffects != "full") s.bloodEffects = "stylized";
   if (s.playerName.empty()) s.playerName = "Player";
@@ -42,6 +44,9 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   f("panSpeed", out.panSpeed);
   f("zoomSpeed", out.zoomSpeed);
   b("invertY", out.invertY);
+  f("mouseSensitivity", out.mouseSensitivity);
+  f("terrainDistance", out.terrainDistance);
+  s("lastWorld", out.lastWorld);
   i("windowWidth", out.windowWidth);
   i("windowHeight", out.windowHeight);
   b("fullscreen", out.fullscreen);
@@ -68,6 +73,9 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("panSpeed", double(s.panSpeed));
   kv("zoomSpeed", double(s.zoomSpeed));
   kv("invertY", s.invertY);
+  kv("mouseSensitivity", double(s.mouseSensitivity));
+  kv("terrainDistance", double(s.terrainDistance));
+  kv("lastWorld", std::string_view(s.lastWorld));
   kv("windowWidth", s.windowWidth);
   kv("windowHeight", s.windowHeight);
   kv("fullscreen", s.fullscreen);

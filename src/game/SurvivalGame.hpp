@@ -1,0 +1,158 @@
+// Survival mode: you, in first person, in a generated world. Walk, gather, dig, craft at workstations, build with the
+// parts you made, and keep yourself fed, watered and warm. The rules live in survival::SurvivalWorld; this class is
+// input, camera, physics, drawing and the interface.
+#pragma once
+
+#include <deque>
+#include <memory>
+#include <string>
+#include <unordered_map>
+#include <vector>
+
+#include "app/Settings.hpp"
+#include "app/Updater.hpp"
+#include "compat/raylib.hpp"
+#include "editor/Placer.hpp"
+#include "render/BrickRenderer.hpp"
+#include "render/NatureRenderer.hpp"
+#include "render/TerrainRenderer.hpp"
+#include "survival/SurvivalWorld.hpp"
+
+namespace pb {
+
+struct SurvivalPaths {
+  std::string gameRoot, worldDir, settingsFile;
+};
+
+class SurvivalGame {
+ public:
+  SurvivalGame(const survival::Rules& rules, const world::FeatureLibrary& features, BrickRenderer& renderer,
+               Settings& settings, Updater& updater, SurvivalPaths paths, std::unique_ptr<survival::SurvivalWorld> world);
+  ~SurvivalGame();
+  SurvivalGame(const SurvivalGame&) = delete;
+  SurvivalGame& operator=(const SurvivalGame&) = delete;
+
+  void update(float dt);
+  void draw();
+  bool exitToMenu() const { return exitToMenu_; }
+  bool quitRequested() const { return quit_; }
+  bool save(std::string* error = nullptr);  // the world, to its folder
+  void shutdown();                          // saves and releases the GPU
+
+  // ---- Test hooks ----
+  survival::SurvivalWorld& world() { return *world_; }
+  void setLook(float yaw, float pitch) { yaw_ = yaw; pitch_ = pitch; }
+  void setTimeOfDay(float t);
+  void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
+  void openInventory() { showInventory_ = true; }
+  void openStation(std::uint32_t id) { stationWindow_ = id; }
+  bool loading() const { return loading_; }
+
+ private:
+  enum class TargetKind { None, Terrain, Part, Station, Feature, Water };
+  struct Target {
+    TargetKind kind = TargetKind::None;
+    world::CellPos cell;        // terrain
+    Dir face = Dir::PosY;       // terrain
+    PartId part = 0;
+    std::uint32_t station = 0;
+    world::Feature feature;
+    double distance = 0;        // metres
+    DVec3 point;                // metres
+  };
+
+  // Frame steps
+  void updateLook(float dt);
+  void updateMovement(float dt);
+  void updateTarget();
+  void updateActions(float dt);
+  void updateFeatures();
+  void say(std::string s, bool bad = false);
+
+  // Physics
+  bool solidBox(DVec3 lo, DVec3 hi, double* topOut = nullptr) const;
+  bool inWater(DVec3 p) const;
+
+  // Drawing
+  foundry::compat::Camera3D camera() const;
+  DVec3 eye() const;
+  DVec3 forward() const;
+  Lighting lighting() const;
+  void drawWorld();
+  void drawHud();
+  void drawHotbar();
+  void drawNeeds();
+  void drawMessages();
+  void drawInventory();
+  void drawStationWindow();
+  void drawPause();
+  void drawDeath();
+  void drawLoading();
+  void drawHelp();
+  void drawStats();
+  bool processRow(std::uint32_t owner, survival::ProcessIndex p, int id);
+  void drawQueue(std::uint32_t owner);
+  void itemSwatch(survival::ItemIndex item, float size);
+  std::string itemLabel(survival::ItemIndex item) const;
+
+  // Building
+  void selectPart(PartIndex p, MaterialIndex m);
+  bool stationGhost(world::CellPos& cell) const;
+
+  const survival::Rules& rules_;
+  const world::FeatureLibrary& features_;
+  BrickRenderer& r_;
+  Settings& settings_;
+  Updater& updater_;
+  SurvivalPaths paths_;
+  std::unique_ptr<survival::SurvivalWorld> world_;
+  TerrainRenderer terrain_;
+  NatureRenderer nature_;
+
+  // Camera and body
+  float yaw_ = 0, pitch_ = 0;
+  DVec3 vel_;
+  bool grounded_ = false, swimming_ = false, sprinting_ = false;
+  float bob_ = 0;
+
+  // Features near the player, by chunk
+  std::unordered_map<std::uint64_t, std::vector<world::Feature>> featureCache_;
+  float featureRefresh_ = 0;
+
+  // Aim and work
+  Target target_;
+  float work_ = 0, workNeeded_ = 0;
+  std::string workKey_;
+  std::string targetText_, targetWhy_;
+
+  // Building mode
+  bool buildMode_ = false;
+  PartIndex buildPart_ = kNoPart;
+  MaterialIndex buildMaterial_ = 0;
+  HeldGroup held_;
+  PlacementTry ghost_;
+  int leadCycle_ = 0;
+  int stationRot_ = 0;
+
+  // Interface
+  bool showInventory_ = false, showHelp_ = false, showStats_ = false, paused_ = false, showSettings_ = false,
+       settingsChanged_ = false;
+  std::uint32_t stationWindow_ = 0;
+  int heldSlot_ = -1;                 // inventory slot picked up for moving
+  int partMaterialTab_ = 0;
+  char partSearch_[48] = "";
+  struct Message {
+    std::string text;
+    float age = 0;
+    bool bad = false;
+  };
+  std::deque<Message> messages_;
+
+  bool loading_ = true;
+  float loadTime_ = 0;
+  float autosave_ = 0;
+  bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false;
+  float frameTime_ = 0;
+};
+
+}  // namespace pb

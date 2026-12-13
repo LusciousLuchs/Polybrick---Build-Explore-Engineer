@@ -6,7 +6,7 @@
       "models": [{"mesh": "art/nature/models/tree_broadleaf_trunk.obj", "color": [112, 78, 52]},
                  {"mesh": "art/nature/models/tree_broadleaf_leaves.obj", "color": [74, 132, 58]}],
       "scaleMin": 0.8, "scaleMax": 1.25, "radius": 0.3, "height": 5.5,
-      "density": {"temperate_forest": 5.0, "grasslands": 0.35, "swamp": 1.2, "tropical_coast": 0.2},
+      "density": {"temperate_forest": 3.0, "grasslands": 0.35, "swamp": 1.2, "tropical_coast": 0.2},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 6,
                   "drops": [{"item": "pb:log", "min": 3, "max": 5}, {"item": "pb:stick", "min": 1, "max": 3},
                             {"item": "pb:leaves", "min": 2, "max": 4}]}
@@ -16,7 +16,7 @@
       "models": [{"mesh": "art/nature/models/tree_conifer_trunk.obj", "color": [96, 66, 46]},
                  {"mesh": "art/nature/models/tree_conifer_leaves.obj", "color": [46, 96, 64]}],
       "scaleMin": 0.8, "scaleMax": 1.4, "radius": 0.3, "height": 6.5,
-      "density": {"taiga": 6.0, "mountains": 0.9, "tundra": 0.15, "temperate_forest": 0.8},
+      "density": {"taiga": 3.5, "mountains": 0.9, "tundra": 0.15, "temperate_forest": 0.8},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 8,
                   "drops": [{"item": "pb:log", "min": 3, "max": 6}, {"item": "pb:stick", "min": 1, "max": 2},
                             {"item": "pb:resin", "min": 0, "max": 2}]}
@@ -26,7 +26,7 @@
       "models": [{"mesh": "art/nature/models/tree_jungle_trunk.obj", "color": [104, 84, 60]},
                  {"mesh": "art/nature/models/tree_jungle_leaves.obj", "color": [40, 118, 54]}],
       "scaleMin": 0.9, "scaleMax": 1.4, "radius": 0.35, "height": 7.5,
-      "density": {"jungle": 5.5},
+      "density": {"jungle": 3.5},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 12, "regrowDays": 6,
                   "drops": [{"item": "pb:log", "min": 4, "max": 6}, {"item": "pb:stick", "min": 1, "max": 3},
                             {"item": "pb:leaves", "min": 2, "max": 4}]}
@@ -46,7 +46,7 @@
       "models": [{"mesh": "art/nature/models/tree_acacia_trunk.obj", "color": [118, 88, 60]},
                  {"mesh": "art/nature/models/tree_acacia_leaves.obj", "color": [116, 140, 62]}],
       "scaleMin": 0.85, "scaleMax": 1.25, "radius": 0.3, "height": 4.5,
-      "density": {"savannah": 0.9, "badlands": 0.08},
+      "density": {"savannah": 0.15, "badlands": 0.08},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 9, "regrowDays": 8,
                   "drops": [{"item": "pb:log", "min": 2, "max": 4}, {"item": "pb:stick", "min": 1, "max": 3}]}
     },
