@@ -1,0 +1,279 @@
+#include "render/BrickRenderer.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <cstring>
+#include <filesystem>
+
+#include "LitShader.hpp"
+#include "core/util/Utf8Path.hpp"
+#include "scene/Obj.hpp"
+
+using namespace foundry::compat;
+
+namespace pb {
+
+namespace {
+
+constexpr Color kSky{186, 212, 236, 255};
+constexpr float kGroundHalf = 600.0f;  // metres
+constexpr float kAbsSpec = 0.45f;
+
+Mesh meshFromObj(const foundry::scene::ObjMesh& o) {
+  Mesh m{};
+  m.vertexCount = int(o.positions.size() / 3);
+  m.triangleCount = m.vertexCount / 3;
+  const unsigned bytes = unsigned(o.positions.size() * sizeof(float));
+  m.vertices = static_cast<float*>(MemAlloc(bytes));
+  m.normals = static_cast<float*>(MemAlloc(bytes));
+  m.texcoords = static_cast<float*>(MemAlloc(unsigned(m.vertexCount * 2 * sizeof(float))));
+  std::memcpy(m.vertices, o.positions.data(), bytes);
+  if (o.normals.size() == o.positions.size()) std::memcpy(m.normals, o.normals.data(), bytes);
+  UploadMesh(&m, false);
+  return m;
+}
+
+bool loadMesh(const std::string& root, const std::string& rel, Mesh& out, std::string& errors) {
+  if (rel.empty()) return false;
+  foundry::scene::ObjMesh obj;
+  std::string err;
+  std::string path = u8string(u8path(root) / u8path(rel));
+  if (!foundry::scene::loadObj(path, obj, err) || obj.positions.empty()) {
+    errors += rel + ": " + (err.empty() ? "empty mesh" : err) + "\n";
+    return false;
+  }
+  out = meshFromObj(obj);
+  return true;
+}
+
+// One stud of the ground, tiled: a flat plate colour with a raised, lit stud in the middle.
+Texture2D makeStudTexture() {
+  const int N = 64;
+  Image img = GenImageColor(N, N, Color{86, 136, 74, 255});
+  ImageDrawRectangle(&img, 0, 0, N, 1, Color{74, 120, 63, 255});
+  ImageDrawRectangle(&img, 0, 0, 1, N, Color{74, 120, 63, 255});
+  ImageDrawCircle(&img, N / 2 + 2, N / 2 + 2, 19, Color{66, 108, 56, 255});   // shadow side
+  ImageDrawCircle(&img, N / 2, N / 2, 19, Color{98, 152, 84, 255});           // stud side
+  ImageDrawCircle(&img, N / 2 - 1, N / 2 - 1, 16, Color{104, 160, 89, 255});  // stud top
+  ImageDrawCircle(&img, N / 2 - 6, N / 2 - 6, 4, Color{122, 176, 106, 255});  // highlight
+  Texture2D t = LoadTextureFromImage(img);
+  UnloadImage(img);
+  GenTextureMipmaps(&t);
+  SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR);
+  SetTextureWrap(t, TEXTURE_WRAP_REPEAT);
+  return t;
+}
+
+Mesh makeGroundMesh() {
+  const float S = kGroundHalf;
+  const float V[6][2] = {{-S, -S}, {S, S}, {S, -S}, {-S, -S}, {-S, S}, {S, S}};
+  Mesh m{};
+  m.vertexCount = 6;
+  m.triangleCount = 2;
+  m.vertices = static_cast<float*>(MemAlloc(18 * sizeof(float)));
+  m.normals = static_cast<float*>(MemAlloc(18 * sizeof(float)));
+  m.texcoords = static_cast<float*>(MemAlloc(12 * sizeof(float)));
+  for (int i = 0; i < 6; ++i) {
+    m.vertices[i * 3] = V[i][0];
+    m.vertices[i * 3 + 2] = V[i][1];
+    m.normals[i * 3 + 1] = 1;
+    m.texcoords[i * 2] = V[i][0] / float(kStudM);  // one stud per texture repeat
+    m.texcoords[i * 2 + 1] = V[i][1] / float(kStudM);
+  }
+  UploadMesh(&m, false);
+  return m;
+}
+
+Color mix(Color a, Color b, float t) {
+  auto l = [t](unsigned char x, unsigned char y) { return (unsigned char)std::lround(x + (y - x) * t); };
+  return {l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), a.a};
+}
+
+}  // namespace
+
+bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, std::string& errors) {
+  lib_ = &lib;
+  lit_ = LoadShaderFromMemory(kLitVS, kLitFS);
+  if (!IsShaderReady(lit_)) {
+    errors += "the lit shader failed to load\n";
+    return false;
+  }
+  lit_.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(lit_, "matModel");
+  lit_.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(lit_, "matNormal");
+  locView_ = GetShaderLocation(lit_, "viewPos");
+  locSpec_ = GetShaderLocation(lit_, "spec");
+  locLight_ = GetShaderLocation(lit_, "lightDir");
+  locLightCol_ = GetShaderLocation(lit_, "lightCol");
+  locFill_ = GetShaderLocation(lit_, "fillDir");
+  locFillCol_ = GetShaderLocation(lit_, "fillCol");
+  locAmbSky_ = GetShaderLocation(lit_, "ambSky");
+  locAmbGround_ = GetShaderLocation(lit_, "ambGround");
+  locFog_ = GetShaderLocation(lit_, "fogColor");
+  locFogParam_ = GetShaderLocation(lit_, "fogParam");
+  locNLamps_ = GetShaderLocation(lit_, "nLamps");
+
+  mat_ = LoadMaterialDefault();
+  mat_.shader = lit_;
+  groundMat_ = LoadMaterialDefault();
+  groundMat_.shader = lit_;
+  studTex_ = makeStudTexture();
+  groundMat_.maps[MATERIAL_MAP_DIFFUSE].texture = studTex_;
+  ground_ = makeGroundMesh();
+  box_ = GenMeshCube(1, 1, 1);
+  UploadMesh(&box_, false);
+
+  meshes_.assign(lib.partCount(), {});
+  for (std::size_t i = 0; i < lib.partCount(); ++i) {
+    const PartDef& d = lib.part(PartIndex(i));
+    PartMesh& pm = meshes_[i];
+    pm.hasNear = loadMesh(gameRoot, d.mesh, pm.near, errors);
+    pm.hasFar = loadMesh(gameRoot, d.meshFar, pm.far, errors);
+  }
+  ready_ = true;
+  return true;
+}
+
+void BrickRenderer::shutdown() {
+  if (!ready_) return;
+  for (PartMesh& pm : meshes_) {
+    if (pm.hasNear) UnloadMesh(pm.near);
+    if (pm.hasFar) UnloadMesh(pm.far);
+  }
+  meshes_.clear();
+  UnloadMesh(ground_);
+  UnloadMesh(box_);
+  UnloadTexture(studTex_);
+  UnloadMaterial(mat_);
+  UnloadMaterial(groundMat_);
+  UnloadShader(lit_);
+  ready_ = false;
+}
+
+void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view) {
+  view_ = view;
+  camPos_ = cam.position;
+  drawCalls_ = triangles_ = 0;
+  ClearBackground(kSky);
+  BeginMode3D(cam);
+  const float v[3] = {cam.position.x, cam.position.y, cam.position.z};
+  const float sun[3] = {-0.45f, 0.82f, 0.36f}, sunCol[3] = {1.0f, 0.97f, 0.91f};
+  const float fill[3] = {0.55f, 0.25f, -0.8f}, fillCol[3] = {0.75f, 0.84f, 1.0f};
+  const float sky[3] = {0.74f, 0.80f, 0.90f}, gnd[3] = {0.46f, 0.44f, 0.40f};
+  const float fogC[3] = {kSky.r / 255.f, kSky.g / 255.f, kSky.b / 255.f};
+  const float fogStart = view.viewDistance * 0.35f;
+  const float fog[3] = {fogStart, view.viewDistance - fogStart, 1.0f};
+  const int lamps = 0;
+  SetShaderValue(lit_, locView_, v, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locLight_, sun, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locLightCol_, sunCol, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFill_, fill, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFillCol_, fillCol, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locAmbSky_, sky, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locAmbGround_, gnd, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFog_, fogC, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locFogParam_, fog, SHADER_UNIFORM_VEC3);
+  SetShaderValue(lit_, locNLamps_, &lamps, SHADER_UNIFORM_INT);
+}
+
+void BrickRenderer::end() { EndMode3D(); }
+
+void BrickRenderer::drawGround(Vector3 focus) {
+  const float spec = 0.05f;
+  SetShaderValue(lit_, locSpec_, &spec, SHADER_UNIFORM_FLOAT);
+  // Follow the camera in whole studs, so the pattern stays put on the grid.
+  const float s = float(kStudM);
+  const float x = std::floor(focus.x / s) * s, z = std::floor(focus.z / s) * s;
+  if (view_.studGrid) {
+    groundMat_.maps[MATERIAL_MAP_DIFFUSE].color = WHITE;
+    DrawMesh(ground_, groundMat_, MatrixTranslate(x, -0.002f, z));
+  } else {
+    mat_.maps[MATERIAL_MAP_DIFFUSE].color = Color{92, 140, 80, 255};
+    DrawMesh(ground_, mat_, MatrixTranslate(x, -0.002f, z));
+  }
+  ++drawCalls_;
+  triangles_ += 2;
+}
+
+Matrix BrickRenderer::partMatrix(PartIndex def, IVec3 pos, Orientation rot) const {
+  const PartDef& d = lib_->part(def);
+  const float k = float(kTickM);
+  const float cx = float(d.bounds.min.x + d.bounds.max.x) * 0.5f * k;
+  const float cz = float(d.bounds.min.z + d.bounds.max.z) * 0.5f * k;
+  const float by = float(d.bounds.min.y) * k;
+  const IVec3 ax = rot.apply({1, 0, 0}), ay = rot.apply({0, 1, 0}), az = rot.apply({0, 0, 1});
+  Matrix r = MatrixIdentity();
+  r.m0 = float(ax.x); r.m1 = float(ax.y); r.m2 = float(ax.z);
+  r.m4 = float(ay.x); r.m5 = float(ay.y); r.m6 = float(ay.z);
+  r.m8 = float(az.x); r.m9 = float(az.y); r.m10 = float(az.z);
+  const float w = float(kWorldScale);
+  Matrix m = MatrixMultiply(MatrixScale(w, w, w), MatrixTranslate(cx, by, cz));
+  m = MatrixMultiply(m, r);
+  return MatrixMultiply(m, MatrixTranslate(float(pos.x) * k, float(pos.y) * k, float(pos.z) * k));
+}
+
+Color BrickRenderer::colorOf(ColorIndex c, MaterialIndex m) const {
+  Color out{200, 200, 200, 255};
+  if (c < lib_->colorCount()) {
+    const ColorDef& cd = lib_->color(c);
+    out = {cd.r, cd.g, cd.b, 255};
+  }
+  if (m < lib_->materialCount()) out.a = (unsigned char)std::lround(255.0f * lib_->material(m).opacity);
+  return out;
+}
+
+void BrickRenderer::drawMeshAt(const Mesh& m, Matrix t, Color c, float spec) {
+  SetShaderValue(lit_, locSpec_, &spec, SHADER_UNIFORM_FLOAT);
+  mat_.maps[MATERIAL_MAP_DIFFUSE].color = c;
+  DrawMesh(m, mat_, t);
+  ++drawCalls_;
+  triangles_ += std::size_t(m.triangleCount);
+}
+
+void BrickRenderer::drawPart(const PartInstance& p, float alpha, float tint, Color tintColor) {
+  if (p.def >= meshes_.size()) return;
+  const PartMesh& pm = meshes_[p.def];
+  Color c = colorOf(p.color, p.material);
+  if (tint > 0) c = mix(c, tintColor, tint);
+  c.a = (unsigned char)std::lround(c.a * std::clamp(alpha, 0.0f, 1.0f));
+  const Matrix t = partMatrix(p.def, p.pos, p.rot);
+  const float dx = t.m12 - camPos_.x, dy = t.m13 - camPos_.y, dz = t.m14 - camPos_.z;
+  const bool near = dx * dx + dy * dy + dz * dz < view_.detailDistance * view_.detailDistance;
+  if (pm.hasNear && (near || !pm.hasFar)) return drawMeshAt(pm.near, t, c, kAbsSpec);
+  if (pm.hasFar) return drawMeshAt(pm.far, t, c, kAbsSpec);
+  // No mesh: a box the size of the part.
+  const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos);
+  const float k = float(kTickM);
+  const IVec3 s = b.size();
+  Matrix box = MatrixMultiply(MatrixScale(float(s.x) * k, float(s.y) * k, float(s.z) * k),
+                              MatrixTranslate(float(b.min.x + b.max.x) * 0.5f * k, float(b.min.y + b.max.y) * 0.5f * k,
+                                              float(b.min.z + b.max.z) * 0.5f * k));
+  drawMeshAt(box_, box, c, kAbsSpec);
+}
+
+void BrickRenderer::drawScene(const Scene& scene, const std::vector<PartId>& hidden,
+                              const std::vector<PartId>& highlight, PartId hover) {
+  auto has = [](const std::vector<PartId>& v, PartId id) { return std::binary_search(v.begin(), v.end(), id); };
+  const Color select{255, 196, 40, 255}, hoverC{255, 255, 255, 255};
+  // Opaque parts first, then see-through ones, so the blend sees what is behind them.
+  for (int pass = 0; pass < 2; ++pass) {
+    if (pass == 1) rlDisableDepthMask();
+    for (const PartInstance& p : scene.parts()) {
+      const bool clear = p.material < lib_->materialCount() && lib_->material(p.material).opacity < 0.999f;
+      if (clear != (pass == 1) || has(hidden, p.id)) continue;
+      if (has(highlight, p.id)) drawPart(p, 1.0f, 0.45f, select);
+      else if (p.id == hover) drawPart(p, 1.0f, 0.18f, hoverC);
+      else drawPart(p);
+    }
+    if (pass == 1) rlEnableDepthMask();
+  }
+}
+
+void BrickRenderer::drawBoxOutline(const TickBox& b, Color c) {
+  const float k = float(kTickM);
+  const IVec3 s = b.size();
+  DrawCubeWires({float(b.min.x + b.max.x) * 0.5f * k, float(b.min.y + b.max.y) * 0.5f * k,
+                 float(b.min.z + b.max.z) * 0.5f * k},
+                float(s.x) * k + 0.01f, float(s.y) * k + 0.01f, float(s.z) * k + 0.01f, c);
+}
+
+}  // namespace pb
