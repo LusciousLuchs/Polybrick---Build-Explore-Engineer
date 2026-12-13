@@ -411,6 +411,25 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   - NPCs have needs, jobs, schedules and a faction. Factions hold relations with players and with each other.
   - Combat is one outcome among several: fleeing, trading, bargaining.
   - Free Roam traffic and townspeople are optional NPCs on the same system.
+- **Combat and hit effects (Phase 6):**
+  - **A hit is an event.** It records attacker, target, point, surface direction, damage and damage type (cut, blunt,
+    bullet). Gameplay only deals with damage. What the hit looks and sounds like is decided by the presentation layer,
+    from the event.
+  - **Effects are data.** Each creature, figure and material names its hit effects: particles, decals, sound, and a
+    short flinch or knockback.
+  - **A "Blood and gore" setting** chooses which effects play:
+
+    | Setting | Creatures and figures | Surfaces |
+    |---|---|---|
+    | Off | Dust and small coloured chips; no red | Scuffs only |
+    | Stylized | Red droplets shaped like tiny round plates that bounce, stack briefly and fade, matching the brick look | Small round splats that fade |
+    | Full | Red spray particles, wound marks on the creature | Blood splats on terrain and builds that fade over about a minute |
+
+  - Parts never get blood baked into their colour. Splats are decals with a lifetime and a cap on how many exist.
+  - **Multiplayer:** hit events are replicated, and each player's own setting decides what they see. The server never
+    sends effects.
+  - **Age rating:** blood changes a game's age rating. Rating boards generally consider everything a player can turn on,
+    not just the default, so the setting gives players a choice but doesn't guarantee a lower rating.
 
 ## 12. Economy, manufacturing and career (planned, Phase 5)
 
@@ -504,7 +523,7 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
 | 1 | GPU-resident, instanced lit mesh drawing with per-instance transform and colour. Today the built-in lit path transforms every vertex on the CPU, about 69 µs for a 2,000-triangle part, which can't draw thousands of bricks. Also: a translucent pass, mesh ray picking helpers, and a JSON parser (in PolyBrick). |
 | 2 | Jolt integration (bodies, compound shapes, constraints, queries), a job system, debug drawing |
 | 3 | Gamepad and wheel input, audio events |
-| 4 | glTF with skins and animation, 64-bit world positions with camera-relative rendering, streaming, cascaded shadows, sky and water, occlusion culling |
+| 4 | glTF with skins and animation, 64-bit world positions with camera-relative rendering, streaming, cascaded shadows, sky and water, occlusion culling, GPU particles and decals (dust, splashes, sparks, and the hit effects in section 11) |
 | 7 | Networking transport and serialization |
 
 ## 18. Content pipeline and testing
@@ -591,3 +610,4 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 3. **Plastic in survival:** crude oil, plant resin, or both?
 4. **Scale:** confirm 1 stud = 0.30 m (a figure about 1.8 m tall).
 5. **Target PC for the 60 fps budgets:** which graphics card and CPU?
+6. **Blood and gore default:** which setting the game starts on (Off, Stylized or Full), and whether Full ships at all. This decides the age rating to plan for.
