@@ -1,0 +1,168 @@
+{
+  "comment": "Natural features scattered by world generation. density: expected count per 100 square metres, per biome id. Meshes come from art/nature (build_nature.py); each model is one colour group of the feature. harvest.tool: hand, axe, pick or shovel; tier 0 stone age, 1 copper, 2 bronze. Drops name items in data/survival/items.json.",
+  "features": [
+    {
+      "id": "tree_broadleaf", "name": "Broadleaf tree",
+      "models": [{"mesh": "art/nature/models/tree_broadleaf_trunk.obj", "color": [112, 78, 52]},
+                 {"mesh": "art/nature/models/tree_broadleaf_leaves.obj", "color": [74, 132, 58]}],
+      "scaleMin": 0.8, "scaleMax": 1.25, "radius": 0.3, "height": 5.5,
+      "density": {"temperate_forest": 5.0, "grasslands": 0.35, "swamp": 1.2, "tropical_coast": 0.2},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 6,
+                  "drops": [{"item": "pb:log", "min": 3, "max": 5}, {"item": "pb:stick", "min": 1, "max": 3},
+                            {"item": "pb:leaves", "min": 2, "max": 4}]}
+    },
+    {
+      "id": "tree_conifer", "name": "Conifer",
+      "models": [{"mesh": "art/nature/models/tree_conifer_trunk.obj", "color": [96, 66, 46]},
+                 {"mesh": "art/nature/models/tree_conifer_leaves.obj", "color": [46, 96, 64]}],
+      "scaleMin": 0.8, "scaleMax": 1.4, "radius": 0.3, "height": 6.5,
+      "density": {"taiga": 6.0, "mountains": 0.9, "tundra": 0.15, "temperate_forest": 0.8},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 8,
+                  "drops": [{"item": "pb:log", "min": 3, "max": 6}, {"item": "pb:stick", "min": 1, "max": 2},
+                            {"item": "pb:resin", "min": 0, "max": 2}]}
+    },
+    {
+      "id": "tree_jungle", "name": "Jungle tree",
+      "models": [{"mesh": "art/nature/models/tree_jungle_trunk.obj", "color": [104, 84, 60]},
+                 {"mesh": "art/nature/models/tree_jungle_leaves.obj", "color": [40, 118, 54]}],
+      "scaleMin": 0.9, "scaleMax": 1.4, "radius": 0.35, "height": 7.5,
+      "density": {"jungle": 5.5},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 12, "regrowDays": 6,
+                  "drops": [{"item": "pb:log", "min": 4, "max": 6}, {"item": "pb:stick", "min": 1, "max": 3},
+                            {"item": "pb:leaves", "min": 2, "max": 4}]}
+    },
+    {
+      "id": "tree_palm", "name": "Palm",
+      "models": [{"mesh": "art/nature/models/tree_palm_trunk.obj", "color": [150, 118, 80]},
+                 {"mesh": "art/nature/models/tree_palm_leaves.obj", "color": [86, 150, 60]}],
+      "scaleMin": 0.85, "scaleMax": 1.2, "radius": 0.25, "height": 5.0,
+      "density": {"tropical_coast": 2.2, "jungle": 0.6, "savannah": 0.1},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 8, "regrowDays": 6,
+                  "drops": [{"item": "pb:log", "min": 2, "max": 3}, {"item": "pb:fiber", "min": 2, "max": 4},
+                            {"item": "pb:coconut", "min": 0, "max": 2}]}
+    },
+    {
+      "id": "tree_acacia", "name": "Acacia",
+      "models": [{"mesh": "art/nature/models/tree_acacia_trunk.obj", "color": [118, 88, 60]},
+                 {"mesh": "art/nature/models/tree_acacia_leaves.obj", "color": [116, 140, 62]}],
+      "scaleMin": 0.85, "scaleMax": 1.25, "radius": 0.3, "height": 4.5,
+      "density": {"savannah": 0.9, "badlands": 0.08},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 9, "regrowDays": 8,
+                  "drops": [{"item": "pb:log", "min": 2, "max": 4}, {"item": "pb:stick", "min": 1, "max": 3}]}
+    },
+    {
+      "id": "deadwood", "name": "Dead tree",
+      "models": [{"mesh": "art/nature/models/deadwood_trunk.obj", "color": [128, 112, 96]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0.25, "height": 3.5,
+      "density": {"badlands": 0.25, "volcanic": 0.3, "desert": 0.05, "tundra": 0.08, "swamp": 0.4},
+      "harvest": {"tool": "axe", "tier": 0, "seconds": 5,
+                  "drops": [{"item": "pb:log", "min": 1, "max": 2}, {"item": "pb:stick", "min": 2, "max": 4}]}
+    },
+    {
+      "id": "berry_bush", "name": "Berry bush",
+      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [62, 118, 56]},
+                 {"mesh": "art/nature/models/bush_berries.obj", "color": [176, 40, 62]}],
+      "scaleMin": 0.85, "scaleMax": 1.15, "radius": 0.45, "height": 0.9,
+      "density": {"temperate_forest": 1.2, "grasslands": 0.6, "taiga": 0.8, "tundra": 0.3, "jungle": 0.6},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 3,
+                  "drops": [{"item": "pb:berries", "min": 2, "max": 4}, {"item": "pb:stick", "min": 0, "max": 1}]}
+    },
+    {
+      "id": "shrub", "name": "Shrub",
+      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [84, 128, 64]}],
+      "scaleMin": 0.7, "scaleMax": 1.1, "radius": 0.4, "height": 0.8,
+      "density": {"grasslands": 1.0, "temperate_forest": 1.5, "savannah": 0.6, "jungle": 3.0, "swamp": 1.0,
+                  "tropical_coast": 0.6, "taiga": 0.6, "mountains": 0.3},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 2,
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 3}, {"item": "pb:stick", "min": 1, "max": 2}]}
+    },
+    {
+      "id": "grass_tuft", "name": "Tall grass",
+      "models": [{"mesh": "art/nature/models/grass_tuft.obj", "color": [116, 164, 72]}],
+      "scaleMin": 0.8, "scaleMax": 1.3, "radius": 0, "height": 0.5,
+      "density": {"grasslands": 6.0, "savannah": 5.0, "temperate_forest": 1.0, "tundra": 1.0, "swamp": 2.0,
+                  "tropical_coast": 1.0, "mountains": 0.5, "taiga": 0.5},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 1,
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 2}]}
+    },
+    {
+      "id": "reeds", "name": "Reeds",
+      "models": [{"mesh": "art/nature/models/reeds.obj", "color": [138, 150, 82]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 1.4, "onWater": true,
+      "density": {"swamp": 5.0, "tropical_coast": 0.5, "grasslands": 0.2},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 2,
+                  "drops": [{"item": "pb:fiber", "min": 2, "max": 3}]}
+    },
+    {
+      "id": "cactus", "name": "Cactus",
+      "models": [{"mesh": "art/nature/models/cactus.obj", "color": [74, 134, 80]}],
+      "scaleMin": 0.7, "scaleMax": 1.3, "radius": 0.3, "height": 2.2,
+      "density": {"desert": 0.7, "badlands": 0.3},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 3, "regrowDays": 5,
+                  "drops": [{"item": "pb:cactus_flesh", "min": 1, "max": 3}]}
+    },
+    {
+      "id": "fallen_branch", "name": "Fallen branches",
+      "models": [{"mesh": "art/nature/models/branches.obj", "color": [116, 86, 58]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 0.2,
+      "density": {"temperate_forest": 1.2, "taiga": 1.0, "jungle": 0.8, "grasslands": 0.3, "savannah": 0.3,
+                  "swamp": 0.5, "tropical_coast": 0.6, "mountains": 0.2},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 2,
+                  "drops": [{"item": "pb:stick", "min": 2, "max": 4}]}
+    },
+    {
+      "id": "loose_stones", "name": "Loose stones",
+      "models": [{"mesh": "art/nature/models/pebbles.obj", "color": [140, 138, 134]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 0.2, "mineral": true,
+      "density": {"grasslands": 0.5, "temperate_forest": 0.4, "taiga": 0.6, "tundra": 0.9, "mountains": 1.5,
+                  "desert": 0.4, "badlands": 0.9, "savannah": 0.4, "tropical_coast": 0.4, "jungle": 0.2,
+                  "volcanic": 0.6, "arctic": 0.2, "swamp": 0.2},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 4,
+                  "drops": [{"item": "pb:stone", "min": 1, "max": 2}, {"item": "pb:flint", "min": 0, "max": 1}]}
+    },
+    {
+      "id": "boulder", "name": "Boulder",
+      "models": [{"mesh": "art/nature/models/boulder.obj", "color": [126, 126, 130]}],
+      "scaleMin": 0.7, "scaleMax": 1.5, "radius": 0.7, "height": 1.3, "mineral": true,
+      "density": {"mountains": 1.2, "tundra": 0.5, "taiga": 0.3, "grasslands": 0.12, "badlands": 0.4,
+                  "temperate_forest": 0.12, "arctic": 0.2},
+      "harvest": {"tool": "pick", "tier": 0, "seconds": 8,
+                  "drops": [{"item": "pb:stone", "min": 5, "max": 9}, {"item": "pb:flint", "min": 0, "max": 2}]}
+    },
+    {
+      "id": "copper_vein", "name": "Copper outcrop",
+      "models": [{"mesh": "art/nature/models/ore_rock.obj", "color": [118, 116, 112]},
+                 {"mesh": "art/nature/models/ore_crystals.obj", "color": [64, 156, 120]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0.6, "height": 1.0, "mineral": true,
+      "density": {"mountains": 0.25, "badlands": 0.35, "volcanic": 0.1, "desert": 0.04, "taiga": 0.03,
+                  "grasslands": 0.015},
+      "harvest": {"tool": "pick", "tier": 0, "seconds": 10,
+                  "drops": [{"item": "pb:copper_ore", "min": 2, "max": 4}, {"item": "pb:stone", "min": 1, "max": 2}]}
+    },
+    {
+      "id": "tin_vein", "name": "Tin outcrop",
+      "models": [{"mesh": "art/nature/models/ore_rock.obj", "color": [104, 100, 98]},
+                 {"mesh": "art/nature/models/ore_crystals.obj", "color": [58, 46, 40]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0.6, "height": 1.0, "mineral": true,
+      "density": {"mountains": 0.12, "tundra": 0.07, "taiga": 0.04, "jungle": 0.03, "volcanic": 0.05},
+      "harvest": {"tool": "pick", "tier": 0, "seconds": 12,
+                  "drops": [{"item": "pb:tin_ore", "min": 1, "max": 3}, {"item": "pb:stone", "min": 1, "max": 2}]}
+    },
+    {
+      "id": "obsidian", "name": "Obsidian",
+      "models": [{"mesh": "art/nature/models/ore_crystals.obj", "color": [34, 28, 44]}],
+      "scaleMin": 0.9, "scaleMax": 1.4, "radius": 0.4, "height": 0.6, "mineral": true,
+      "density": {"volcanic": 0.5},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 3,
+                  "drops": [{"item": "pb:obsidian", "min": 1, "max": 2}]}
+    },
+    {
+      "id": "driftwood", "name": "Driftwood",
+      "models": [{"mesh": "art/nature/models/driftwood.obj", "color": [170, 156, 136]}],
+      "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 0.3,
+      "density": {"tropical_coast": 0.5},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 4,
+                  "drops": [{"item": "pb:stick", "min": 2, "max": 3}, {"item": "pb:log", "min": 0, "max": 1}]}
+    }
+  ]
+}

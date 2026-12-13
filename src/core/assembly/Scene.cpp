@@ -35,8 +35,6 @@ TickBox keepoutBox(IVec3 pos, Dir dir, int radius, int depth) {
   return b;
 }
 
-bool isGroundStud(std::int64_t x, std::int64_t z) { return floorMod(x, kTicksPerStud) == 5 && floorMod(z, kTicksPerStud) == 5; }
-
 struct Fnv {
   std::uint64_t h = 0xcbf29ce484222325ull;
   void bytes(const void* p, std::size_t n) {
@@ -151,8 +149,7 @@ PlacementResult Scene::evaluate(const Placement& p, const PlacementOptions& opt)
         mated = true;
         break;
       }
-    if (!mated && groundEnabled && studType_ != kNone16 && wc.dir == Dir::NegY && wc.pos.y == 0 &&
-        isGroundStud(wc.pos.x, wc.pos.z))
+    if (!mated && groundEnabled && studType_ != kNone16 && wc.dir == Dir::NegY && ground_->studAt(wc.pos))
       if (const ConnectionRule* rule = lib_->rule(wc.type, studType_)) r.connections.push_back({0, i, kGround, 0, rule->kind});
   }
   auto matedWith = [&](PartId other, std::uint16_t otherConn) {
@@ -187,24 +184,21 @@ PlacementResult Scene::evaluate(const Placement& p, const PlacementOptions& opt)
       }
     });
     if (!groundEnabled) continue;
-    if (cb.box.min.y < 0) {
+    if (ground_->intersects(cb.box)) {
       block(kGround);
       continue;
     }
-    // The ground's own studs stick up 2 ticks at every stud centre.
-    if (cb.conn == kNone16 && cb.box.min.y < 2 && studType_ != kNone16) {
+    // The ground's own studs stick up out of it: a solid may only cover one it plugs onto.
+    if (cb.conn == kNone16 && studType_ != kNone16) {
       const ConnectorType& st = lib_->connectorType(studType_);
       const std::int64_t rad = st.keepoutRadius;
-      for (std::int64_t sx = floorDiv(cb.box.min.x - 5 + rad, 10); sx * 10 + 5 - rad < cb.box.max.x; ++sx)
-        for (std::int64_t sz = floorDiv(cb.box.min.z - 5 + rad, 10); sz * 10 + 5 - rad < cb.box.max.z; ++sz) {
-          const std::int64_t cx = sx * 10 + 5, cz = sz * 10 + 5;
-          TickBox stud{{cx - rad, 0, cz - rad}, {cx + rad, st.keepoutDepth, cz + rad}};
-          if (!overlaps(cb.box, stud)) continue;
-          bool ok = false;
-          for (const Connection& c : r.connections)
-            if (c.b == kGround && wcs[c.connA].pos.x == cx && wcs[c.connA].pos.z == cz) ok = true;
-          if (!ok) block(kGround);
-        }
+      ground_->studsNear(cb.box, [&](IVec3 s) {
+        const TickBox stud{{s.x - rad, s.y, s.z - rad}, {s.x + rad, s.y + st.keepoutDepth, s.z + rad}};
+        if (!overlaps(cb.box, stud)) return;
+        for (const Connection& c : r.connections)
+          if (c.b == kGround && wcs[c.connA].pos == s) return;
+        block(kGround);
+      });
     }
   }
 
@@ -379,14 +373,15 @@ bool Scene::raycast(DVec3 o, DVec3 d, RayHit& hit, std::span<const PartId> ignor
     hit = saveHit;
     for (const TickBox& s : lib_->part(p.def).solids) test(place(s, p.rot, p.pos), p.id);
   }
-  if (groundEnabled && d.y < 0 && o.y > 0) {
-    double t = -o.y / d.y;
-    if (t < best) {
+  if (groundEnabled) {
+    double t = 0;
+    Dir face = Dir::PosY;
+    if (ground_->raycast(o, d, best, t, face) && t < best) {
       best = t;
       found = true;
       hit.part = kGround;
       hit.t = t;
-      hit.face = Dir::PosY;
+      hit.face = face;
     }
   }
   if (found) hit.point = {o.x + d.x * hit.t, o.y + d.y * hit.t, o.z + d.z * hit.t};

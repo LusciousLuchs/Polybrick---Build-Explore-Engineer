@@ -35,6 +35,14 @@ std::int64_t Value::asInt(std::int64_t def) const {
 }
 bool Value::asBool(bool def) const { return (v_ && yyjson_is_bool(v_)) ? yyjson_get_bool(v_) : def; }
 
+std::vector<std::string> Value::keys() const {
+  std::vector<std::string> out;
+  if (!isObject()) return out;
+  yyjson_obj_iter it = yyjson_obj_iter_with(v_);
+  while (yyjson_val* k = yyjson_obj_iter_next(&it)) out.emplace_back(yyjson_get_str(k), yyjson_get_len(k));
+  return out;
+}
+
 bool Value::ints(std::int64_t* out, std::size_t n) const {
   if (!isArray() || size() != n) return false;
   for (std::size_t i = 0; i < n; ++i) {

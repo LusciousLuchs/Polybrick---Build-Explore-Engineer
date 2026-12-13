@@ -1,0 +1,207 @@
+#include "world/Terrain.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <limits>
+
+namespace pb::world {
+
+namespace {
+constexpr std::int64_t kStud = kTicksPerStud, kPlate = kTicksPerPlate;
+}
+
+std::uint64_t chunkKey(std::int64_t cx, std::int64_t cz) {
+  return (std::uint64_t(std::uint32_t(cx)) << 32) | std::uint32_t(cz);
+}
+
+// 24 bits each for x and z (+-8 million cells, 2500 km), 16 for y (+-32768 plates, 3.9 km).
+std::uint64_t cellKey(std::int64_t x, std::int64_t y, std::int64_t z) {
+  return ((std::uint64_t(x) & 0xFFFFFF) << 40) | ((std::uint64_t(y) & 0xFFFF) << 24) | (std::uint64_t(z) & 0xFFFFFF);
+}
+
+CellPos cellFromKey(std::uint64_t k) {
+  auto sext = [](std::uint64_t v, int bits) {
+    const std::uint64_t sign = 1ull << (bits - 1);
+    return std::int64_t((v ^ sign) - sign);
+  };
+  return {sext((k >> 40) & 0xFFFFFF, 24), sext((k >> 24) & 0xFFFF, 16), sext(k & 0xFFFFFF, 24)};
+}
+
+std::shared_ptr<const ChunkColumns> Terrain::chunk(std::int64_t cx, std::int64_t cz) const {
+  const std::uint64_t key = chunkKey(cx, cz);
+  {
+    std::shared_lock<std::shared_mutex> l(cacheMu_);
+    auto it = cache_.find(key);
+    if (it != cache_.end()) return it->second;
+  }
+  auto c = std::make_shared<ChunkColumns>();
+  c->cx = cx;
+  c->cz = cz;
+  for (int lz = 0; lz < kChunkCells; ++lz)
+    for (int lx = 0; lx < kChunkCells; ++lx)
+      c->cols[lz * kChunkCells + lx] = gen_.column(cx * kChunkCells + lx, cz * kChunkCells + lz);
+  std::unique_lock<std::shared_mutex> l(cacheMu_);
+  auto [it, inserted] = cache_.emplace(key, std::move(c));
+  return it->second;
+}
+
+Column Terrain::column(std::int64_t x, std::int64_t z) const {
+  const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
+  return chunk(cx, cz)->at(int(x - cx * kChunkCells), int(z - cz * kChunkCells));
+}
+
+Mat Terrain::cell(std::int64_t x, std::int64_t y, std::int64_t z) const {
+  if (!edits_.empty()) {
+    auto ce = edits_.find(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells)));
+    if (ce != edits_.end()) {
+      auto it = ce->second.find(cellKey(x, y, z));
+      if (it != ce->second.end()) return it->second;
+    }
+  }
+  return column(x, z).materialAt(std::int32_t(y));
+}
+
+std::int64_t Terrain::surfaceY(std::int64_t x, std::int64_t z) const {
+  std::int64_t y = column(x, z).height;
+  auto ce = edits_.find(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells)));
+  if (ce == edits_.end()) return y;
+  // Placed cells above, then dug cells at the top.
+  std::int64_t top = y;
+  for (const auto& [k, m] : ce->second) {
+    const CellPos c = cellFromKey(k);
+    if (c.x == x && c.z == z && m != Mat::Air && c.y + 1 > top) top = c.y + 1;
+  }
+  while (top > y - 4096 && !solid(x, top - 1, z)) --top;
+  return top;
+}
+
+bool Terrain::water(std::int64_t x, std::int64_t y, std::int64_t z) const {
+  if (y >= 0) return false;
+  const Column c = column(x, z);
+  // Open water over generated low ground. A hole dug on land below sea level stays dry (no flowing water yet).
+  return c.height <= 0 && y >= c.height && !solid(x, y, z);
+}
+
+void Terrain::setCell(std::int64_t x, std::int64_t y, std::int64_t z, Mat m) {
+  const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
+  ChunkEdits& e = edits_[chunkKey(cx, cz)];
+  const Mat generated = column(x, z).materialAt(std::int32_t(y));
+  if (m == generated) e.erase(cellKey(x, y, z));
+  else e[cellKey(x, y, z)] = m;
+  // This chunk, and any neighbour whose faces touch this cell.
+  ++versions_[chunkKey(cx, cz)];
+  const std::int64_t lx = x - cx * kChunkCells, lz = z - cz * kChunkCells;
+  if (lx == 0) ++versions_[chunkKey(cx - 1, cz)];
+  if (lx == kChunkCells - 1) ++versions_[chunkKey(cx + 1, cz)];
+  if (lz == 0) ++versions_[chunkKey(cx, cz - 1)];
+  if (lz == kChunkCells - 1) ++versions_[chunkKey(cx, cz + 1)];
+}
+
+ChunkEdits Terrain::chunkEdits(std::int64_t cx, std::int64_t cz) const {
+  auto it = edits_.find(chunkKey(cx, cz));
+  return it == edits_.end() ? ChunkEdits{} : it->second;
+}
+
+std::uint32_t Terrain::chunkVersion(std::int64_t cx, std::int64_t cz) const {
+  auto it = versions_.find(chunkKey(cx, cz));
+  return it == versions_.end() ? 0 : it->second;
+}
+
+void Terrain::clearEdits() {
+  for (auto& [k, e] : edits_) ++versions_[k];
+  edits_.clear();
+  // Neighbours of edited chunks may show faces of edited cells: bump everything we know about.
+  for (auto& [k, v] : versions_) ++v;
+}
+
+void Terrain::trimCache(std::int64_t cx, std::int64_t cz, int keepRadius) {
+  std::unique_lock<std::shared_mutex> l(cacheMu_);
+  for (auto it = cache_.begin(); it != cache_.end();) {
+    const auto& c = *it->second;
+    if (std::llabs(c.cx - cx) > keepRadius || std::llabs(c.cz - cz) > keepRadius) it = cache_.erase(it);
+    else ++it;
+  }
+}
+
+// ---- Ground ----------------------------------------------------------------------------------------------------------
+
+bool Terrain::intersects(const TickBox& b) const {
+  const std::int64_t x0 = floorDiv(b.min.x, kStud), x1 = floorDiv(b.max.x - 1, kStud);
+  const std::int64_t y0 = floorDiv(b.min.y, kPlate), y1 = floorDiv(b.max.y - 1, kPlate);
+  const std::int64_t z0 = floorDiv(b.min.z, kStud), z1 = floorDiv(b.max.z - 1, kStud);
+  for (std::int64_t x = x0; x <= x1; ++x)
+    for (std::int64_t z = z0; z <= z1; ++z) {
+      // Quick column test first: nothing generated that high and no edits in this chunk.
+      const Column c = column(x, z);
+      const bool edited = edits_.count(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells))) != 0;
+      if (!edited && y0 >= c.height) continue;
+      for (std::int64_t y = y0; y <= y1; ++y)
+        if (solid(x, y, z)) return true;
+    }
+  return false;
+}
+
+bool Terrain::studAt(IVec3 p) const {
+  if (floorMod(p.x, kStud) != kStud / 2 || floorMod(p.z, kStud) != kStud / 2 || floorMod(p.y, kPlate) != 0)
+    return false;
+  const std::int64_t x = floorDiv(p.x, kStud), z = floorDiv(p.z, kStud), y = p.y / kPlate;
+  return solid(x, y - 1, z) && !solid(x, y, z);
+}
+
+void Terrain::studsNear(const TickBox& b, const std::function<void(IVec3)>& f) const {
+  const std::int64_t x0 = floorDiv(b.min.x - kStud, kStud), x1 = floorDiv(b.max.x + kStud, kStud);
+  const std::int64_t z0 = floorDiv(b.min.z - kStud, kStud), z1 = floorDiv(b.max.z + kStud, kStud);
+  // A stud stands on top of a cell, 2 ticks tall: only cells whose top is within the box's height matter.
+  const std::int64_t y0 = floorDiv(b.min.y - 2, kPlate), y1 = floorDiv(b.max.y, kPlate);
+  for (std::int64_t x = x0; x <= x1; ++x)
+    for (std::int64_t z = z0; z <= z1; ++z)
+      for (std::int64_t y = y0; y <= y1; ++y)
+        if (solid(x, y - 1, z) && !solid(x, y, z)) f({x * kStud + kStud / 2, y * kPlate, z * kStud + kStud / 2});
+}
+
+bool Terrain::raycast(DVec3 o, DVec3 d, double maxT, double& t, Dir& face) const {
+  CellPos c;
+  return raycastCell(o, d, maxT, t, face, c);
+}
+
+bool Terrain::raycastCell(DVec3 o, DVec3 d, double maxT, double& tOut, Dir& face, CellPos& hitCell) const {
+  // Amanatides-Woo through cells, in cell units (x and z in studs, y in plates).
+  const double O[3] = {o.x / kStud, o.y / kPlate, o.z / kStud};
+  const double D[3] = {d.x / kStud, d.y / kPlate, d.z / kStud};
+  std::int64_t c[3] = {std::int64_t(std::floor(O[0])), std::int64_t(std::floor(O[1])), std::int64_t(std::floor(O[2]))};
+  std::int64_t step[3];
+  double tMax[3], tDelta[3];
+  for (int k = 0; k < 3; ++k) {
+    if (D[k] > 0) {
+      step[k] = 1;
+      tMax[k] = (double(c[k] + 1) - O[k]) / D[k];
+      tDelta[k] = 1.0 / D[k];
+    } else if (D[k] < 0) {
+      step[k] = -1;
+      tMax[k] = (O[k] - double(c[k])) / -D[k];
+      tDelta[k] = -1.0 / D[k];
+    } else {
+      step[k] = 0;
+      tMax[k] = tDelta[k] = std::numeric_limits<double>::infinity();
+    }
+  }
+  if (solid(c[0], c[1], c[2])) return false;  // starting inside the ground
+  if (!std::isfinite(maxT)) maxT = 1e7;
+  for (int i = 0; i < 20000; ++i) {
+    int k = tMax[0] < tMax[1] ? (tMax[0] < tMax[2] ? 0 : 2) : (tMax[1] < tMax[2] ? 1 : 2);
+    const double t = tMax[k];
+    if (t > maxT) return false;
+    c[k] += step[k];
+    tMax[k] += tDelta[k];
+    if (solid(c[0], c[1], c[2])) {
+      tOut = t;
+      face = k == 0 ? (step[0] > 0 ? Dir::NegX : Dir::PosX)
+                    : k == 1 ? (step[1] > 0 ? Dir::NegY : Dir::PosY) : (step[2] > 0 ? Dir::NegZ : Dir::PosZ);
+      hitCell = {c[0], c[1], c[2]};
+      return true;
+    }
+  }
+  return false;
+}
+
+}  // namespace pb::world

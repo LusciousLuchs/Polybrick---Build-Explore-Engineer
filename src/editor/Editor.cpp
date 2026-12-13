@@ -409,7 +409,10 @@ void Editor::updateCamera(float dt, bool mouseFree, bool keysFree) {
   }
   pitch_ = std::clamp(pitch_, -0.2f, 1.55f);
   dist_ = std::clamp(dist_, 0.8f, 400.0f);
-  target_.y = std::clamp(target_.y, -2.0f, 200.0f);
+  target_.y = std::clamp(target_.y, 0.0f, 200.0f);
+  // Never let the camera sink under the ground: you'd see the world from below, with the ground gone.
+  constexpr float kMinEyeY = 0.25f;
+  if (target_.y + dist_ * std::sin(pitch_) < kMinEyeY) pitch_ = std::asin(std::clamp((kMinEyeY - target_.y) / dist_, -1.0f, 1.0f));
 }
 
 void Editor::updateHover() {

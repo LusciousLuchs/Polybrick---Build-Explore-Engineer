@@ -1,0 +1,149 @@
+// World generation: a pure function of (seed, settings, generator version, position). See docs/ARCHITECTURE.md
+// section 9 and docs/SURVIVAL_SPEC.md sections 1 and 2.
+//
+// Terrain is a field of cells on the lattice, one stud across (0.30 m) and one plate tall (0.12 m). Generation gives
+// each column a height (in plates; sea level is 0), a surface material and the material under it, from:
+//   1. continents and oceans (low-frequency noise, an ocean ring at the world's edge),
+//   2. rolling hills and ridged mountain ranges,
+//   3. climate: temperature from latitude and height, moisture from noise and nearness to the sea,
+//   4. a biome from the climate, so neighbouring biomes make sense together.
+// Then natural features (trees, bushes, rocks, ore outcrops) are scattered on a jittered grid by biome.
+// Not yet: rivers, caves, settlements, weather (later slices).
+#pragma once
+
+#include <array>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+#include "core/Lattice.hpp"
+
+namespace pb::world {
+
+inline constexpr int kGeneratorVersion = 1;
+inline constexpr int kChunkCells = 32;        // columns per chunk side (9.6 m)
+inline constexpr double kCellM = pb::kStudM;   // a cell: one stud across, one plate (pb::kPlateM) tall
+
+enum class Biome : std::uint8_t {
+  Ocean, TropicalCoast, Grasslands, TemperateForest, Desert, Jungle, Savannah, Taiga, Tundra, Arctic, Mountains,
+  Swamp, Badlands, Volcanic, Count
+};
+inline constexpr int kBiomeCount = int(Biome::Count);
+const char* biomeName(Biome b);        // "Temperate Forest"
+const char* biomeId(Biome b);          // "temperate_forest" (data files)
+bool biomeFromId(const std::string& id, Biome& out);
+
+// Terrain materials. Air is 0. The order is saved in world files: only append.
+enum class Mat : std::uint8_t {
+  Air, Grass, ForestGrass, DryGrass, JungleGrass, Moss, Snow, Ice, Sand, Dirt, Stone, Gravel, Clay, RedRock, Basalt,
+  Mud, Count
+};
+inline constexpr int kMatCount = int(Mat::Count);
+struct MatInfo {
+  const char* id;        // "pb:grass"
+  const char* name;      // "Grass"
+  std::uint8_t r, g, b;
+  const char* digItem;   // what digging it gives ("" for nothing)
+  const char* tool;      // the tool that digs it well: "shovel" or "pick"
+  float hardness;        // seconds to dig a cell by hand
+};
+const MatInfo& matInfo(Mat m);
+bool matFromId(const std::string& id, Mat& out);
+
+struct WorldSettings {
+  std::uint64_t seed = 1;
+  int sizeKm = 4;                 // the world is sizeKm x sizeKm, ringed by ocean
+  float resourceAbundance = 1.0f; // multiplies ore and rock density
+  float vegetation = 1.0f;        // multiplies tree and bush density
+  float mountains = 1.0f;         // height of mountain ranges
+  float landAmount = 0.5f;        // 0 = mostly ocean and islands, 1 = mostly land
+  int generatorVersion = kGeneratorVersion;
+};
+
+struct Column {
+  std::int32_t height = 0;        // solid cells occupy y < height (plates); sea level is y = 0
+  Mat surface = Mat::Grass;       // the top cell
+  Mat sub = Mat::Dirt;            // the next subDepth cells
+  std::uint8_t subDepth = 4;
+  Biome biome = Biome::Grasslands;
+  float temperature = 15;         // degrees C at the surface, yearly average
+  float moisture = 0.5f;          // 0..1
+  Mat materialAt(std::int32_t y) const {
+    if (y >= height) return Mat::Air;
+    if (y == height - 1) return surface;
+    if (y >= height - 1 - subDepth) return sub;
+    return Mat::Stone;
+  }
+};
+
+// ---- Natural features (trees, bushes, rocks, ores) -------------------------------------------------------------------
+
+struct FeatureModel {
+  std::string mesh;               // OBJ, relative to the game root
+  std::uint8_t r = 255, g = 255, b = 255;
+};
+struct FeatureDrop {
+  std::string item;
+  int min = 1, max = 1;
+};
+struct FeatureDef {
+  std::string id, name;
+  std::vector<FeatureModel> models;   // drawn together, each in its own colour
+  float scaleMin = 1, scaleMax = 1;
+  float radius = 0.3f;                // metres: the solid trunk or body, for walking into it
+  float height = 1.0f;                // metres
+  std::array<float, kBiomeCount> density{};  // per 100 square metres, by biome
+  bool onWater = false;               // may stand in shallow water
+  bool mineral = false;               // scaled by resource abundance instead of vegetation
+  // Harvesting (pb_survival reads the item ids)
+  std::string tool = "hand";          // "hand", "axe", "pick", "shovel"
+  int tier = 0;                       // the lowest tool tier that can harvest it
+  float seconds = 2;                  // time to harvest with a tier-1 tool of the right kind
+  std::vector<FeatureDrop> drops;
+  float regrowDays = 0;               // 0 = never comes back
+};
+
+class FeatureLibrary {
+ public:
+  bool load(const std::string& path, std::string& errors);
+  const std::vector<FeatureDef>& defs() const { return defs_; }
+  const FeatureDef& def(std::uint16_t i) const { return defs_[i]; }
+  int find(const std::string& id) const;
+
+ private:
+  std::vector<FeatureDef> defs_;
+};
+
+struct Feature {
+  std::uint64_t id = 0;               // unique in the world (from its grid cell); harvested ids are saved
+  std::uint16_t def = 0;
+  double x = 0, y = 0, z = 0;         // metres: where it stands (y = the ground under it)
+  float yaw = 0;                      // radians
+  float scale = 1;
+};
+
+// ---- The generator ----------------------------------------------------------------------------------------------
+
+class WorldGen {
+ public:
+  WorldGen(WorldSettings settings, const FeatureLibrary* features);
+
+  const WorldSettings& settings() const { return s_; }
+  // The column at cell (x, z). Pure: the same answer for the same settings, always.
+  Column column(std::int64_t x, std::int64_t z) const;
+  // Natural features standing in chunk (cx, cz), in a fixed order.
+  void features(std::int64_t cx, std::int64_t cz, std::vector<Feature>& out) const;
+  // A good place to start: dry, gentle land in a mild biome, near the middle of the world. Cell coordinates.
+  void findSpawn(std::int64_t& x, std::int64_t& z) const;
+  // Half the world's width, in cells.
+  std::int64_t halfCells() const;
+
+  // Climate pieces, for tests and the HUD.
+  double elevationM(double mx, double mz, double* continent = nullptr, double* mountainMask = nullptr) const;
+
+ private:
+  WorldSettings s_;
+  const FeatureLibrary* features_;
+};
+
+}  // namespace pb::world

@@ -1,0 +1,280 @@
+// Tests for world generation and terrain (src/world). Run from the repository root.
+#include <cmath>
+#include <cstdio>
+#include <set>
+#include <string>
+
+#include "TestMain.hpp"
+#include "editor/Placer.hpp"
+#include "world/Terrain.hpp"
+#include "world/WorldGen.hpp"
+
+using namespace pb;
+using namespace pb::world;
+
+static PartLibrary g_lib;
+static FeatureLibrary g_features;
+
+static void testFeatureData() {
+  CHECK(g_features.defs().size() >= 10);
+  CHECK(g_features.find("tree_broadleaf") >= 0);
+  CHECK(g_features.find("copper_vein") >= 0);
+  CHECK(g_features.find("tin_vein") >= 0);
+  // A grid cell can hold one feature: every biome's densities must leave room for empty ground.
+  for (int b = 0; b < kBiomeCount; ++b) {
+    double sum = 0;
+    for (const FeatureDef& d : g_features.defs()) sum += d.density[b];
+    CHECK(sum < 20.0);
+  }
+  // Unknown biome names are reported.
+  std::string errors;
+  FeatureLibrary bad;
+  const std::string path = "build/bad_features.json";
+  if (FILE* f = std::fopen(path.c_str(), "w")) {
+    std::fputs(R"({"features": [{"id": "x", "density": {"forrest": 1}}]})", f);
+    std::fclose(f);
+    CHECK(!bad.load(path, errors));
+    CHECK(errors.find("forrest") != std::string::npos);
+    std::remove(path.c_str());
+  }
+}
+
+static void testDeterminism() {
+  WorldSettings s;
+  s.seed = 12345;
+  WorldGen a(s, &g_features), b(s, &g_features);
+  s.seed = 54321;
+  WorldGen c(s, &g_features);
+  int differ = 0;
+  for (std::int64_t z = -3000; z <= 3000; z += 377)
+    for (std::int64_t x = -3000; x <= 3000; x += 411) {
+      const Column ca = a.column(x, z), cb = b.column(x, z), cc = c.column(x, z);
+      CHECK(ca.height == cb.height && ca.surface == cb.surface && ca.biome == cb.biome);
+      if (ca.height != cc.height) ++differ;
+    }
+  CHECK(differ > 100);  // another seed is another world
+  std::vector<Feature> fa, fb;
+  std::int64_t sx, sz;
+  a.findSpawn(sx, sz);
+  a.features(floorDiv(sx, kChunkCells), floorDiv(sz, kChunkCells), fa);
+  b.features(floorDiv(sx, kChunkCells), floorDiv(sz, kChunkCells), fb);
+  CHECK(fa.size() == fb.size());
+  for (std::size_t i = 0; i < fa.size() && i < fb.size(); ++i)
+    CHECK(fa[i].id == fb[i].id && fa[i].def == fb[i].def && fa[i].x == fb[i].x && fa[i].scale == fb[i].scale);
+}
+
+static void testBiomesAndShape() {
+  // Across a few seeds, a 4 km world has land and sea, ocean at its edges, and a spread of biomes.
+  std::set<int> seen;
+  for (std::uint64_t seed : {1ull, 2ull, 3ull, 77ull}) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features);
+    const std::int64_t half = g.halfCells();
+    int land = 0, total = 0, highest = -1000, lowest = 1000;
+    for (std::int64_t z = -half; z <= half; z += 97)
+      for (std::int64_t x = -half; x <= half; x += 97) {
+        const Column c = g.column(x, z);
+        seen.insert(int(c.biome));
+        ++total;
+        if (c.height > 0) ++land;
+        highest = std::max(highest, c.height);
+        lowest = std::min(lowest, c.height);
+      }
+    const double landFrac = double(land) / total;
+    std::printf("seed %llu: land %.0f%%, heights %d..%d plates\n", (unsigned long long)seed, landFrac * 100, lowest,
+                highest);
+    CHECK(landFrac > 0.2 && landFrac < 0.9);
+    CHECK(highest > 150);  // some hills or mountains (18 m)
+    CHECK(lowest < -50);   // real ocean depth
+    // The rim is ocean.
+    CHECK(g.column(half, 0).biome == Biome::Ocean);
+    CHECK(g.column(0, -half).biome == Biome::Ocean);
+    CHECK(g.column(-half, half).height < 0);
+    // Spawn is on dry, gentle land in a mild biome.
+    std::int64_t sx, sz;
+    g.findSpawn(sx, sz);
+    const Column c = g.column(sx, sz);
+    CHECK(c.height > 0);
+    CHECK(c.biome != Biome::Ocean && c.biome != Biome::Arctic && c.biome != Biome::Volcanic);
+  }
+  std::printf("%zu of %d biomes seen\n", seen.size(), kBiomeCount);
+  CHECK(seen.size() >= 9);
+  CHECK(seen.count(int(Biome::Ocean)) == 1);
+}
+
+static void testFeatures() {
+  WorldSettings s;
+  s.seed = 9;
+  WorldGen g(s, &g_features);
+  std::int64_t sx, sz;
+  g.findSpawn(sx, sz);
+  // A patch of world around spawn has things to gather, all standing on dry ground.
+  std::vector<Feature> fs;
+  const std::int64_t cx = floorDiv(sx, kChunkCells), cz = floorDiv(sz, kChunkCells);
+  for (std::int64_t i = -3; i <= 3; ++i)
+    for (std::int64_t k = -3; k <= 3; ++k) g.features(cx + i, cz + k, fs);
+  std::printf("%zu features near spawn\n", fs.size());
+  CHECK(fs.size() > 50);
+  std::set<std::uint64_t> ids;
+  for (const Feature& f : fs) {
+    ids.insert(f.id);
+    const FeatureDef& d = g_features.def(f.def);
+    const Column c = g.column(std::int64_t(std::floor(f.x / kCellM)), std::int64_t(std::floor(f.z / kCellM)));
+    CHECK(d.onWater || c.height > 0);
+    CHECK(std::abs(f.y - std::max(c.height, 0) * kPlateM) < 1e-9);
+    CHECK(f.scale >= d.scaleMin && f.scale <= d.scaleMax);
+  }
+  CHECK(ids.size() == fs.size());  // ids are unique
+  // Abundance: no vegetation leaves only minerals.
+  s.vegetation = 0;
+  WorldGen bare(s, &g_features);
+  std::vector<Feature> fb;
+  for (std::int64_t i = -3; i <= 3; ++i)
+    for (std::int64_t k = -3; k <= 3; ++k) bare.features(cx + i, cz + k, fb);
+  for (const Feature& f : fb) CHECK(g_features.def(f.def).mineral);
+}
+
+static void testTerrainCells() {
+  // Cell keys survive negative coordinates.
+  for (CellPos c : {CellPos{0, 0, 0}, CellPos{-1, -1, -1}, CellPos{123456, -300, -654321}, CellPos{-8000000, 32000, 7}})
+    CHECK(cellFromKey(cellKey(c.x, c.y, c.z)) == c);
+
+  WorldSettings s;
+  s.seed = 4;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  std::int64_t x, z;
+  g.findSpawn(x, z);
+  const Column c = g.column(x, z);
+  CHECK(t.column(x, z).height == c.height);
+  CHECK(t.surfaceY(x, z) == c.height);
+  CHECK(t.solid(x, c.height - 1, z) && !t.solid(x, c.height, z));
+  CHECK(t.cell(x, c.height - 1, z) == c.surface);
+  CHECK(t.cell(x, c.height - 40, z) == Mat::Stone);
+
+  // Dig the top two cells, then place one back.
+  const std::int64_t ccx = floorDiv(x, kChunkCells), ccz = floorDiv(z, kChunkCells);
+  const std::uint32_t v0 = t.chunkVersion(ccx, ccz);
+  t.setCell(x, c.height - 1, z, Mat::Air);
+  t.setCell(x, c.height - 2, z, Mat::Air);
+  CHECK(t.surfaceY(x, z) == c.height - 2);
+  CHECK(t.chunkVersion(ccx, ccz) > v0);
+  t.setCell(x, c.height + 3, z, Mat::Stone);  // a floating block placed by the player
+  CHECK(t.surfaceY(x, z) == c.height + 4);
+  t.setCell(x, c.height + 3, z, Mat::Air);
+  CHECK(t.surfaceY(x, z) == c.height - 2);
+  // Putting the generated material back removes the edit.
+  t.setCell(x, c.height - 1, z, c.surface);
+  t.setCell(x, c.height - 2, z, c.materialAt(c.height - 2));
+  CHECK(t.chunkEdits(ccx, ccz).empty());
+  CHECK(t.surfaceY(x, z) == c.height);
+  // An edit at a chunk's edge also changes its neighbour (it shows that cell's side).
+  const std::int64_t ex = ccx * kChunkCells;
+  const std::uint32_t nv = t.chunkVersion(ccx - 1, ccz);
+  t.setCell(ex, t.column(ex, z).height - 1, z, Mat::Air);
+  CHECK(t.chunkVersion(ccx - 1, ccz) > nv);
+}
+
+static void testTerrainAsGround() {
+  WorldSettings s;
+  s.seed = 4;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  std::int64_t x, z;
+  g.findSpawn(x, z);
+  const std::int64_t h = t.surfaceY(x, z);
+  const IVec3 stud{x * 10 + 5, h * 4, z * 10 + 5};
+  CHECK(t.studAt(stud));
+  CHECK(!t.studAt(stud + IVec3{0, 4, 0}));
+  CHECK(!t.studAt(stud + IVec3{1, 0, 0}));
+  // A box resting on the top is clear; one plate lower, it is inside the ground.
+  const TickBox on{{x * 10, h * 4, z * 10}, {x * 10 + 10, h * 4 + 12, z * 10 + 10}};
+  CHECK(!t.intersects(on));
+  CHECK(t.intersects({on.min - IVec3{0, 4, 0}, on.max - IVec3{0, 4, 0}}));
+  // studsNear finds the stud under a box sitting on it.
+  int found = 0;
+  t.studsNear(on, [&](IVec3 p) { found += p == stud; });
+  CHECK(found == 1);
+
+  // Looking straight down from above, the ray hits the top of the column.
+  double hitT = 0;
+  Dir face = Dir::NegY;
+  CellPos cell;
+  const DVec3 o{double(x * 10 + 5), double(h * 4 + 100), double(z * 10 + 5)};
+  CHECK(t.raycastCell(o, {0, -1, 0}, 1e6, hitT, face, cell));
+  CHECK(face == Dir::PosY);
+  CHECK(std::abs(hitT - 100) < 1e-6);
+  CHECK(cell == (CellPos{x, h - 1, z}));
+  // A slanted ray lands on a surface: open just before the hit, solid just after.
+  const DVec3 d{0.6, -0.5, 0.62};
+  const double len = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+  const DVec3 dn{d.x / len, d.y / len, d.z / len};
+  const DVec3 o2{double(x * 10), double(h * 4 + 60), double(z * 10)};
+  const bool hitSlant = t.raycast(o2, dn, 1e6, hitT, face);
+  CHECK(hitSlant);
+  if (hitSlant) {
+    auto solidAt = [&](double tt) {
+      const DVec3 p{o2.x + dn.x * tt, o2.y + dn.y * tt, o2.z + dn.z * tt};
+      return t.solid(floorDiv(std::int64_t(std::floor(p.x)), 10), floorDiv(std::int64_t(std::floor(p.y)), 4),
+                     floorDiv(std::int64_t(std::floor(p.z)), 10));
+    };
+    CHECK(!solidAt(hitT - 0.01));
+    CHECK(solidAt(hitT + 0.01));
+  }
+}
+
+static void testBuildingOnTerrain() {
+  WorldSettings s;
+  s.seed = 4;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  Scene scene(g_lib);
+  scene.setGround(&t);
+  std::int64_t x, z;
+  g.findSpawn(x, z);
+  const std::int64_t h = t.surfaceY(x, z);
+
+  // Point at the ground at spawn and place a 2x4 brick: it lands on the terrain's studs.
+  HeldGroup grp;
+  grp.parts.push_back({0, g_lib.findPart("pb:brick_2x4"), 0, {0, 0, 0}, {}, 0, 0, 0});
+  grp.normalize(g_lib);
+  RayHit hit;
+  hit.part = kGround;
+  hit.face = Dir::PosY;
+  hit.point = {double(x * 10 + 5), double(h * 4), double(z * 10 + 5)};
+  const PlacementTry tr = findPlacement(scene, grp, hit, {});
+  CHECK(tr.valid);
+  if (tr.valid) {
+    for (PartInstance p : placedParts(grp, tr.offset)) {
+      p.id = scene.allocateId();
+      CHECK(scene.addPart(p, {}));
+      // It rests on the ground near spawn (the terrain may step under its footprint).
+      CHECK(std::llabs(p.pos.y - h * 4) <= 12);
+    }
+  }
+  // A brick sunk into the ground is refused.
+  PartInstance sunk{scene.allocateId(), g_lib.findPart("pb:brick_1x1"), 0, {x * 10 + 40, h * 4 - 8, z * 10 + 40},
+                    {}, 0, 0, 0};
+  CHECK(!scene.addPart(sunk, {}));
+  // The scene's raycast sees the terrain.
+  RayHit rh;
+  CHECK(scene.raycast({double(x * 10 + 5), double(h * 4 + 400), double(z * 10 + 5)}, {0, -1, 0}, rh));
+  CHECK(rh.point.y >= double(h * 4) - 1e-6);
+}
+
+int main() {
+  std::string errors;
+  if (!g_lib.loadPack("data", errors) || !g_features.load("data/world/features.json", errors)) {
+    std::printf("can't load data: %s\n", errors.c_str());
+    return 1;
+  }
+  testFeatureData();
+  testDeterminism();
+  testBiomesAndShape();
+  testFeatures();
+  testTerrainCells();
+  testTerrainAsGround();
+  testBuildingOnTerrain();
+  return testResult();
+}

@@ -5,6 +5,7 @@
 #include <cstdint>
 #include <string>
 #include <string_view>
+#include <vector>
 
 #include "core/Lattice.hpp"
 
@@ -60,6 +61,8 @@ class Value {
     Iter end() const { return {a, Value(a).isArray() ? Value(a).size() : 0}; }
   };
   Range items() const { return {v_}; }
+  // An object's member names, in file order (nothing, for anything else).
+  std::vector<std::string> keys() const;
 
   yyjson_val* raw() const { return v_; }
 

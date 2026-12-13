@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "core/Lattice.hpp"
+#include "core/assembly/Ground.hpp"
 #include "core/parts/PartLibrary.hpp"
 
 namespace pb {
@@ -129,7 +130,10 @@ class Scene {
   void dropEventsSince(std::size_t mark) { if (mark < events_.size()) events_.resize(mark); }
 
   // Rules
-  bool groundEnabled = true;  // an endless stud grid at y = 0, solid below
+  bool groundEnabled = true;  // parts stand on (and plug into) the ground
+  // The ground: a flat studded plate at y = 0 unless set (a survival world sets its terrain). Not owned.
+  void setGround(const Ground* g) { ground_ = g ? g : &flat_; }
+  const Ground& ground() const { return *ground_; }
 
  private:
   struct BoxEntry {
@@ -165,6 +169,8 @@ class Scene {
   std::unordered_map<std::uint64_t, std::vector<BoxEntry>> cells_;
   std::vector<Event> events_;
   PartId nextId_ = 1;
+  FlatGround flat_;
+  const Ground* ground_ = &flat_;
 };
 
 }  // namespace pb

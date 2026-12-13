@@ -11,22 +11,6 @@ option(POLYBRICK_BUILD_TESTS "Build PolyBrick tests" ON)
 # Foundry engine, as a git submodule.
 if(NOT EXISTS ${CMAKE_CURRENT_SOURCE_DIR}/external/foundry/CMakeLists.txt)
   message(FATAL_ERROR "Foundry is missing. Run: git submodule update --init")
-
-  add_executable(scene_tests tests/scene_tests.cpp)
-  target_link_libraries(scene_tests PRIVATE pb_core)
-  add_test(NAME scene_tests COMMAND scene_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-
-  add_executable(command_tests tests/command_tests.cpp)
-  target_link_libraries(command_tests PRIVATE pb_core)
-  add_test(NAME command_tests COMMAND command_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-
-  add_executable(net_tests tests/net_tests.cpp)
-  target_link_libraries(net_tests PRIVATE pb_net)
-  add_test(NAME net_tests COMMAND net_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
-
-  add_executable(placer_tests tests/placer_tests.cpp)
-  target_link_libraries(placer_tests PRIVATE pb_editor)
-  add_test(NAME placer_tests COMMAND placer_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()
 set(FOUNDRY_BUILD_TESTS OFF CACHE BOOL "Build Foundry's own tests" FORCE)
 add_subdirectory(external/foundry)
@@ -50,6 +34,10 @@ target_link_libraries(pb_core PUBLIC foundry_core PRIVATE pb_yyjson)
 # pb_net: client/server over a Transport (loopback now; a network transport in Phase 7).
 add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
 target_link_libraries(pb_net PUBLIC pb_core)
+
+# pb_world: world generation and terrain (the ground of survival worlds). No rendering.
+add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Terrain.cpp)
+target_link_libraries(pb_world PUBLIC pb_core)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.
 add_library(pb_editor STATIC src/editor/Placer.cpp src/app/Settings.cpp src/app/Paths.cpp src/app/Updater.cpp)
@@ -106,4 +94,8 @@ if(POLYBRICK_BUILD_TESTS)
   add_executable(placer_tests tests/placer_tests.cpp)
   target_link_libraries(placer_tests PRIVATE pb_editor)
   add_test(NAME placer_tests COMMAND placer_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(world_tests tests/world_tests.cpp)
+  target_link_libraries(world_tests PRIVATE pb_world pb_editor)
+  add_test(NAME world_tests COMMAND world_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 endif()

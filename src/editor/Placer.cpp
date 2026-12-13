@@ -150,16 +150,17 @@ PlacementTry findPlacement(const Scene& scene, const HeldGroup& group, const Ray
     }
   }
   const ConnTypeIndex stud = lib.findConnectorType("pb:stud");
-  if (scene.groundEnabled && stud != kNone16 && hit.point.y < 4.0 * kTicksPerStud) {
-    const std::int64_t cx = floorDiv(std::int64_t(std::floor(hit.point.x)), kTicksPerStud);
-    const std::int64_t cz = floorDiv(std::int64_t(std::floor(hit.point.z)), kTicksPerStud);
-    for (std::int64_t i = -2; i <= 2; ++i)
-      for (std::int64_t k = -2; k <= 2; ++k) {
-        const IVec3 pos{(cx + i) * kTicksPerStud + kTicksPerStud / 2, 0, (cz + k) * kTicksPerStud + kTicksPerStud / 2};
-        double s = dist2(hit.point, pos);
-        if (hit.part != kGround) s += 12.0 * 12.0;  // pointing at a part: its studs first
-        targets.push_back({pos, Dir::PosY, stud, s});
-      }
+  if (scene.groundEnabled && stud != kNone16) {
+    // Ground studs within two studs of the point under the mouse (on flat ground or terrain alike).
+    const IVec3 c{std::llround(hit.point.x), std::llround(hit.point.y), std::llround(hit.point.z)};
+    const TickBox around{{c.x - 2 * kTicksPerStud, c.y - 3 * kTicksPerPlate, c.z - 2 * kTicksPerStud},
+                         {c.x + 2 * kTicksPerStud, c.y + 3 * kTicksPerPlate, c.z + 2 * kTicksPerStud}};
+    scene.ground().studsNear(around, [&](IVec3 pos) {
+      if (std::llabs(pos.x - c.x) > 2 * kTicksPerStud + 5 || std::llabs(pos.z - c.z) > 2 * kTicksPerStud + 5) return;
+      double s = dist2(hit.point, pos);
+      if (hit.part != kGround) s += 12.0 * 12.0;  // pointing at a part: its studs first
+      targets.push_back({pos, Dir::PosY, stud, s});
+    });
   }
   std::sort(targets.begin(), targets.end(), [](const Target& a, const Target& b) { return a.score < b.score; });
 
