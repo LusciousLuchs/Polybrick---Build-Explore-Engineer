@@ -726,6 +726,83 @@ void testTameWolf() {
 
 }  // namespace
 
+// After dark, more of the night's enemies come up; by day the extras slip away. Schedules follow the sun.
+void testNight() {
+  {
+    Clock c = noon();
+    CHECK(c.daylight());
+    c.sunHeight = -0.3f;  // a winter afternoon after sunset
+    CHECK(!c.daylight());
+    c = night();
+    CHECK(!c.daylight());
+    c.timeOfDay = 0.27f;  // just after sunrise on an even day
+    CHECK(c.daylight());
+    Clock a = noon(), b = noon();
+    a.time = 1440 * 3.8;  // an evening...
+    b.time = 1440 * 4.2;  // ...and the next morning: one night
+    CHECK(a.night() == b.night());
+  }
+  Field jungle;
+  jungle.b = world::Biome::Jungle;
+  const SpeciesIndex spider = sp("pb:giant_spider");
+  Ecosystem e(g_lib);
+  e.setSeed(9);
+  e.maxCreatures = 5000;
+  e.spawnRadius = 1200;
+  e.despawnRadius = 1400;
+  Run r;
+  r.go(e, jungle, at(0, 0), noon(), 0.1f);
+  const int byDay = countOf(e, spider);
+  int neutralDay = 0;
+  for (const Creature& c : e.creatures()) neutralDay += !g_lib.def(c.species).enemy();
+  // Night falls: the regions about you fill with prowlers.
+  Clock dark = night();
+  r.go(e, jungle, at(0, 0), dark, 1.1f);
+  const int byNight = countOf(e, spider);
+  int prowlers = 0, neutralNight = 0;
+  for (const Creature& c : e.creatures()) {
+    prowlers += c.prowler;
+    neutralNight += !g_lib.def(c.species).enemy();
+    if (c.prowler) CHECK(c.species == spider && !c.young);
+  }
+  std::printf("  spiders: %d by day, %d by night (%d prowlers)\n", byDay, byNight, prowlers);
+  CHECK(byDay > 10);
+  CHECK(byNight > byDay * 1.5 && byNight < byDay * 2.6);
+  CHECK(neutralNight == neutralDay);
+  // Still the same night a minute later: no more come.
+  r.go(e, jungle, at(0, 0), dark, 1.1f);
+  CHECK(countOf(e, spider) == byNight);
+  // A prowler killed isn't one of the region's own: the region isn't short a spider tomorrow.
+  for (const Creature& c : e.creatures())
+    if (c.prowler) {
+      const std::uint64_t home = c.home;
+      CHECK(e.hit(c.id, 1e6f, DamageType::Cut, c.pos, {1, 0, 0}, dark));
+      CHECK(e.depletion(home, spider, dark.time, dark.daySeconds) == 0);
+      break;
+    }
+  // Day breaks: the prowlers slip away, those far from you at once.
+  Clock dawn = noon();
+  dawn.time = dark.time + 600;
+  r.go(e, jungle, at(0, 0), dawn, 1.1f);
+  int left = 0;
+  for (const Creature& c : e.creatures())
+    if (c.prowler && c.alive()) {
+      ++left;
+      CHECK(dist(c, at(0, 0)) <= 40 || c.mode == Mode::Chase || c.mode == Mode::Attack);
+    }
+  CHECK(countOf(e, spider) <= byDay + left);
+  // No night bonus: as many by night as by day.
+  Ecosystem plain(g_lib);
+  plain.setSeed(9);
+  plain.maxCreatures = 5000;
+  plain.spawnRadius = 1200;
+  plain.despawnRadius = 1400;
+  plain.nightEnemies = 0;
+  Run r2;
+  r2.go(plain, jungle, at(0, 0), dark, 0.1f);
+  CHECK(countOf(plain, spider) == byDay);
+}
+
 int main() {
   std::string err;
   if (!g_lib.load("data/life/species.json", err)) {
@@ -749,5 +826,6 @@ int main() {
   testDifficulty();
   testTaming();
   testTameWolf();
+  testNight();
   return testResult();
 }

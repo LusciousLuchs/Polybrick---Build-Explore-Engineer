@@ -458,7 +458,7 @@ something sooner.
 
 | Version | Contents |
 |---|---|
-| 0.11 Sky and calendar | Sun, moon and stars drawn in the sky; moon phases; constellations; 20-minute days; the calendar on the HUD with a Season length setting; long summer days and long winter nights; more spiders and scorpions out at night |
+| 0.11 Sky and calendar (built) | Sun, moon and stars drawn in the sky; moon phases; constellations; 20-minute days; the calendar on the HUD with a Season length setting; long summer days and long winter nights; more spiders and scorpions out at night |
 | 0.12 Seasons | Seasonal temperature by biome; snow; autumn colours and bare trees; frozen water you can walk on and cut ice from; wild plants by season; bears sleep through winter |
 | 0.13 Spoilage and preserving | Freshness on food; crates, chests, jars, barrels; cellars; ice houses and iceboxes; salt (flats, pans), salting, drying racks and jerky, pemmican, sauerkraut; rot and compost; food poisoning; the spoilage setting |
 | 0.14 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; sickle, threshing, quern, flour, bread oven |

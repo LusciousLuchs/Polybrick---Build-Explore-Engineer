@@ -1599,6 +1599,89 @@ static void testSafeSpawn() {
   }
 }
 
+// The calendar, the sun through the year, the moon, and the season length a world keeps.
+static void testSkyAndCalendar() {
+  const double ds = 1200;  // a 20-minute day
+  auto calAt = [&](double day, int seasonDays = 12) { return calendarAt(day * ds, ds, seasonDays); };
+  {
+    const Calendar c = calAt(0.3);
+    CHECK(c.day == 1 && c.year == 1 && c.season == Season::Spring && c.dayOfSeason == 1 && c.seasonDays == 12);
+  }
+  CHECK(calAt(11.9).season == Season::Spring && calAt(11.9).dayOfSeason == 12);
+  CHECK(calAt(12).season == Season::Summer && calAt(12).dayOfSeason == 1);
+  CHECK(calAt(36.5).season == Season::Winter);
+  CHECK(calAt(47.99).season == Season::Winter && calAt(47.99).dayOfSeason == 12 && calAt(47.99).year == 1);
+  CHECK(calAt(48).season == Season::Spring && calAt(48).year == 2 && calAt(48).day == 49);
+  CHECK(calAt(6, 6).season == Season::Summer && calAt(30, 6).year == 2);
+  CHECK(calAt(30, 24).season == Season::Summer && calAt(30, 24).dayOfSeason == 7);
+  CHECK(clampSeasonDays(0) == 3 && clampSeasonDays(500) == 96 && clampSeasonDays(12) == 12);
+  CHECK(std::string(seasonName(Season::Autumn)) == "Autumn");
+
+  // Long summer days, short winter ones; even at the equinoxes.
+  const double spring = daylightHours(0), summer = daylightHours(0.25), autumn = daylightHours(0.5), winter = daylightHours(0.75);
+  std::printf("  daylight: spring %.1f h, summer %.1f h, autumn %.1f h, winter %.1f h\n", spring, summer, autumn, winter);
+  CHECK(std::abs(spring - 12) < 0.05 && std::abs(autumn - 12) < 0.05);
+  CHECK(summer > 14.5 && summer < 15.2);
+  CHECK(winter > 8.8 && winter < 9.5);
+  CHECK(noonSunHeight(0.25) > noonSunHeight(0) && noonSunHeight(0) > noonSunHeight(0.75));
+
+  auto sunAt = [&](double day) { return skyAt(day * ds, ds, 12).sun; };
+  // Noon: due south, as high as the day allows.
+  for (double d : {0.0, 12.0, 36.0}) {
+    const DVec3 s = sunAt(d + 0.5);
+    CHECK(std::abs(s.x) < 0.01 && s.z > 0);
+    CHECK(std::abs(s.y - noonSunHeight((d + 0.5) / 48)) < 0.01);
+  }
+  // Six in the morning: rising in the east at the equinox, well up in summer, still down in winter.
+  CHECK(std::abs(sunAt(0.25).y) < 0.03 && sunAt(0.25).x > 0.95);
+  CHECK(sunAt(12.25).y > 0.1);
+  CHECK(sunAt(36.25).y < -0.1);
+  // Midnight: below the horizon.
+  CHECK(sunAt(5).y < -0.4);
+
+  // The moon starts full, rises as the sun sets, and is new half a cycle later; a winter full moon rides higher
+  // than a summer one.
+  const SkyState full = skyAt(0, ds, 12);
+  CHECK(std::abs(full.moonPhase - 0.5f) < 1e-4f && full.moonLit > 0.99f && full.moon.y > 0.3);
+  CHECK(std::string(moonPhaseName(full.moonPhase)) == "Full moon");
+  const SkyState newMoon = skyAt(4 * ds, ds, 12);
+  CHECK(newMoon.moonLit < 0.01f && std::string(moonPhaseName(newMoon.moonPhase)) == "New moon");
+  CHECK(skyAt(40 * ds, ds, 12).moon.y > skyAt(16 * ds, ds, 12).moon.y + 0.3);
+  // The stars turn: the same hour a season apart shows a different sky.
+  const SkyState a = skyAt(0.0 * ds, ds, 12), b = skyAt(12.0 * ds, ds, 12);
+  CHECK(std::abs(a.ex.x - b.ex.x) + std::abs(a.ex.z - b.ex.z) > 0.5);
+
+  // A world: 20-minute days by default, starts on day 1 of spring, and keeps its season length.
+  WorldInfo info;
+  CHECK(info.dayMinutes == 20 && info.seasonDays == 12);
+  info.seasonDays = 6;
+  info.gen.seed = 11;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  CHECK(w.calendar().day == 1 && w.calendar().season == Season::Spring && w.calendar().seasonDays == 6);
+  w.setTime((6 + 0.5) * w.daySeconds());
+  CHECK(w.calendar().season == Season::Summer);
+  CHECK(std::abs(w.sunHeight() - float(noonSunHeight(6.5 / 24))) < 0.01f);
+  CHECK(w.clock().daylight() && std::abs(w.clock().sunNoon - w.noonSunHeight()) < 1e-5f);
+  // Summer noon is warmer than spring noon, and midnight colder than either.
+  const DVec3 here = w.player().pos;
+  const float summerNoon = w.airTemperature(here);
+  w.setTime(0.5 * w.daySeconds());
+  const float springNoon = w.airTemperature(here);
+  w.setTime(1.0 * w.daySeconds());
+  const float springNight = w.airTemperature(here);
+  CHECK(summerNoon > springNoon && springNoon > springNight + 8);
+  CHECK(!w.clock().daylight());
+  const std::string dir = "build/test_world_sky";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo back;
+  double t = 0;
+  CHECK(SurvivalWorld::readInfo(dir, back, &t, errors));
+  CHECK(back.seasonDays == 6 && back.dayMinutes == 20);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1621,5 +1704,6 @@ int main() {
   testThrown();
   testGear();
   testSafeSpawn();
+  testSkyAndCalendar();
   return testResult();
 }

@@ -124,6 +124,11 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
     held3d_.init(paths_.gameRoot, herr);
     if (!herr.empty()) std::fprintf(stderr, "held models: %s\n", herr.c_str());
   }
+  {
+    std::string serr;
+    sky_.init(paths_.gameRoot, serr);
+    if (!serr.empty()) std::fprintf(stderr, "sky models: %s\n", serr.c_str());
+  }
   walk_.yaw = world_->player().yaw;
   walk_.pitch = world_->player().pitch;
   say("Welcome to " + world_->info().name + ". Press F1 for controls.");
@@ -141,6 +146,8 @@ void SurvivalGame::shutdown() {
   scaled_ = {};
   creatures_.shutdown();
   held3d_.shutdown();
+  sky_.shutdown();
+  stars_ = nullptr;
   effects_.clear();
   if (IsCursorHidden()) EnableCursor();
 }
@@ -912,19 +919,28 @@ void SurvivalGame::updateLife(float dt) {
 
 Lighting SurvivalGame::lighting() const {
   Lighting L;
-  const float tod = world_->timeOfDay();
-  const float a = float((tod - 0.25f) * 2 * 3.14159265f);
-  const float sunY = std::sin(a);                     // up at noon
+  // The sun and moon where survival::skyAt puts them: higher and longer in summer, low and short in winter.
+  const survival::SkyState sky = world_->sky();
+  const float sunY = float(sky.sun.y);
   const float day = smooth(-0.12f, 0.25f, sunY);       // 0 night, 1 day
   const float dusk = (1 - smooth(0.0f, 0.35f, std::abs(sunY))) * smooth(-0.25f, 0.0f, sunY);
-  Vector3 sun{std::cos(a) * 0.85f, sunY, 0.35f};
-  if (sunY < 0) sun = {-sun.x, -sunY * 0.8f + 0.2f, -0.3f};  // the moon lights the night from the other side
+  // By night the moon lights the land, as brightly as it's full and high; with no moon, only starlight.
+  const float moonUp = smooth(-0.05f, 0.2f, float(sky.moon.y));
+  const float moon = 0.3f + 0.7f * sky.moonLit * moonUp;
+  Vector3 sun{float(sky.sun.x), sunY, float(sky.sun.z)};
+  if (sunY < 0) {
+    sun = moonUp > 0 ? Vector3{float(sky.moon.x), std::max(0.2f, float(sky.moon.y)), float(sky.moon.z)}
+                     : Vector3{-float(sky.sun.x), 0.6f, -float(sky.sun.z)};
+    const float l = std::sqrt(sun.x * sun.x + sun.y * sun.y + sun.z * sun.z);
+    sun = {sun.x / l, sun.y / l, sun.z / l};
+  }
   L.sunDir = sun;
-  const Vector3 dayCol{1.0f, 0.96f, 0.88f}, duskCol{1.0f, 0.62f, 0.36f}, moonCol{0.16f, 0.2f, 0.32f};
+  const Vector3 dayCol{1.0f, 0.96f, 0.88f}, duskCol{1.0f, 0.62f, 0.36f}, moonCol{0.16f * moon, 0.2f * moon, 0.32f * moon};
   L.sunCol = lerp3(lerp3(moonCol, dayCol, day), duskCol, dusk * 0.7f);
-  L.fillCol = lerp3({0.08f, 0.1f, 0.18f}, {0.75f, 0.84f, 1.0f}, day);
-  L.ambSky = lerp3({0.09f, 0.11f, 0.2f}, {0.74f, 0.80f, 0.90f}, day);
-  L.ambGround = lerp3({0.05f, 0.05f, 0.07f}, {0.46f, 0.44f, 0.40f}, day);
+  const float nightAmb = 0.85f + 0.3f * sky.moonLit * moonUp;
+  L.fillCol = lerp3({0.08f * nightAmb, 0.1f * nightAmb, 0.18f * nightAmb}, {0.75f, 0.84f, 1.0f}, day);
+  L.ambSky = lerp3({0.09f * nightAmb, 0.11f * nightAmb, 0.2f * nightAmb}, {0.74f, 0.80f, 0.90f}, day);
+  L.ambGround = lerp3({0.05f * nightAmb, 0.05f * nightAmb, 0.07f * nightAmb}, {0.46f, 0.44f, 0.40f}, day);
   // Settings > Graphics > Brightness lifts shadows, mostly at night.
   {
     const float b = 1.0f + (settings_.brightness - 1.0f) * (1.0f - 0.8f * day);
@@ -978,6 +994,16 @@ void SurvivalGame::drawWorld() {
   r_.begin(cam, view, L);
   const DVec3 f = forward();
   const Vector3 fwd{float(f.x), float(f.y), float(f.z)};
+  // The sky first, far off round the camera and writing no depth, so everything else draws over it.
+  stars_ = nullptr;
+  if (sky_.ready()) {
+    const survival::SkyState sky = world_->sky();
+    const float night = 1 - smooth(-0.2f, 0.02f, float(sky.sun.y));
+    if (night > 0.5f && fwd.y > 0.1f) stars_ = sky_.near(sky, fwd, 11);
+    rlDisableDepthMask();
+    sky_.draw(r_, cam.position, sky, night, L.sky, stars_ != nullptr);
+    rlEnableDepthMask();
+  }
   // Time and draws per stage, for the stats panel and benchmarks.
   double mark = nowMs();
   std::size_t drawMark = r_.drawCalls(), triMark = r_.triangles();
@@ -1480,8 +1506,10 @@ void SurvivalGame::drawHud() {
     const DVec3& p = pl.pos;
     const world::Column col = world_->terrain().column(std::int64_t(std::floor(p.x / kCellM)), std::int64_t(std::floor(p.z / kCellM)));
     char b[160];
-    std::snprintf(b, sizeof b, "Day %d  %s   %s   %.0f C", world_->day(), clock(world_->timeOfDay()).c_str(),
-                  world::biomeName(col.biome), world_->airTemperature(p) + world_->fireWarmth(p));
+    const survival::Calendar cal = world_->calendar();
+    std::snprintf(b, sizeof b, "Day %d of %s, year %d   %s   %s   %.0f C", cal.dayOfSeason, survival::seasonName(cal.season),
+                  cal.year, clock(world_->timeOfDay()).c_str(), world::biomeName(col.biome),
+                  world_->airTemperature(p) + world_->fireWarmth(p));
     dl->AddRectFilled(ImVec2(10, 10), ImVec2(20 + ImGui::CalcTextSize(b).x, 16 + ImGui::GetFontSize() + 6), IM_COL32(0, 0, 0, 110), 4);
     dl->AddText(ImVec2(15, 13), IM_COL32(255, 255, 255, 230), b);
     float x = 30 + ImGui::CalcTextSize(b).x;
@@ -1498,6 +1526,14 @@ void SurvivalGame::drawHud() {
       if (ds.low[std::size_t(i)])
         tag(survival::dietLowTag(survival::Nutrient(i)), ds.empty[std::size_t(i)] ? IM_COL32(170, 40, 40, 220) : IM_COL32(120, 60, 40, 200));
     if (walk_.sneaking) tag("Sneaking", IM_COL32(40, 40, 60, 170));
+    // The moon's phase, once the sun is down.
+    const survival::SkyState sky = world_->sky();
+    if (sky.sun.y < 0.05) tag(survival::moonPhaseName(sky.moonPhase), IM_COL32(40, 50, 90, 170));
+  }
+  // The constellation you're looking at.
+  if (stars_ && !paused_ && !showInventory_) {
+    const std::string t = stars_->brightest.empty() ? stars_->name : stars_->name + "  (brightest star: " + stars_->brightest + ")";
+    centred(c.y - 70 * s, t, IM_COL32(200, 215, 255, 235));
   }
   if (settings_.showPosition) {
     const DVec3& p = pl.pos;

@@ -122,6 +122,7 @@ SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& fe
       scene_(rules.parts()),
       habitat_(*this) {
   info_.dayMinutes = std::clamp(info_.dayMinutes, 4.0f, 240.0f);
+  info_.seasonDays = clampSeasonDays(info_.seasonDays);
   scene_.setGround(&ground_);
   player_.inv.setRules(&rules_);
   if (species && species->size() > 0) {
@@ -174,13 +175,28 @@ float SurvivalWorld::timeOfDay() const {
 
 int SurvivalWorld::day() const { return int(std::floor(time_ / daySeconds())) + 1; }
 
-float SurvivalWorld::sunHeight() const { return float(std::sin(2 * kPi * (timeOfDay() - 0.25))); }
+SkyState SurvivalWorld::sky() const { return skyAt(time_, daySeconds(), info_.seasonDays); }
+
+Calendar SurvivalWorld::calendar() const { return calendarAt(time_, daySeconds(), info_.seasonDays); }
+
+float SurvivalWorld::sunHeight() const { return float(sky().sun.y); }
+
+float SurvivalWorld::noonSunHeight() const { return float(survival::noonSunHeight(calendar().yearFraction)); }
+
+life::Clock SurvivalWorld::clock() const {
+  life::Clock c{time_, daySeconds(), timeOfDay()};
+  c.sunHeight = sunHeight();
+  c.sunNoon = noonSunHeight();
+  return c;
+}
 
 float SurvivalWorld::airTemperature(DVec3 p) const {
   const world::Column c = terrain_.column(std::int64_t(std::floor(p.x / kCellM)), std::int64_t(std::floor(p.z / kCellM)));
-  // Yearly average at the surface, a day-night swing, and a little cooler higher up (6.5 C per km).
+  // Yearly average at the surface, a day-night swing (a little wider in summer and winter, when the sun stands higher
+  // or nights are longer), and a little cooler higher up (6.5 C per km).
   const double above = std::max(0.0, p.y - std::max(0, c.height) * kPlateM);
-  return c.temperature + 6.0f * sunHeight() - 1.0f - float(above * 0.0065);
+  const float sun = std::clamp(sunHeight() / float(std::cos(kLatitudeDeg * kPi / 180)), -1.3f, 1.3f);
+  return c.temperature + 6.0f * sun - 1.0f - float(above * 0.0065);
 }
 
 float SurvivalWorld::fireWarmth(DVec3 p) const {
@@ -296,7 +312,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     life_->enemySpawnScale = dr.enemySpawns;
     life_->safeCentre = player_.spawn;
     life_->safeRadius = float(safeRadius);
-    if (!freezeLife) life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
+    if (!freezeLife) life_->update(dt, habitat_, o, clock());
     for (life::HitEvent& h : life_->takeHits()) {
       if (h.victim == life::kPlayer) {
         if (player_.dead) continue;
@@ -1065,7 +1081,7 @@ Result SurvivalWorld::strike(std::uint32_t id, DVec3 eye, DVec3 dir) {
   double t = 0;
   life_->raycast(eye, dir, w.reach, false, got, t);
   const DVec3 point{eye.x + dir.x * t, eye.y + dir.y * t, eye.z + dir.z * t};
-  const life::Clock clock{time_, daySeconds(), timeOfDay()};
+  const life::Clock clock = this->clock();
   life_->hit(id, dmg, w.type, point, dir, clock);
   if (w.stagger > 0) life_->stagger(id, w.stagger);  // no-op if it died
   // A sweeping blade catches others in the arc in front of you.
@@ -1247,7 +1263,7 @@ void SurvivalWorld::updateProjectiles(float dt) {
   // Forget what was lodged in animals that are gone.
   if (life_ && !lodged_.empty())
     for (auto it = lodged_.begin(); it != lodged_.end();) it = life_->find(it->first) ? std::next(it) : lodged_.erase(it);
-  const life::Clock clock{time_, daySeconds(), timeOfDay()};
+  const life::Clock clock = this->clock();
   for (std::size_t i = 0; i < projectiles_.size();) {
     Projectile& p = projectiles_[i];
     p.age += dt;
@@ -1413,7 +1429,7 @@ Result SurvivalWorld::feed(std::uint32_t id) {
   life::Observer o;
   o.pos = player_.pos;
   o.present = true;
-  const life::FeedResult f = life_->feed(id, foodId, o, {time_, daySeconds(), timeOfDay()});
+  const life::FeedResult f = life_->feed(id, foodId, o, clock());
   const life::Creature* c = life_->find(id);
   const std::string species = c ? lowerName(life_->species().def(c->species).name) : "animal";
   switch (f.what) {

@@ -20,6 +20,7 @@
 #include "render/BrickRenderer.hpp"
 #include "render/CreatureRenderer.hpp"
 #include "render/HeldRenderer.hpp"
+#include "render/SkyRenderer.hpp"
 #include "render/HitEffects.hpp"
 #include "render/NatureRenderer.hpp"
 #include "render/TerrainRenderer.hpp"
@@ -154,6 +155,8 @@ class SurvivalGame {
   NatureRenderer nature_;
   CreatureRenderer creatures_;
   HeldRenderer held3d_;
+  SkyRenderer sky_;
+  const SkyRenderer::Constellation* stars_ = nullptr;  // the constellation you're looking at, at night
   HitEffects effects_;
 
   // Camera and body

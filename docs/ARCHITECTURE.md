@@ -25,6 +25,7 @@ their release order.
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
 | World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
+| Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -483,6 +484,13 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   and `safeRadius`) enemies never spawn, can't step in (`canStand`; one already inside may only step outwards), don't
   sense you while you're inside, give up a chase when you get in, and walk out if they find themselves inside.
   Neutrals come and go as usual. Scripted runs that place animals in front of you (`--animals`) turn it off.
+- **Night (0.11.0):** schedules follow the real sun (`Clock::sunHeight`, `sunNoon`, filled by `SurvivalWorld::clock`):
+  day animals are up from just before sunrise to just after sunset, so winter's long nights keep the night animals out
+  longer; twilight animals rest only in the middle of the day. After dark each region near you also gets its night's
+  **prowlers** (`Ecosystem::prowl`, `nightEnemies`, default 1): as many again of its night-schedule enemies (giant
+  spiders and scorpions), once per night (`Clock::night`, which changes at noon). A prowler isn't one of the region's
+  own, so killing one doesn't deplete it. By day they slip away once they've gone to ground, or as soon as they're
+  more than 40 m from you and not after anyone.
 - **Taming (0.7.0):** a species with a `tame` entry (rabbit, fox, deer, boar, wolf, elephant) lists its foods and a
   range of feeds. Holding one of its foods, without sprinting, draws it to you (`lured`); enemies only come if you
   crouch. Each feed from your hand (`Ecosystem::feed`, `SurvivalWorld::feed`) is one step; the last makes it tame: it
@@ -563,6 +571,23 @@ The design this grows into:
 **Survival** (detail in SURVIVAL_SPEC) sits on sections 9–12: resources, specialised workstations, needs with difficulty
 presets, wildlife, NPCs, agriculture and energy. The seasons, food, farming, husbandry and village design, and its
 releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
+
+**Sky and calendar (built, 0.11.0; `survival/Sky`, `render/SkyRenderer`).**
+- `skyAt(time, daySeconds, seasonDays)` is pure arithmetic: where the sun, the moon and the stars are, and the moon's
+  phase. The world is at 40° N. The sun goes round the ecliptic once a year, tilted 23.4°, so days run from about 9 hours
+  in midwinter to 15 in midsummer; the moon runs ahead of it, full every 8 days, and a winter full moon rides high.
+  The night sky turns once a year, so different constellations are up in different seasons.
+- `calendarAt` gives the day, the season (spring, summer, autumn, winter), the day of the season and the year. A world
+  begins on day 1 of spring (the equinox). `WorldInfo::seasonDays` (6, 12 or 24 in the New world menu; default 12) is
+  saved as `seasonDays`; worlds from before 0.11 get 12. New worlds have 20-minute days.
+- `SurvivalWorld::sunHeight` is the real sun's, so the day-night temperature swing is wider when the sun stands higher
+  or the nights are longer. Seasonal temperatures come in 0.12.
+- The client draws the sky first, writing no depth (`SkyRenderer::draw`): stars (three brightnesses) once the sun is
+  down, the sun as a disc that reddens near the horizon, the moon lit by the sun so it shows its phase, and a bowl in
+  the sky's colour below the horizon. Lighting follows the same sun; by night the moon lights the land as brightly as
+  it is full and high. Look up at a constellation at night and its lines show and its name appears under the
+  crosshair. The HUD reads "Day 5 of Spring, year 1" and, once the sun is down, the moon's phase. Scripted runs can go
+  to a day with `--day N`.
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

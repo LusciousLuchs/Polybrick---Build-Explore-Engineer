@@ -18,6 +18,7 @@
 #include "survival/Inventory.hpp"
 #include "survival/Needs.hpp"
 #include "survival/Rules.hpp"
+#include "survival/Sky.hpp"
 #include "world/Terrain.hpp"
 
 namespace pb::survival {
@@ -30,7 +31,8 @@ struct WorldInfo {
   std::string game;               // game version that last saved it
   world::WorldSettings gen;
   Difficulty difficulty = Difficulty::Normal;
-  float dayMinutes = 24;          // real minutes per day
+  float dayMinutes = 20;          // real minutes per day
+  int seasonDays = 12;            // days per season (6, 12 or 24 in the menu); a year is four seasons
 };
 
 struct Result {
@@ -140,6 +142,10 @@ class SurvivalWorld {
   float timeOfDay() const;                            // 0..1, 0.5 = noon
   int day() const;                                    // 1, 2, ...
   float sunHeight() const;                            // -1..1 (sine of the sun's elevation)
+  float noonSunHeight() const;                        // the same at today's noon
+  SkyState sky() const;                               // sun, moon and stars now
+  Calendar calendar() const;                          // year, season and day
+  life::Clock clock() const;                          // the time, for pb_life
   float airTemperature(DVec3 posM) const;
   float fireWarmth(DVec3 posM) const;                 // from lit stations nearby
 

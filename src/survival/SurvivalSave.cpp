@@ -143,6 +143,7 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   writeSettings(w, info_.gen);
   w.key("difficulty").value(difficultyId(info_.difficulty))
       .key("dayMinutes").value(double(info_.dayMinutes))
+      .key("seasonDays").value(info_.seasonDays)
       .key("time").value(time_)
       .key("rolls").value(std::to_string(rolls_))
       .newline().key("player").beginObject();
@@ -270,6 +271,7 @@ bool SurvivalWorld::readInfo(const std::string& dir, WorldInfo& out, double* tim
   out.gen = readSettings(r.get("generator"));
   if (!difficultyFromId(r.str("difficulty", "normal"), out.difficulty)) out.difficulty = Difficulty::Normal;
   out.dayMinutes = float(r.number("dayMinutes", 24));
+  out.seasonDays = clampSeasonDays(int(r.integer("seasonDays", kDefaultSeasonDays)));
   if (time) *time = r.number("time", 0);
   return true;
 }

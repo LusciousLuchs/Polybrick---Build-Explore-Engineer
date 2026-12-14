@@ -18,6 +18,7 @@
 // No rendering and no input. Units are metres; yaw 0 faces +Z, and forward is (sin yaw, 0, cos yaw).
 #pragma once
 
+#include <cmath>
 #include <cstdint>
 #include <map>
 #include <string>
@@ -78,6 +79,7 @@ struct Creature {
   std::uint64_t rng = 0;
   // Taming
   bool tame = false;               // the player's
+  bool prowler = false;            // one of the night's extra enemies: it slips away by day
   bool stay = false;               // tame: told to stay at stayAt
   bool lured = false;              // wild: coming for the food in the player's hand
   int fed = 0, feedsNeeded = 0;    // wild: feeds so far, and how many it takes (0: not rolled yet)
@@ -114,6 +116,15 @@ struct Clock {
   double time = 0;                // seconds since the world began
   double daySeconds = 1440;
   float timeOfDay = 0.5f;         // 0..1, 0.5 noon
+  // Sine of the sun's height now and at today's noon (survival::skyAt). When left out, worked out from the time of
+  // day as if the sun stood overhead at noon on an even day.
+  float sunHeight = -2;
+  float sunNoon = 0;
+  float sun() const;
+  float noon() const { return sunNoon > 0 ? sunNoon : 1.0f; }
+  bool daylight() const { return sun() > -0.08f; }  // up and about by day: from just before sunrise to just after sunset
+  // Changes at noon, so an evening and the morning after are the same night.
+  long long night() const { return daySeconds > 0 ? (long long)std::floor(time / daySeconds + 0.5) : 0; }
 };
 
 // A hit: for effects (blood, chips, sounds) and for hurting the player.
@@ -170,6 +181,7 @@ class Ecosystem {
   float carcassSeconds = 600;     // a carcass lasts this long (real seconds) unless butchered first
   float healthScale = 1;          // wild animals spawn with this much more health (difficulty)
   float enemySpawnScale = 1;      // regions hold this many times the enemies (difficulty)
+  float nightEnemies = 1;         // after dark, night enemies (spiders, scorpions) come up this many times over again
   float tameLeash = 48;           // metres: a following animal further than this catches up at once
   // A safe area (round the world's spawn): enemies don't spawn in it, don't step into it, and leave you be while
   // you're inside. 0: none.
@@ -235,6 +247,10 @@ class Ecosystem {
 
   void spawnRegions(const Habitat& h, const Observer& player, const Clock& clock);
   void activate(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock);
+  void prowl(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock);
+  bool placeGroup(std::uint64_t region, SpeciesIndex s, int g, int n, const Habitat& h, const Observer& player,
+                  const Clock& clock, std::uint64_t visit, bool prowler);
+  double regionDensity(std::uint64_t region, SpeciesIndex s, const Habitat& h) const;
   void think(Creature& c, const Habitat& h, const Observer& player, const Clock& clock);
   void thinkTame(Creature& c, const Habitat& h, const Observer& player);
   void leaveGroup(Creature& c);
@@ -259,6 +275,7 @@ class Ecosystem {
   std::unordered_map<std::uint32_t, std::size_t> byId_;
   std::uint32_t nextId_ = 1, nextGroup_ = 1;
   std::unordered_map<std::uint64_t, int> active_;  // region -> times activated
+  std::unordered_map<std::uint64_t, long long> prowled_;  // region -> the night its prowlers last came up
   std::map<std::uint64_t, std::vector<Kill>> kills_;
   std::vector<HitEvent> hits_;
   std::vector<Notice> notices_;

@@ -240,6 +240,17 @@ void MainMenu::drawNewWorld(Action& a) {
     ImGui::SliderFloat("Trees and plants", &in.gen.vegetation, 0.3f, 2.0f, "%.1fx");
     ImGui::SliderFloat("Stone and ore", &in.gen.resourceAbundance, 0.3f, 2.0f, "%.1fx");
     ImGui::SliderFloat("Day length", &in.dayMinutes, 10, 60, "%.0f minutes");
+    {
+      static const char* const kSeasonNames[3] = {"6 days", "12 days", "24 days"};
+      int season = 1;
+      for (int i = 0; i < 3; ++i)
+        if (survival::kSeasonLengths[i] == in.seasonDays) season = i;
+      ImGui::Combo("Season length", &season, kSeasonNames, 3);
+      in.seasonDays = survival::kSeasonLengths[season];
+      if (ImGui::IsItemHovered())
+        ImGui::SetTooltip("Days in each season. A year is spring, summer, autumn and winter: summer days are long,\n"
+                          "winter nights are long, and the stars overhead change with the seasons.");
+    }
   }
   ImGui::PopItemWidth();
   ImGui::Separator();
@@ -271,9 +282,10 @@ void MainMenu::drawLoadWorld(Action& a) {
   for (int i = 0; i < int(worlds_.size()); ++i) {
     const Entry& w = worlds_[std::size_t(i)];
     ImGui::PushID(i);
-    const int day = int(w.time / (w.info.dayMinutes * 60.0)) + 1;
+    const survival::Calendar cal = survival::calendarAt(w.time, w.info.dayMinutes * 60.0, w.info.seasonDays);
     char line[256];
-    std::snprintf(line, sizeof line, "%s\n  Day %d, %s, %d km, seed %llu   %s", w.info.name.c_str(), day,
+    std::snprintf(line, sizeof line, "%s\n  Day %d of %s, year %d, %s, %d km, seed %llu   %s", w.info.name.c_str(),
+                  cal.dayOfSeason, survival::seasonName(cal.season), cal.year,
                   survival::difficultyName(w.info.difficulty), w.info.gen.sizeKm, (unsigned long long)w.info.gen.seed,
                   w.modified.c_str());
     if (ImGui::Selectable(line, false, ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_AllowOverlap,

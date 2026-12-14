@@ -49,6 +49,7 @@ void Ecosystem::clear() {
   creatures_.clear();
   byId_.clear();
   active_.clear();
+  prowled_.clear();
   kills_.clear();
   hits_.clear();
   notices_.clear();
@@ -123,13 +124,18 @@ DVec3 Ecosystem::center(const Creature& c) const {
   return {c.pos.x, c.pos.y + h, c.pos.z};
 }
 
+float Clock::sun() const {
+  if (sunHeight >= -1.5f) return sunHeight;
+  return float(std::sin(2 * kPi * (double(timeOfDay) - 0.25)));
+}
+
 bool Ecosystem::active(const SpeciesDef& d, const Clock& clock) const {
-  const float t = clock.timeOfDay;
-  const bool day = t > 0.24f && t < 0.77f;
+  // By the sun, so winter nights (long) bring the night animals out sooner and keep them out later.
+  const bool day = clock.daylight();
   switch (d.schedule) {
     case Schedule::Day: return day;
     case Schedule::Night: return !day;
-    case Schedule::Twilight: return !(t > 0.38f && t < 0.62f);
+    case Schedule::Twilight: return !(clock.sun() > 0.68f * clock.noon());  // all but the middle of the day
     default: return true;
   }
 }
@@ -226,6 +232,7 @@ void Ecosystem::spawnRegions(const Habitat& h, const Observer& player, const Clo
       const std::uint64_t key = it->first;
       for (std::size_t i = creatures_.size(); i-- > 0;)
         if (creatures_[i].home == key && !creatures_[i].tame) remove(creatures_[i].id);
+      prowled_.erase(key);
       it = active_.erase(it);
     } else {
       ++it;
@@ -244,30 +251,34 @@ void Ecosystem::spawnRegions(const Habitat& h, const Observer& player, const Clo
     }
   std::sort(todo.begin(), todo.end());
   for (auto& [d, key] : todo) activate(key, h, player, clock);
+  // After dark, the regions already about you get their night's prowlers too.
+  if (!clock.daylight())
+    for (auto& [key, n] : active_) prowl(key, h, player, clock);
+}
+
+double Ecosystem::regionDensity(std::uint64_t region, SpeciesIndex s, const Habitat& h) const {
+  // The region's biomes, from five spots (water counts as no habitat).
+  const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
+  const double x0 = rx * kRegionM, z0 = rz * kRegionM;
+  const double sx[5] = {0.5, 0.25, 0.75, 0.25, 0.75}, sz[5] = {0.5, 0.25, 0.25, 0.75, 0.75};
+  const SpeciesDef& d = lib_.def(s);
+  double dens = 0;
+  for (int i = 0; i < 5; ++i) {
+    const double x = x0 + sx[i] * kRegionM, z = z0 + sz[i] * kRegionM;
+    if (!h.water(x, z)) dens += d.density[int(h.biome(x, z))];
+  }
+  return dens / 5;
 }
 
 void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock) {
   active_[region] = 1;
   const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
-  const double x0 = rx * kRegionM, z0 = rz * kRegionM;
-  // The region's biomes, from five spots (water counts as no habitat).
-  world::Biome biomes[5];
-  bool dry[5];
-  const double sx[5] = {0.5, 0.25, 0.75, 0.25, 0.75}, sz[5] = {0.5, 0.25, 0.25, 0.75, 0.75};
-  for (int i = 0; i < 5; ++i) {
-    const double x = x0 + sx[i] * kRegionM, z = z0 + sz[i] * kRegionM;
-    biomes[i] = h.biome(x, z);
-    dry[i] = !h.water(x, z);
-  }
   // Each visit puts the animals in different places; how many there are depends only on the region and the kills.
   const std::uint64_t visit = std::uint64_t(clock.time / 60.0);
   const double areaKm2 = kRegionM * kRegionM / 1e6;
   for (SpeciesIndex s = 0; s < lib_.size(); ++s) {
     const SpeciesDef& d = lib_.def(s);
-    double dens = 0;
-    for (int i = 0; i < 5; ++i)
-      if (dry[i]) dens += d.density[int(biomes[i])];
-    dens /= 5;
+    const double dens = regionDensity(region, s, h);
     if (dens <= 0) continue;
     const double avgGroup = (d.groupMin + d.groupMax) * 0.5;
     const double groupsF = dens * areaKm2 / avgGroup * (d.enemy() ? std::max(0.0f, enemySpawnScale) : 1.0f);
@@ -286,43 +297,78 @@ void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer&
       sizes[std::size_t(g)] -= take;
       gone -= take;
     }
+    for (int g = 0; g < groups; ++g) placeGroup(region, s, g, sizes[std::size_t(g)], h, player, clock, visit, false);
+  }
+  if (!clock.daylight()) prowl(region, h, player, clock);
+}
+
+void Ecosystem::prowl(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock) {
+  const long long night = clock.night();
+  auto it = prowled_.find(region);
+  if (it != prowled_.end() && it->second == night) return;
+  prowled_[region] = night;
+  if (nightEnemies <= 0) return;
+  // More of the night's enemies come up after dark: extra groups on top of the region's own, for this night only.
+  const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
+  const std::uint64_t visit = noise::mix64(0x6e16'4700ull + std::uint64_t(night));
+  const double areaKm2 = kRegionM * kRegionM / 1e6;
+  for (SpeciesIndex s = 0; s < lib_.size(); ++s) {
+    const SpeciesDef& d = lib_.def(s);
+    if (!d.enemy() || d.schedule != Schedule::Night) continue;
+    const double dens = regionDensity(region, s, h);
+    if (dens <= 0) continue;
+    const double avgGroup = (d.groupMin + d.groupMax) * 0.5;
+    const double groupsF = dens * areaKm2 / avgGroup * std::max(0.0f, enemySpawnScale) * nightEnemies;
+    int groups = int(std::floor(groupsF));
+    if (noise::unit(noise::hash(seed_ ^ visit, kSpawnSalt + 5000 + s, rx, rz)) < groupsF - groups) ++groups;
     for (int g = 0; g < groups; ++g) {
-      const int n = sizes[std::size_t(g)];
-      if (n <= 0 || creatures_.size() >= maxCreatures) continue;
-      // A spot in the region where this species lives, away from the player.
-      DVec3 at;
-      bool found = false;
-      for (int t = 0; t < 12 && !found; ++t) {
-        const std::uint64_t hh = noise::hash(seed_ ^ noise::mix64(visit), kSpawnSalt + 2000 + s * 131 + std::uint64_t(g) * 17 + std::uint64_t(t), rx, rz);
-        const double x = x0 + 2 + noise::unit(hh) * (kRegionM - 4), z = z0 + 2 + noise::unit(noise::mix64(hh)) * (kRegionM - 4);
-        if (h.water(x, z) || d.density[int(h.biome(x, z))] <= 0) continue;
-        const double y = h.groundY(x, z);
-        if (player.present && hdist({x, y, z}, player.pos) < 28) continue;
-        if (d.enemy() && inSafe({x, y, z})) continue;
-        const double half = d.width * 0.5;
-        if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
-        at = {x, y, z};
-        found = true;
-      }
-      if (!found) continue;
-      const bool social = n > 1 || d.has(kHerd) || d.has(kPack);
-      const std::uint32_t group = social ? newGroup() : 0;
-      for (int i = 0; i < n && creatures_.size() < maxCreatures; ++i) {
-        DVec3 p = at;
-        if (i > 0) {
-          const std::uint64_t hh = noise::hash(seed_, kSpawnSalt + 3000 + std::uint64_t(i), std::int64_t(at.x * 10), std::int64_t(at.z * 10));
-          const double a = noise::unit(hh) * 2 * kPi, r = 1.5 + noise::unit(noise::mix64(hh)) * (2.0 + n * 0.4);
-          const DVec3 q{at.x + std::sin(a) * r, 0, at.z + std::cos(a) * r};
-          if (!h.water(q.x, q.z)) p = {q.x, h.groundY(q.x, q.z), q.z};
-        }
-        const bool young = i > 0 && d.youngChance > 0 &&
-                           noise::unit(noise::hash(seed_, kSpawnSalt + 4000 + std::uint64_t(i), rx + g, rz)) < d.youngChance;
-        const std::uint32_t id = spawn(s, p, group, i == 0 && group != 0, young, region);
-        Creature& c = *findMut(id);
-        if (d.has(kBurrow) && !active(d, clock)) c.mode = Mode::Burrowed;
-      }
+      const double u = noise::unit(noise::hash(seed_ ^ visit, kSpawnSalt + 6000 + s * 31 + std::uint64_t(g), rx, rz));
+      const int n = d.groupMin + std::min(d.groupMax - d.groupMin, int(u * (d.groupMax - d.groupMin + 1)));
+      placeGroup(region, s, g, n, h, player, clock, visit, true);
     }
   }
+}
+
+bool Ecosystem::placeGroup(std::uint64_t region, SpeciesIndex s, int g, int n, const Habitat& h, const Observer& player,
+                           const Clock& clock, std::uint64_t visit, bool prowler) {
+  if (n <= 0 || creatures_.size() >= maxCreatures) return false;
+  const SpeciesDef& d = lib_.def(s);
+  const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
+  const double x0 = rx * kRegionM, z0 = rz * kRegionM;
+  // A spot in the region where this species lives, away from the player.
+  DVec3 at;
+  bool found = false;
+  for (int t = 0; t < 12 && !found; ++t) {
+    const std::uint64_t hh = noise::hash(seed_ ^ noise::mix64(visit), kSpawnSalt + 2000 + s * 131 + std::uint64_t(g) * 17 + std::uint64_t(t), rx, rz);
+    const double x = x0 + 2 + noise::unit(hh) * (kRegionM - 4), z = z0 + 2 + noise::unit(noise::mix64(hh)) * (kRegionM - 4);
+    if (h.water(x, z) || d.density[int(h.biome(x, z))] <= 0) continue;
+    const double y = h.groundY(x, z);
+    if (player.present && hdist({x, y, z}, player.pos) < 28) continue;
+    if (d.enemy() && inSafe({x, y, z})) continue;
+    const double half = d.width * 0.5;
+    if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
+    at = {x, y, z};
+    found = true;
+  }
+  if (!found) return false;
+  const bool social = n > 1 || d.has(kHerd) || d.has(kPack);
+  const std::uint32_t group = social ? newGroup() : 0;
+  for (int i = 0; i < n && creatures_.size() < maxCreatures; ++i) {
+    DVec3 p = at;
+    if (i > 0) {
+      const std::uint64_t hh = noise::hash(seed_, kSpawnSalt + 3000 + std::uint64_t(i), std::int64_t(at.x * 10), std::int64_t(at.z * 10));
+      const double a = noise::unit(hh) * 2 * kPi, r = 1.5 + noise::unit(noise::mix64(hh)) * (2.0 + n * 0.4);
+      const DVec3 q{at.x + std::sin(a) * r, 0, at.z + std::cos(a) * r};
+      if (!h.water(q.x, q.z)) p = {q.x, h.groundY(q.x, q.z), q.z};
+    }
+    const bool young = !prowler && i > 0 && d.youngChance > 0 &&
+                       noise::unit(noise::hash(seed_, kSpawnSalt + 4000 + std::uint64_t(i), rx + g, rz)) < d.youngChance;
+    const std::uint32_t id = spawn(s, p, group, i == 0 && group != 0, young, region);
+    Creature& c = *findMut(id);
+    c.prowler = prowler;
+    if (d.has(kBurrow) && !active(d, clock)) c.mode = Mode::Burrowed;
+  }
+  return true;
 }
 
 // ---- Senses and decisions ----------------------------------------------------------------------------------------------
@@ -992,7 +1038,8 @@ void Ecosystem::makeTame(std::uint32_t id, double time) {
   Creature* c = findMut(id);
   if (!c || !c->alive() || c->tame) return;
   // Yours now. Its home region gets another in its place, in time.
-  recordKill(c->home, c->species, time);
+  if (!c->prowler) recordKill(c->home, c->species, time);
+  c->prowler = false;
   leaveGroup(*c);
   c->tame = true;
   c->stay = false;
@@ -1152,7 +1199,7 @@ void Ecosystem::damage(Creature& v, float amount, DamageType type, DVec3 point, 
     v.speed = 0;
     v.windup = -1;
     if (v.tame) notice(v, (v.name.empty() ? "Your " + d.name : v.name) + " died.", true);
-    else recordKill(v.home, v.species, clock.time);
+    else if (!v.prowler) recordKill(v.home, v.species, clock.time);  // a night's prowler isn't one of the region's own
     // The group gets a new leader.
     if (v.leader && v.group) {
       v.leader = false;
@@ -1521,6 +1568,15 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
   // Old carcasses go.
   for (std::size_t i = creatures_.size(); i-- > 0;)
     if (!creatures_[i].alive() && creatures_[i].deadTime > carcassSeconds) remove(creatures_[i].id);
+  // By day the night's extra prowlers slip away: once they've gone to ground, or when they're out of the way and not
+  // after anyone.
+  if (clock.daylight())
+    for (std::size_t i = creatures_.size(); i-- > 0;) {
+      const Creature& c = creatures_[i];
+      if (!c.prowler || !c.alive() || c.tame) continue;
+      const bool away = !player.present || hdist(c.pos, player.pos) > 40;
+      if (c.mode == Mode::Burrowed || (away && c.mode != Mode::Chase && c.mode != Mode::Attack)) remove(c.id);
+    }
 }
 
 // ---- Queries -----------------------------------------------------------------------------------------------------------

@@ -6,6 +6,7 @@
 //   --survival NAME     go straight into the survival world NAME (made if it doesn't exist)
 //   --worlds DIR        keep survival worlds here             --seed N, --difficulty relaxed|normal|demanding
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
+//   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit and a lit campfire
 //   --station           open the nearest workstation's window
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
@@ -209,7 +210,7 @@ int main(int argc, char** argv) {
   int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
-  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, stand[6] = {0, 0, 0, 0, 0, 0};
+  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem;
@@ -241,6 +242,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--seed")) seed = std::strtoull(next(), nullptr, 10);
     else if (!std::strcmp(argv[i], "--difficulty")) difficulty = next();
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
+    else if (!std::strcmp(argv[i], "--day")) dayArg = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
@@ -462,6 +464,7 @@ int main(int argc, char** argv) {
       game->world().freezeLife = true;
       game->setPoseOverride(pose);
     }
+    if (dayArg >= 1) game->world().setTime((std::floor(dayArg) - 1 + game->world().timeOfDay()) * game->world().daySeconds());
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (slot >= 0 && slot < 9) game->world().player().hotbar = slot;
     for (const std::string& id : wearItems) {
