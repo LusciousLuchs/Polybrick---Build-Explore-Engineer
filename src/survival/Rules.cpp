@@ -158,7 +158,41 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
         ok = false;
       }
     }
-    d.stack = int(v.integer("stack", d.isTool ? 1 : 50));
+    if (json::Value a = v.get("armor"); a.exists()) {
+      d.isArmor = true;
+      const std::string slot = a.str("slot", "body");
+      if (slot == "head") d.armor.slot = WornSlot::Head;
+      else if (slot == "body") d.armor.slot = WornSlot::Body;
+      else {
+        errors += path + ": item " + d.id + ": armour slot must be head or body\n";
+        ok = false;
+      }
+      d.armor.cut = float(a.number("cut", 0));
+      d.armor.blunt = float(a.number("blunt", 0));
+      d.armor.pierce = float(a.number("pierce", 0));
+      d.armor.weight = float(a.number("weight", 0));
+      d.armor.warmth = float(a.number("warmth", 0));
+      d.armor.durability = int(a.integer("durability", 200));
+      for (float x : {d.armor.cut, d.armor.blunt, d.armor.pierce})
+        if (x < 0 || x > 0.9f) {
+          errors += path + ": item " + d.id + ": armour protection must be 0..0.9\n";
+          ok = false;
+          break;
+        }
+    }
+    if (json::Value sh = v.get("shield"); sh.exists()) {
+      d.isShield = true;
+      d.shield.block = float(sh.number("block", 0.5));
+      d.shield.arc = float(sh.number("arc", 60));
+      d.shield.stamina = float(sh.number("stamina", 0.5));
+      d.shield.weight = float(sh.number("weight", 2));
+      d.shield.durability = int(sh.integer("durability", 200));
+      if (d.shield.block <= 0 || d.shield.block > 1) {
+        errors += path + ": item " + d.id + ": a shield blocks a share of 0..1\n";
+        ok = false;
+      }
+    }
+    d.stack = int(v.integer("stack", d.isTool || d.isArmor || d.isShield ? 1 : 50));
     if (d.stack < 1) d.stack = 1;
     json::Value f = v.get("food");
     if (f.exists()) {
@@ -351,6 +385,16 @@ bool Rules::loadManufacturing(const std::string& path, std::string& errors) {
     }
   }
   return ok;
+}
+
+float ArmorInfo::against(life::DamageType t) const {
+  switch (t) {
+    case life::DamageType::Blunt: return blunt;
+    case life::DamageType::Cut: case life::DamageType::Claw: return cut;
+    case life::DamageType::Pierce: case life::DamageType::Sting: return pierce;
+    case life::DamageType::Bite: return 0.5f * (cut + pierce);
+  }
+  return 0;
 }
 
 WeaponStats Rules::weapon(ItemIndex item) const {

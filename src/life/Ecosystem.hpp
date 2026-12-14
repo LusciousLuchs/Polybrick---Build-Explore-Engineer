@@ -123,6 +123,8 @@ struct HitEvent {
   SpeciesIndex victimSpecies = kNoSpecies;  // kNoSpecies when the player was hit
   float venom = 0;                // poison the victim takes over the next seconds
   bool killed = false;
+  bool blocked = false;           // the player took it on a shield
+  float armour = 0;               // damage the player's armour took away
 };
 
 struct Notice {

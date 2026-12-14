@@ -13,7 +13,7 @@ Arrows, darts, javelins and stones point along +Y; the game turns them to their 
 their tops, the brick look at hand size.
 
 Colour groups: "grip" (dark wood and leather), "head" (the game tints it with the item's colour: copper, bronze,
-stone, wood), and a few fixed ones ("string", "shaft", "fletch"). The OBJ files carry no materials.
+stone, wood), and a few fixed ones ("string", "shaft", "fletch", "rim"). The OBJ files carry no materials.
 """
 import bpy, bmesh, math, os
 
@@ -31,7 +31,8 @@ scene = bpy.context.scene
 scene.unit_settings.system = 'METRIC'
 
 # Preview colours (the game uses the item's own colour for "head").
-PREVIEW = {"grip": "#5e4230", "head": "#b8924c", "string": "#ebe6d7", "shaft": "#aa8250", "fletch": "#5a9646"}
+PREVIEW = {"grip": "#5e4230", "head": "#b8924c", "string": "#ebe6d7", "shaft": "#aa8250", "fletch": "#5a9646",
+           "rim": "#4e4e54"}
 
 
 def B(x0, x1, y0, y1, z0, z1, group="head", studs=False):
@@ -151,6 +152,27 @@ def slingshot():
         B(48, 56, 170, 182, -48, -10, "string"), B(-56, 56, 168, 184, -60, -48, "head")]
 
 
+def shield():
+    """A round shield, face towards +z: a face in the item's colour, a dark rim and boss, a grip behind. Origin at the
+    grip."""
+    R, step, band = 300, 30, 28
+    face, rim = [], []
+    for y0 in range(-R, R, step):
+        yc = y0 + step / 2
+        w = math.sqrt(max(0.0, R * R - yc * yc))
+        if w < 20:
+            continue
+        wi = math.sqrt(max(0.0, (R - band) ** 2 - yc * yc)) if abs(yc) < R - band else 0
+        if wi > 10:  # the face, both sides in the item's colour, inside a dark rim standing proud of it
+            face.append(B(-wi, wi, y0, y0 + step, -10, 10))
+            rim += [B(-w, -wi, y0, y0 + step, -13, 13, "rim"), B(wi, w, y0, y0 + step, -13, 13, "rim")]
+        else:
+            rim.append(B(-w, w, y0, y0 + step, -13, 13, "rim"))
+    boss = [B(-60, 60, -60, 60, 10, 36, "rim"), B(-36, 36, -36, 36, 36, 52, "rim", True)]
+    grip = [B(-70, 70, -14, 14, -40, -10, "grip")]
+    return face + rim + boss + grip
+
+
 def stone():
     return [B(-20, 20, -16, 16, -20, 20, studs=True), B(-14, 14, -22, 22, -14, 14), B(-24, 24, -10, 10, -14, 14),
             B(-14, 14, -10, 10, -24, 24)]
@@ -163,7 +185,7 @@ def item():
 
 MODELS_DEF = {"knife": knife, "sword": sword, "axe": axe, "war_axe": war_axe, "pick": pick, "hammer": hammer,
               "shovel": shovel, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
-              "javelin": javelin, "atlatl": atlatl, "slingshot": slingshot,
+              "javelin": javelin, "atlatl": atlatl, "slingshot": slingshot, "shield": shield,
               "arrow": arrow, "dart": dart, "stone": stone, "item": item}
 
 

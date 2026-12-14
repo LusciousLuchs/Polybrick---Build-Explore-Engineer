@@ -24,8 +24,8 @@ int Inventory::room(ItemIndex item) const {
 int Inventory::add(ItemIndex item, int count, float durability) {
   if (item == kNoItem || count <= 0) return 0;
   const int lim = stackLimit(item);
-  const bool tool = rules_ && rules_->item(item).isTool;
-  if (durability < 0) durability = tool ? float(rules_->item(item).tool.durability) : 0;
+  const bool tool = rules_ && rules_->item(item).maxDurability() > 0;
+  if (durability < 0) durability = tool ? rules_->item(item).maxDurability() : 0;
   // Top up partial stacks first (tools stack only when their item says so: javelins), then fill empty slots.
   if (!tool || lim > 1)
     for (ItemStack& s : slots)

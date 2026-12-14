@@ -62,6 +62,29 @@ struct WeaponStats {
   float draw = 0, launch = 0, power = 1;
 };
 
+// Something worn: on the head or the body.
+enum class WornSlot : std::uint8_t { Shield, Head, Body };
+inline constexpr int kWornSlots = 3;
+
+struct ArmorInfo {
+  WornSlot slot = WornSlot::Body;
+  // Share of a blow's damage taken away, by damage type. Bites count as half cut, half pierce; claws as cut;
+  // stings as pierce (and the venom goes down with it).
+  float cut = 0, blunt = 0, pierce = 0;
+  float weight = 0;        // slows you a little and tires you sooner
+  float warmth = 0;        // degrees C added to how warm you feel: good in the cold, thirsty work in the heat
+  int durability = 200;    // damage it can soak up before it falls apart
+  float against(life::DamageType t) const;
+};
+
+struct ShieldInfo {
+  float block = 0.5f;      // share of a blow from in front that it stops
+  float arc = 60;          // degrees either side of where you look that it covers
+  float stamina = 0.5f;    // stamina spent per point of damage stopped
+  float weight = 2;
+  int durability = 200;    // damage it can stop before it breaks
+};
+
 struct FoodInfo {
   float hunger = 0, thirst = 0, health = 0;
   NutrientSet nutrients{};  // what it adds to each food group
@@ -78,6 +101,16 @@ struct ItemDef {
   FoodInfo food;
   bool isAmmo = false;
   AmmoInfo ammo;
+  bool isArmor = false;
+  ArmorInfo armor;
+  bool isShield = false;
+  ShieldInfo shield;
+  bool wearable() const { return isArmor || isShield; }
+  WornSlot wornSlot() const { return isShield ? WornSlot::Shield : armor.slot; }
+  // Uses (tools) or damage (armour, shields) before it breaks; 0 for things that don't wear.
+  float maxDurability() const {
+    return isTool ? float(tool.durability) : isArmor ? float(armor.durability) : isShield ? float(shield.durability) : 0.0f;
+  }
   ItemIndex returns = kNoItem;           // what is left after eating or drinking (an empty pot)
   StationIndex placesStation = kHand;    // placing it puts down this station
   bool placesTerrain = false;

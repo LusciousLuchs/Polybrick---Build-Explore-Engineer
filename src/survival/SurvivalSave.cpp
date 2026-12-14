@@ -168,6 +168,13 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
     if (pr.landed && pr.keep)
       w.beginArray().value(rules_.item(pr.ammo).id).value(pr.pos.x).value(pr.pos.y).value(pr.pos.z)
           .value(pr.vel.x).value(pr.vel.y).value(pr.vel.z).value(double(pr.age)).endArray();
+  w.endArray();
+  // What you wear: shield, helmet, body armour.
+  w.key("worn").beginArray();
+  for (const ItemStack& s : player_.worn) {
+    if (s.empty()) w.raw("null");
+    else w.beginArray().value(rules_.item(s.item).id).value(double(s.durability)).endArray();
+  }
   w.endArray()
       .key("dead").value(player_.dead)
       .newline().key("slots").beginArray();
@@ -298,6 +305,21 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   const json::Value fat = p.get("fatigue");
   for (const std::string& k : fat.keys()) player_.fatigue[k] = std::max(0.0f, float(fat.number(k.c_str(), 0)));
   player_.dead = p.get("dead").asBool(false);
+  player_.worn = {};
+  player_.blocking = false;
+  {
+    std::size_t k = 0;
+    for (json::Value s : p.get("worn").items()) {
+      if (k >= player_.worn.size()) break;
+      if (s.isArray() && s.size() >= 2) {
+        const ItemIndex it = rules_.findItem(std::string(s.at(0).asString()));
+        // Only into the slot it belongs in (a renamed or changed item is dropped).
+        if (it != kNoItem && rules_.item(it).wearable() && std::size_t(rules_.item(it).wornSlot()) == k)
+          player_.worn[k] = {it, 1, float(s.at(1).asNumber())};
+      }
+      ++k;
+    }
+  }
   projectiles_.clear();
   for (json::Value a : p.get("spent").items()) {
     if (!a.isArray() || a.size() < 8) continue;

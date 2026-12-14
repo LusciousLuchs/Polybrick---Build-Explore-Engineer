@@ -21,8 +21,9 @@ Download the newest build from the [Releases page](https://github.com/LusciousLu
 
 The game updates itself: it checks the latest release at start-up and installs a newer one when you restart.
 
-The title screen offers **survival** (a generated world: gather, craft at workstations up to bronze, build with the parts
-you make, hunt with swords, maces, spears, bows and slings, avoid or tame the wildlife, eat a varied diet, stay watered and warm) and **creative building**, where you walk or fly around your build (or switch to an orbit camera). The controls are the same
+The title screen offers **survival** (a generated world: gather, craft at workstations from stone to steel, build with the parts
+you make, hunt with swords, maces, spears, bows, slings and javelins, wear armour from hide to steel plate and carry a
+shield, avoid or tame the wildlife, eat a varied diet, stay watered and warm) and **creative building**, where you walk or fly around your build (or switch to an orbit camera). The controls are the same
 in both, and every key can be changed in Settings > Controls, which has a search box. Press F1 in either to see the keys. Survival worlds are
 kept in `Documents\PolyBrick\Worlds`, one folder per world.
 
@@ -55,7 +56,7 @@ same for one run.
 | `art/figures` | Three original figure designs, with a web viewer |
 | `art/nature` | Trees, plants, rocks, ore and workstations, built by a Blender script |
 | `art/creatures` | Twelve brick-built animals in moving parts, and hit-effect pieces, built by a Blender script |
-| `art/weapons` | Held tools and weapons, arrows and sling stones, built by a Blender script |
+| `art/weapons` | Held tools, weapons and shields, arrows, darts and sling stones, built by a Blender script |
 | `scenes` | Foundry scene files (`.fscene`) |
 | `tools` | Helper scripts, such as a Blender preview of a scene |
 | `docs` | Spec and architecture |

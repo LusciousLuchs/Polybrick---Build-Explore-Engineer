@@ -36,11 +36,11 @@ bool Walker::step(const WalkInput& in, float dt, const SolidFn& solid, const Wat
   sneaking = in.sneak && !flying;
   crouch += ((sneaking && !swimming ? 1.0f : 0.0f) - crouch) * std::min(1.0f, dt * 10);
   sprinting = in.sprint && canSprint && (flying || (in.forward > 0 && !swimming && !sneaking));
-  const double speed = flying ? (sprinting ? kFlySprint : kFly)
+  const double speed = (flying ? (sprinting ? kFlySprint : kFly)
                        : swimming ? kSwim
                        : sprinting ? kSprint
                        : sneaking ? kWalk * 0.45
-                                  : kWalk;
+                                  : kWalk) * (flying ? 1.0 : speedScale);
   const double sy = std::sin(double(yaw)), cy = std::cos(double(yaw));
   DVec3 want{sy * in.forward + cy * in.side, 0, cy * in.forward - sy * in.side};
   const double len = std::sqrt(want.x * want.x + want.z * want.z);

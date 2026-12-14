@@ -5,6 +5,7 @@
 // Units: player positions in metres (feet at y); terrain cells as in world::Terrain; parts in ticks.
 #pragma once
 
+#include <array>
 #include <deque>
 #include <memory>
 #include <string>
@@ -78,6 +79,9 @@ struct Player {
   float draw = -1;                // seconds a bow or sling has been drawn; below 0, not drawing
   std::string killedBy;           // what killed you last ("a bear"), empty for hunger, cold, ...
   FoodFatigue fatigue;            // recent meals by food: the same food again fills you less
+  std::array<ItemStack, kWornSlots> worn{};  // shield, helmet, body armour (by WornSlot)
+  bool blocking = false;          // shield raised
+  DVec3 facing{0, 0, 1};          // where you look, for what a raised shield covers
 };
 
 // An arrow or sling stone in flight, or lying where it came down.
@@ -227,6 +231,20 @@ class SurvivalWorld {
   Result renamePet(std::uint32_t creature, const std::string& name);
   Result releasePet(std::uint32_t creature);
   Result callPets();                           // every one within 80 m comes to you
+  // ---- What you wear ----
+  // Put on the armour or shield in a pack slot; what was worn there goes back where it came from.
+  Result putOn(int slot);
+  Result takeOff(WornSlot s);  // back into the pack
+  const ItemStack& worn(WornSlot s) const { return player_.worn[std::size_t(s)]; }
+  float protection(life::DamageType t) const;  // share of a blow your armour takes away, all of it together
+  float load() const;                          // weight worn: armour and shield
+  float wornWarmth() const;                    // degrees C your armour adds
+  float speedScale() const;                    // heavy armour, or a raised shield, slows you
+  // Raise (or lower) the shield, facing where you look. A raised shield stops a share of blows from in front, for
+  // stamina, and shoves the attacker back; you can't strike or draw behind it.
+  Result canBlock() const;
+  void setBlocking(bool on, DVec3 facing);
+  static constexpr float kMaxProtection = 0.85f;
   // Hits since the last call (animals on animals, animals on you, you on animals), for effects.
   std::vector<life::HitEvent> takeHits();
   std::vector<life::Notice> takeNotices();
@@ -303,6 +321,7 @@ class SurvivalWorld {
   std::unordered_map<std::uint32_t, std::map<ItemIndex, int>> lodged_;  // by creature
   std::uint32_t nextProjectile_ = 1;
   void updateProjectiles(float dt);
+  void guard(life::HitEvent& h);  // a blow on the player: the shield, then armour, take their share
   float habitatRefresh_ = 0;
 };
 

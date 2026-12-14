@@ -94,9 +94,12 @@ struct Exposure {
   bool sprinting = false;
   bool working = false;   // harvesting, digging, crafting by hand
   bool swimming = false;
+  float clothingC = 0;    // what you wear keeps you this much warmer
+  float load = 0;         // weight worn: you tire sooner and get your breath back slower
+  bool blocking = false;  // holding a shield up: stamina comes back slowly
 };
 
-// Felt temperature: air plus nearby fires, less a chill while wet.
+// Felt temperature: air plus nearby fires and what you wear, less a chill while wet.
 float feltTemperature(const Exposure& e);
 void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dtSeconds);
 

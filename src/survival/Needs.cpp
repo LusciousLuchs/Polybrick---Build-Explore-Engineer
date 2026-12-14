@@ -108,7 +108,10 @@ void addMeal(FoodFatigue& f, const std::string& foodId, float hunger, Difficulty
   v = std::min(cap, v + mealWeight(hunger));
 }
 
-float feltTemperature(const Exposure& e) { return e.airC + e.fireC - (e.swimming ? 8.0f : 0.0f); }
+float feltTemperature(const Exposure& e) {
+  // Wet clothes keep little warmth.
+  return e.airC + e.fireC + e.clothingC * (e.swimming ? 0.3f : 1.0f) - (e.swimming ? 8.0f : 0.0f);
+}
 
 void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dt) {
   if (!n.alive() || dt <= 0) return;
@@ -128,10 +131,12 @@ void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dt) {
 
   // Stamina: sprinting and swimming spend it; resting gets it back, slower when hungry, thirsty, cold or short of
   // starch.
-  if (e.sprinting) n.stamina -= 12.0f * dt;
-  else if (e.swimming) n.stamina -= 3.0f * dt;
+  const float burden = 1.0f + e.load * 0.03f;
+  if (e.sprinting) n.stamina -= 12.0f * burden * dt;
+  else if (e.swimming) n.stamina -= 3.0f * burden * dt;
   else {
-    float regen = 18.0f * diet.stamina;
+    float regen = 18.0f * diet.stamina / (1.0f + e.load * 0.02f);
+    if (e.blocking) regen *= 0.1f;  // holding a shield up is work: blocking a big animal wears you down
     if (n.hunger < 15 || n.thirst < 15) regen *= 0.4f;
     if (n.warmth < 30) regen *= 0.5f;
     n.stamina += regen * dt * (e.working ? 0.5f : 1.0f);

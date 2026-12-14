@@ -16,6 +16,7 @@
 //   --bench N           time the last N frames and print where the time went
 //   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
 //   --slot N            hold hotbar slot N (survival, 1..9)    --hand ITEM  put that item from the pack in your hand
+//   --wear ITEM         put on armour or a shield (repeat)     --block      hold the shield up
 //   --diet P,S,G,F      set the four food groups (survival; protein, starch, greens, fat), --eat ID,N: eaten lately
 //   --frames N          quit after N frames            --shot FILE   save a screenshot of the last frame (.png)
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
@@ -149,6 +150,9 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:atlatl", 1);
   give("pb:flint_dart", 12);
   give("pb:slingshot", 1);
+  give("pb:bronze_shield", 1);
+  give("pb:leather_armor", 1);
+  give("pb:bronze_helmet", 1);
   give("pb:cooked_meat", 3);
   give("pb:nuts", 6);
   give("pb:flatbread", 2);
@@ -199,6 +203,8 @@ int main(int argc, char** argv) {
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem;
+  std::vector<std::string> wearItems;
+  bool scriptBlock = false;
   int slot = -1;
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
@@ -228,6 +234,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
     else if (!std::strcmp(argv[i], "--slot")) slot = std::atoi(next()) - 1;
     else if (!std::strcmp(argv[i], "--hand")) handItem = next();
+    else if (!std::strcmp(argv[i], "--wear")) wearItems.push_back(next());
+    else if (!std::strcmp(argv[i], "--block")) scriptBlock = true;
     else if (!std::strcmp(argv[i], "--diet")) hasDiet = std::sscanf(next(), "%f,%f,%f,%f", &diet[0], &diet[1], &diet[2], &diet[3]) == 4;
     else if (!std::strcmp(argv[i], "--eat")) {
       const std::string a = next();
@@ -433,6 +441,18 @@ int main(int argc, char** argv) {
     if (!animals.empty() && haveSpecies) placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (slot >= 0 && slot < 9) game->world().player().hotbar = slot;
+    for (const std::string& id : wearItems) {
+      // Give it, and put it on.
+      const pb::survival::ItemIndex it = rules.findItem(id);
+      pb::survival::Inventory& inv = game->world().player().inv;
+      if (it == pb::survival::kNoItem || inv.add(it, 1) > 0) continue;
+      for (int k = pb::survival::Inventory::kSlots - 1; k >= 0; --k)
+        if (inv.slots[std::size_t(k)].item == it) {
+          game->world().putOn(k);
+          break;
+        }
+    }
+    if (scriptBlock) game->setScriptBlock(true);
     if (!handItem.empty()) {
       // Swap that item from the pack into the hand.
       pb::survival::Player& pl = game->world().player();

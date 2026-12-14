@@ -20,6 +20,11 @@
     {"id": "pb:casting_station", "name": "Casting station", "item": "pb:casting_station", "footprint": [4, 3, 6],
      "needsNearby": "pb:furnace", "radius": 4,
      "models": [{"mesh": "art/nature/models/station_casting.obj", "color": [120, 110, 100]},
-                {"mesh": "art/nature/models/station_casting_molds.obj", "color": [178, 112, 82]}]}
+                {"mesh": "art/nature/models/station_casting_molds.obj", "color": [178, 112, 82]}]},
+    {"id": "pb:anvil", "name": "Anvil", "item": "pb:anvil", "footprint": [3, 2, 7],
+     "needsNearby": "pb:furnace", "radius": 4,
+     "models": [{"mesh": "art/nature/models/station_anvil.obj", "color": [110, 80, 56]},
+                {"mesh": "art/nature/models/station_anvil_iron.obj", "color": [84, 84, 90]},
+                {"mesh": "art/nature/models/station_anvil_hammer.obj", "color": [140, 140, 146]}]}
   ]
 }

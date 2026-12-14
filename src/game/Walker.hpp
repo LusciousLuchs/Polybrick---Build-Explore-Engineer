@@ -32,6 +32,7 @@ class Walker {
   float yaw = 0, pitch = 0;      // radians; yaw 0 looks along +z
   bool grounded = false, swimming = false, sprinting = false, sneaking = false, flying = false;
   bool canSprint = true;         // survival: false when out of stamina
+  double speedScale = 1;         // survival: heavy armour, or a raised shield, slows you
   float bob = 0, crouch = 0;
 
   // Mouse look.

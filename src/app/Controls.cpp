@@ -69,6 +69,10 @@ std::vector<ActionInfo> makeTable() {
       .staysOn = true;
   add(Act::CallPets, "foot.call_pets", G::OnFoot, "Doing", "Call your animals",
       "Survival: every animal you've tamed within 80 m stops staying put and comes to you.", L('X'));
+  add(Act::Block, "foot.block", G::OnFoot, "Doing", "Raise your shield",
+      "Survival: hold to raise the shield you wear. It stops a share of blows from in front, for stamina, and shoves the "
+      "attacker back; you move slowly and can't strike behind it.", L('Z'))
+      .held = true;
   add(Act::Inventory, "foot.inventory", G::OnFoot, "Doing", "Inventory / part browser",
       "Survival: your things, and making them. Creative: frees the mouse for the part browser and colours.", L('I'), key(k::Tab));
   add(Act::BuildMode, "foot.build", G::OnFoot, "Doing", "Building mode on/off",

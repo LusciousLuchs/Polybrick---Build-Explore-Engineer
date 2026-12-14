@@ -238,6 +238,13 @@ def station_casting():                      # 4 x 3, 6 plates
     return [("", stone, True), ("molds", molds, True)]
 
 
+def station_anvil():                        # 3 x 2, 7 plates
+    stump = box(-1, 0, -1, 3, 3, 2)
+    iron = box(0, 3, -1, 1, 1, 2) | box(-1, 4, -1, 3, 2, 2)
+    hammer = {(1, 6, 0)}
+    return [("", stump, True), ("iron", iron, True), ("hammer", hammer, True)]
+
+
 MODELS_DEF = {
     "tree_broadleaf": tree_broadleaf, "tree_conifer": tree_conifer, "tree_jungle": tree_jungle,
     "tree_palm": tree_palm, "tree_acacia": tree_acacia, "deadwood": deadwood,
@@ -245,6 +252,7 @@ MODELS_DEF = {
     "pebbles": pebbles, "boulder": boulder, "ore": ore, "driftwood": driftwood,
     "station_workbench": station_workbench, "station_stonebench": station_stonebench,
     "station_campfire": station_campfire, "station_furnace": station_furnace, "station_casting": station_casting,
+    "station_anvil": station_anvil,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -266,7 +274,7 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "grass_tuft": "#74a448", "reeds": "#8a9652", "cactus": "#4a8650", "branches": "#74563a",
            "pebbles": "#8c8a86", "boulder": "#7e7e82", "driftwood": "#aa9c88",
            "station_workbench": "#b08254", "station_stonebench": "#92908c", "station_furnace": "#aa6446",
-           "station_casting": "#786e64"}
+           "station_casting": "#786e64", "station_anvil": "#6e5038", "iron": "#5a5a60", "hammer": "#8a8a8e"}
 
 
 # ---------------------------------------------------------------- meshing

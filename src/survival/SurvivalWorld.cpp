@@ -258,6 +258,9 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     e.sprinting = act.sprinting;
     e.working = act.working || !player_.handQueue.empty();
     e.swimming = act.swimming;
+    e.clothingC = wornWarmth();
+    e.load = load();
+    e.blocking = player_.blocking;
     updateNeeds(player_.needs, info_.difficulty, e, dt);
     fadeFatigue(player_.fatigue, info_.difficulty, dt);
     if (!player_.needs.alive()) player_.dead = true;
@@ -298,6 +301,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
         const float mult = difficultyRules(info_.difficulty).creatureDamage;
         h.damage *= mult;
         h.venom *= mult;
+        guard(h);
         player_.poison += h.venom;
         std::string by = "an animal";
         if (const life::Creature* c = life_->find(h.attacker)) by = life_->species().def(c->species).name;
@@ -329,6 +333,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
 void SurvivalWorld::respawn() {
   if (!difficultyRules(info_.difficulty).keepInventory) {
     player_.inv.clear();
+    player_.worn = {};
     player_.handQueue.clear();
     player_.handOutput = {};
   }
@@ -342,6 +347,7 @@ void SurvivalWorld::respawn() {
   player_.dead = false;
   player_.poison = 0;
   player_.swing = 0;
+  player_.blocking = false;
   player_.killedBy.clear();
 }
 
@@ -1011,6 +1017,7 @@ Result SurvivalWorld::canStrike(std::uint32_t id, DVec3 eye, DVec3 dir) const {
   const life::Creature* c = life_->find(id);
   if (!c || !c->alive()) return Result::no("Nothing there");
   if (c->tame) return Result::no("That's " + c->name + ", your " + lowerName(life_->species().def(c->species).name));
+  if (player_.blocking) return Result::no("Lower your shield to strike");
   const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
   const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
   std::uint32_t got = 0;
@@ -1107,6 +1114,7 @@ Result SurvivalWorld::canDraw() const {
   if (!w.ranged) return Result::no("");
   if (ammoSlot() < 0) return Result::no(w.ammo == "arrow" ? "No arrows" : w.ammo == "shot" ? "No stones to sling" : "Nothing to shoot");
   if (player_.swing > 0 && player_.draw < 0) return Result::no("");
+  if (player_.blocking) return Result::no("Lower your shield to shoot");
   return Result::yes("");
 }
 
@@ -1451,6 +1459,133 @@ std::vector<life::Notice> SurvivalWorld::takeNotices() {
   std::vector<life::Notice> out;
   out.swap(notices_);
   return out;
+}
+
+// ---- What you wear ----
+
+Result SurvivalWorld::putOn(int slot) {
+  if (player_.dead) return Result::no("");
+  if (slot < 0 || slot >= Inventory::kSlots) return Result::no("");
+  ItemStack& st = player_.inv.slots[std::size_t(slot)];
+  if (st.empty()) return Result::no("");
+  const ItemDef& d = rules_.item(st.item);
+  if (!d.wearable()) return Result::no("You can't wear that");
+  ItemStack& w = player_.worn[std::size_t(d.wornSlot())];
+  const std::string name = lowerName(d.name);
+  std::swap(w, st);  // what you wore goes where this came from
+  if (d.isShield) return Result::yes("Your " + name + " is on your arm: hold Block to raise it");
+  return Result::yes("You put on the " + name);
+}
+
+Result SurvivalWorld::takeOff(WornSlot s) {
+  ItemStack& w = player_.worn[std::size_t(s)];
+  if (w.empty()) return Result::no("");
+  if (player_.inv.room(w.item) < 1) return Result::no("Your pack is full");
+  const std::string name = lowerName(rules_.item(w.item).name);
+  player_.inv.add(w.item, 1, w.durability);
+  w = {};
+  if (s == WornSlot::Shield) player_.blocking = false;
+  return Result::yes("You took off the " + name);
+}
+
+float SurvivalWorld::protection(life::DamageType t) const {
+  // Pieces stack the way layers do: each takes its share of what got through the one before.
+  float through = 1;
+  for (const ItemStack& w : player_.worn)
+    if (!w.empty() && rules_.item(w.item).isArmor) through *= 1.0f - rules_.item(w.item).armor.against(t);
+  return std::min(kMaxProtection, 1.0f - through);
+}
+
+float SurvivalWorld::load() const {
+  float kg = 0;
+  for (const ItemStack& w : player_.worn) {
+    if (w.empty()) continue;
+    const ItemDef& d = rules_.item(w.item);
+    kg += d.isArmor ? d.armor.weight : d.isShield ? d.shield.weight : 0.0f;
+  }
+  return kg;
+}
+
+float SurvivalWorld::wornWarmth() const {
+  float c = 0;
+  for (const ItemStack& w : player_.worn)
+    if (!w.empty() && rules_.item(w.item).isArmor) c += rules_.item(w.item).armor.warmth;
+  return c;
+}
+
+float SurvivalWorld::speedScale() const {
+  // Up to a tenth slower in the heaviest plate; half speed behind a raised shield.
+  float s = 1.0f - std::min(0.1f, load() * 0.006f);
+  if (player_.blocking) s *= 0.5f;
+  return s;
+}
+
+Result SurvivalWorld::canBlock() const {
+  if (player_.dead) return Result::no("");
+  if (worn(WornSlot::Shield).empty()) return Result::no("No shield: make one and put it on");
+  if (player_.needs.stamina < 1) return Result::no("Too tired to hold your shield up");
+  return Result::yes("");
+}
+
+void SurvivalWorld::setBlocking(bool on, DVec3 facing) {
+  if (on && !canBlock().ok) on = false;
+  if (on && !player_.blocking) {  // raising it lets go of a draw
+    player_.draw = -1;
+  }
+  player_.blocking = on;
+  const double l = std::sqrt(facing.x * facing.x + facing.z * facing.z);
+  if (l > 1e-6) player_.facing = {facing.x / l, 0, facing.z / l};
+}
+
+void SurvivalWorld::guard(life::HitEvent& h) {
+  const float before = h.damage;
+  if (before <= 0) return;
+  // A raised shield, facing the blow.
+  ItemStack& sh = player_.worn[std::size_t(WornSlot::Shield)];
+  if (player_.blocking && !sh.empty()) {
+    const ShieldInfo& si = rules_.item(sh.item).shield;
+    const double l = std::sqrt(h.dir.x * h.dir.x + h.dir.z * h.dir.z);
+    // h.dir runs from the attacker to you: the attacker is the other way.
+    const double cosA = l > 1e-6 ? -(h.dir.x * player_.facing.x + h.dir.z * player_.facing.z) / l : 1.0;
+    if (cosA >= std::cos(double(si.arc) * 3.14159265358979 / 180.0)) {
+      float stopped = h.damage * si.block;
+      float cost = stopped * si.stamina;
+      if (cost > player_.needs.stamina && cost > 0) {  // too tired to take all of it
+        stopped *= player_.needs.stamina / cost;
+        cost = player_.needs.stamina;
+      }
+      player_.needs.stamina -= cost;
+      h.damage -= stopped;
+      h.blocked = stopped > 0;
+      if (h.blocked && life_) life_->stagger(h.attacker, 0.25f + 0.6f * si.block * stopped / before);
+      sh.durability -= stopped;
+      if (sh.durability <= 0) {
+        notices_.push_back({0, "Your " + lowerName(rules_.item(sh.item).name) + " broke!", true});
+        sh = {};
+        player_.blocking = false;
+      }
+    }
+  }
+  // Armour takes its share of what's left; each piece wears with what it stops.
+  const float p = protection(h.type);
+  const float absorbed = h.damage * p;
+  if (absorbed > 0) {
+    float weights = 0;
+    for (const ItemStack& w : player_.worn)
+      if (!w.empty() && rules_.item(w.item).isArmor) weights += rules_.item(w.item).armor.against(h.type);
+    for (ItemStack& w : player_.worn) {
+      if (w.empty() || !rules_.item(w.item).isArmor || weights <= 0) continue;
+      w.durability -= absorbed * rules_.item(w.item).armor.against(h.type) / weights;
+      if (w.durability <= 0) {
+        notices_.push_back({0, "Your " + lowerName(rules_.item(w.item).name) + " fell apart!", true});
+        w = {};
+      }
+    }
+    h.damage -= absorbed;
+    h.armour = absorbed;
+  }
+  // Venom gets in only as far as the sting does.
+  if (h.venom > 0) h.venom *= h.damage / before;
 }
 
 }  // namespace pb::survival

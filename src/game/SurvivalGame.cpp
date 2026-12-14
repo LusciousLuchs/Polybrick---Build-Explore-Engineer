@@ -261,7 +261,8 @@ void SurvivalGame::updateMovement(float dt) {
   if (input) in = pc_.walk();
   else pc_.resetToggles();
   if (scriptWalk_) in.forward = 1;
-  walk_.canSprint = pl.needs.stamina > 1;
+  walk_.canSprint = pl.needs.stamina > 1 && !pl.blocking;
+  walk_.speedScale = world_->speedScale();
   walk_.pos = p;
   const bool jumped = walk_.step(in, dt, [this](DVec3 lo, DVec3 hi, double* top) { return solidBox(lo, hi, top); },
                                  [this](DVec3 q) { return inWater(q); });
@@ -570,8 +571,20 @@ void SurvivalGame::updateActions(float dt) {
       targetHint_ += (targetHint_.empty() ? "" : "    ") + actionKeys(settings_.controls, Act::Interact) + ": " + who + "'s card";
   }
 
-  // Hold the left button to work.
-  const bool workKey = ((input && pc_.down(Act::Work)) || (scriptWork_ && !pl.dead)) && !buildMode_;
+  // Hold Block to raise your shield.
+  {
+    const bool want = ((input && pc_.down(Act::Block)) || scriptBlock_) && !buildMode_ && !pl.dead;
+    if (want && !pl.blocking && !blockWarned_) {
+      const Result b = world_->canBlock();
+      if (!b.ok && !b.message.empty()) say(b.message, true);
+      blockWarned_ = !b.ok;
+    }
+    if (!want) blockWarned_ = false;
+    world_->setBlocking(want, forward());
+  }
+
+  // Hold the left button to work (not behind a raised shield).
+  const bool workKey = ((input && pc_.down(Act::Work)) || (scriptWork_ && !pl.dead)) && !buildMode_ && !pl.blocking;
   const survival::ItemStack& inHand = pl.inv.slots[std::size_t(pl.hotbar)];
   const bool ranged = !inHand.empty() && rules_.weapon(inHand.item).ranged && !buildMode_;
   if (ranged) {
@@ -702,6 +715,8 @@ void SurvivalGame::updateActions(float dt) {
       if (r.ok && r.message.find("is tame") != std::string::npos)
         r.message += " " + actionKeys(settings_.controls, Act::Interact) + " on it: its card. " +
                      actionKeys(settings_.controls, Act::CallPets) + ": call your animals.";
+    } else if (handDef && handDef->wearable()) {
+      r = world_->putOn(pl.hotbar);
     } else if (handDef && handDef->isFood) {
       r = world_->consume(pl.hotbar);
     } else if (handDef && handDef->id == "pb:fired_pot") {
@@ -841,6 +856,9 @@ void SurvivalGame::updateLife(float dt) {
   lifeTime_ += dt;
   hurtFlash_ = std::max(0.0f, hurtFlash_ - dt);
   hitMarker_ = std::max(0.0f, hitMarker_ - dt);
+  // The shield comes up quickly and goes down a little slower; a blow on it jolts it.
+  shieldUp_ += ((world_->player().blocking ? 1.0f : 0.0f) - shieldUp_) * std::min(1.0f, dt * (world_->player().blocking ? 14.0f : 8.0f));
+  shieldJolt_ = std::max(0.0f, shieldJolt_ - dt * 4);
   const life::Ecosystem* eco = world_->life();
   if (!eco) return;
   const DVec3 me = world_->player().pos;
@@ -851,6 +869,8 @@ void SurvivalGame::updateLife(float dt) {
   const HitEffects::Blood blood = HitEffects::bloodFrom(settings_.bloodEffects);
   for (const life::HitEvent& h : world_->takeHits()) {
     if (h.victim == life::kPlayer) {
+      if (h.blocked) shieldJolt_ = 1;
+      if (h.blocked && h.damage < 0.5f) continue;  // all of it on the shield: no flash
       hurtFlash_ = 0.6f;
       if (const life::Creature* a = eco->find(h.attacker)) hurtFrom_ = a->pos;
       continue;
@@ -1031,6 +1051,7 @@ void SurvivalGame::drawWorld() {
   terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
   // What's in your hand, over everything else nearby.
   drawHeld();
+  drawShield();
   r_.end();
   perf_.frames += 1;
   perf_.draws += double(r_.drawCalls());
@@ -1228,6 +1249,28 @@ void SurvivalGame::drawHeld() {
   fr.y = y;
   fr.z = z;
   held3d_.draw(r_, model, fr, head, scale);
+}
+
+void SurvivalGame::drawShield() {
+  const survival::Player& pl = world_->player();
+  const survival::ItemStack& sh = pl.worn[std::size_t(survival::WornSlot::Shield)];
+  if (sh.empty() || !held3d_.ready() || buildMode_ || pl.dead || !settings_.showHeldItem) return;
+  const survival::ItemDef& d = rules_.item(sh.item);
+  const DVec3 e = eye(), fw = forward();
+  const Vector3 E{float(e.x), float(e.y), float(e.z)};
+  const Vector3 f = v3n({float(fw.x), float(fw.y), float(fw.z)});
+  const Vector3 r = v3n(v3x(f, {0, 1, 0})), u = v3x(r, f);
+  const float k = shieldUp_, j = shieldJolt_ * shieldJolt_;
+  // Down at your left side, turned edge-on; raised, it comes across in front, face forward.
+  const float right = -0.33f + 0.11f * k, down = 0.30f - 0.13f * k, ahead = 0.55f + 0.08f * k - 0.06f * j;
+  const Vector3 o = v3a(v3a(v3a(E, v3s(r, right)), v3s(u, -down)), v3s(f, ahead));
+  const float turn = 0.55f * (1 - k) + 0.15f;  // the face turns from facing right to (nearly) forward
+  HeldRenderer::Frame fr;
+  fr.z = v3n(v3a(v3s(f, std::cos(turn)), v3s(r, std::sin(turn))));
+  fr.y = v3n(v3a(u, v3s(fr.z, -v3d(u, fr.z))));
+  fr.x = v3x(fr.y, fr.z);
+  fr.origin = o;
+  held3d_.draw(r_, "shield", fr, Color{d.r, d.g, d.b, 255}, 0.5f);
 }
 
 void SurvivalGame::draw() {
@@ -1479,8 +1522,8 @@ void SurvivalGame::drawHotbar() {
         dl->AddText(ImVec2(np.x + 1, np.y + 1), IM_COL32(0, 0, 0, 200), n.c_str());
         dl->AddText(np, IM_COL32(255, 255, 255, 255), n.c_str());
       }
-      if (d.isTool) {
-        const float f = std::clamp(st.durability / float(d.tool.durability), 0.0f, 1.0f);
+      if (d.maxDurability() > 0) {
+        const float f = std::clamp(st.durability / d.maxDurability(), 0.0f, 1.0f);
         dl->AddRectFilled(ImVec2(a.x + 5, b.y - 6), ImVec2(a.x + 5 + (box - 10) * f, b.y - 3),
                           f > 0.3f ? IM_COL32(120, 220, 120, 255) : IM_COL32(240, 120, 80, 255));
       }
@@ -1663,7 +1706,8 @@ void SurvivalGame::drawInventory() {
   const float packW = 9 * 48 * s + 8 * style.ItemSpacing.x + 2 * style.WindowPadding.x + style.ScrollbarSize + 4;
   ImGui::BeginChild("pack", ImVec2(packW, 0), ImGuiChildFlags_Borders);
   ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
-  ImGui::TextWrapped("Click a slot, then another, to move. Right-click food to eat. The top row is your hotbar.");
+  ImGui::TextWrapped("Click a slot, then another, to move. Right-click food to eat, or armour and shields to put them on. "
+                     "The top row is your hotbar.");
   ImGui::PopStyleColor();
   const float box = 48 * s;
   for (int i = 0; i < survival::Inventory::kSlots; ++i) {
@@ -1693,6 +1737,10 @@ void SurvivalGame::drawInventory() {
     if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !st.empty() && rules_.item(st.item).isFood) {
       const Result r = world_->consume(i);
       say(r.message, !r.ok);
+    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !st.empty() && rules_.item(st.item).wearable()) {
+      const Result r = world_->putOn(i);
+      say(r.message, !r.ok);
+      heldSlot_ = -1;
     }
     ImGui::PopStyleColor();
     if (!st.empty() && ImGui::IsItemHovered()) {
@@ -1703,11 +1751,13 @@ void SurvivalGame::drawInventory() {
       if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
       if (d.isTool || d.isAmmo) weaponTooltip(st.item);
       if (d.isFood) foodTooltip(st.item);
+      if (d.wearable()) wearTooltip(st.item, st.durability);
       if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
       ImGui::EndTooltip();
     }
     ImGui::PopID();
   }
+  drawWorn();
   drawDiet();
   ImGui::SeparatorText("Parts");
   if (pl.inv.parts.empty()) ImGui::TextDisabled("No parts yet. Make them at a workbench (wood) or other workstations.");
@@ -1943,6 +1993,86 @@ void SurvivalGame::weaponTooltip(survival::ItemIndex item) const {
   if (w.stamina >= 5) ImGui::TextColored(ImVec4(1, 0.7f, 0.5f, 1), "Heavy: %.0f stamina a swing", w.stamina);
 }
 
+void SurvivalGame::wearTooltip(survival::ItemIndex item, float durability) const {
+  const survival::ItemDef& d = rules_.item(item);
+  const ImVec4 dim = ImGui::GetStyle().Colors[ImGuiCol_TextDisabled], good(0.6f, 0.9f, 0.6f, 1), heavy(1, 0.7f, 0.5f, 1);
+  if (d.isShield) {
+    const survival::ShieldInfo& s = d.shield;
+    ImGui::TextColored(good, "Raised, stops %.0f%% of a blow from in front", s.block * 100);
+    ImGui::Text("Covers %.0f degrees, %.1f stamina per point stopped", s.arc * 2, s.stamina);
+    ImGui::Text("Weight %.1f kg, %.0f / %d left", s.weight, durability, s.durability);
+    ImGui::TextColored(dim, "Hold %s to raise it", actionKeys(settings_.controls, Act::Block).c_str());
+  } else if (d.isArmor) {
+    const survival::ArmorInfo& a = d.armor;
+    ImGui::Text("%s: takes away cut %.0f%%, blunt %.0f%%, pierce %.0f%%", a.slot == survival::WornSlot::Head ? "Helmet" : "Body",
+                a.cut * 100, a.blunt * 100, a.pierce * 100);
+    ImGui::TextColored(a.weight >= 7 ? heavy : dim, "Weight %.1f kg%s", a.weight, a.weight >= 7 ? ": you tire sooner" : "");
+    if (a.warmth > 0) ImGui::Text("Warmth +%.0f C", a.warmth);
+    ImGui::Text("%.0f / %d left", durability, a.durability);
+  }
+  ImGui::TextColored(dim, "Right-click (or %s with it in hand) to put it on", actionKeys(settings_.controls, Act::UseItem).c_str());
+}
+
+void SurvivalGame::drawWorn() {
+  const float s = settings_.uiScale, box = 48 * s;
+  survival::Player& pl = world_->player();
+  ImGui::SeparatorText("Worn");
+  static const char* kNames[survival::kWornSlots] = {"Shield", "Helmet", "Body"};
+  for (int k = 0; k < survival::kWornSlots; ++k) {
+    if (k) ImGui::SameLine();
+    ImGui::PushID(1000 + k);
+    const survival::ItemStack& st = pl.worn[std::size_t(k)];
+    const ImVec4 bg = st.empty() ? ImVec4(0.18f, 0.20f, 0.23f, 1) : col4(rules_.item(st.item).r, rules_.item(st.item).g, rules_.item(st.item).b);
+    ImGui::PushStyleColor(ImGuiCol_Button, bg);
+    if (ImGui::Button("##w", ImVec2(box * 1.6f, box))) {
+      if (heldSlot_ >= 0) {  // a pack slot picked up: put it on
+        const Result r = world_->putOn(heldSlot_);
+        say(r.message, !r.ok);
+        heldSlot_ = -1;
+      } else if (!st.empty()) {
+        const Result r = world_->takeOff(survival::WornSlot(k));
+        say(r.message, !r.ok);
+      }
+    }
+    ImGui::PopStyleColor();
+    const ImVec2 p0 = ImGui::GetItemRectMin();
+    const float fs = ImGui::GetFontSize() * 0.8f;
+    ImDrawList* wdl = ImGui::GetWindowDrawList();
+    const std::string label = st.empty() ? std::string(kNames[k]) : itemLabel(st.item);
+    const ImU32 c = st.empty() ? IM_COL32(150, 155, 165, 255) : IM_COL32(255, 255, 255, 255);
+    if (!st.empty()) wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 4, p0.y + 4), IM_COL32(0, 0, 0, 200), label.c_str());
+    wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 3, p0.y + 3), c, label.c_str());
+    if (!st.empty()) {
+      const survival::ItemDef& d = rules_.item(st.item);
+      const float f = std::clamp(st.durability / std::max(1.0f, d.maxDurability()), 0.0f, 1.0f);
+      wdl->AddRectFilled(ImVec2(p0.x + 3, p0.y + box - 6), ImVec2(p0.x + 3 + (box * 1.6f - 6) * f, p0.y + box - 3),
+                         f > 0.3f ? IM_COL32(110, 210, 110, 255) : IM_COL32(230, 120, 80, 255));
+      if (ImGui::IsItemHovered()) {
+        ImGui::BeginTooltip();
+        ImGui::TextUnformatted(d.name.c_str());
+        wearTooltip(st.item, st.durability);
+        ImGui::TextDisabled("Click to take it off");
+        ImGui::EndTooltip();
+      }
+    } else if (ImGui::IsItemHovered()) {
+      ImGui::SetTooltip("Nothing worn. Right-click a %s in your pack to put it on.", k == 0 ? "shield" : k == 1 ? "helmet" : "coat or armour");
+    }
+    ImGui::PopID();
+  }
+  // All of it together.
+  const float load = world_->load(), warm = world_->wornWarmth();
+  ImGui::BeginGroup();
+  ImGui::Text("Armour: cut %.0f%%  blunt %.0f%%  pierce %.0f%%", world_->protection(life::DamageType::Cut) * 100,
+              world_->protection(life::DamageType::Blunt) * 100, world_->protection(life::DamageType::Pierce) * 100);
+  if (load > 0 || warm > 0) {
+    const float slower = (1.0f - std::min(0.1f, load * 0.006f)) ;
+    ImGui::TextDisabled("Weight %.1f kg (%.0f%% slower)   Warmth +%.0f C", load, (1 - slower) * 100, warm);
+  } else {
+    ImGui::TextDisabled("Nothing worn");
+  }
+  ImGui::EndGroup();
+}
+
 void SurvivalGame::foodTooltip(survival::ItemIndex item) const {
   const survival::ItemDef& d = rules_.item(item);
   const survival::FoodInfo& f = d.food;
@@ -2013,8 +2143,16 @@ void SurvivalGame::drawHelp() {
            "sweep, hitting others in front of you too. Maces and clubs stun: the animal stops, and loses an attack it "
            "was winding up. Spears reach furthest, and an animal charging at you runs onto the point. War axes hit "
            "hardest but tire you most. Bows and slings: hold the button to draw, let go to shoot; a full draw flies "
-           "faster and hits harder. Bows shoot arrows, slings throw stones. Walk over a spent arrow to pick it up. "
-           "Hover a weapon in your pack to see how it fights.";
+           "faster and hits harder. Bows shoot arrows, slings and slingshots stones, an atlatl darts; javelins are "
+           "thrown from the hand. Walk over a spent arrow, or aim at it and press Interact, to pick it up; those that "
+           "hit an animal come back when you butcher it. Hover a weapon in your pack to see how it fights.\n\n"
+           "Armour and shields: right-click one in your pack (or use it from your hand) to put it on. Armour takes "
+           "away a share of every blow, by kind (cut, blunt, pierce): mail is best against cuts, plate against "
+           "everything, but heavy armour slows you and tires you, and keeps you warm (good in the cold, thirsty in the "
+           "heat). Hold Block to raise your shield: it stops a share of blows from in front for stamina, and shoves "
+           "the attacker back. Iron: an iron outcrop needs a copper pick or better; smelt the ore into a bloom at a "
+           "furnace, then hammer it into an ingot at an anvil (beside the furnace). Steel is iron cooked long with "
+           "charcoal.";
   if (const life::Ecosystem* eco = world_->life()) {
     std::string enemies, neutrals, tame;
     for (const life::SpeciesDef& d : eco->species().defs()) {

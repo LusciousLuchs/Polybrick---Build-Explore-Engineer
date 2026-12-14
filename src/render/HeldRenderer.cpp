@@ -37,10 +37,11 @@ Color groupColor(const std::string& g, Color head) {
   if (g == "string") return {235, 230, 215, 255};
   if (g == "shaft") return {170, 130, 80, 255};
   if (g == "fletch") return {90, 150, 70, 255};
+  if (g == "rim") return {78, 78, 84, 255};
   return head;
 }
 
-const char* const kGroups[] = {"grip", "head", "string", "shaft", "fletch"};
+const char* const kGroups[] = {"grip", "head", "string", "shaft", "fletch", "rim"};
 
 Vector3 norm(Vector3 v) {
   const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
@@ -83,6 +84,7 @@ void HeldRenderer::shutdown() {
 
 std::string HeldRenderer::modelFor(const survival::ItemDef& d) const {
   if (d.isTool && has(d.tool.kind)) return d.tool.kind;
+  if (d.isShield && has("shield")) return "shield";
   if (d.isAmmo) {
     if (d.ammo.kind == "arrow" && has("arrow")) return "arrow";
     if (d.ammo.kind == "dart" && has("dart")) return "dart";

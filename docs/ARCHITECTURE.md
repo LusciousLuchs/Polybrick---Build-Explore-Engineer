@@ -542,10 +542,43 @@ any value can be overridden per item in `items.json`.
   - `Projectile`s fly under gravity in short steps, checking animals (`Ecosystem::raycast`), the terrain (marched every
     8 cm) and built parts (`Scene::raycast`). A hit on an animal is a normal hit from the player, doubled on a sleeping
     one. Where it hits or lands, `recover` decides whether it lies whole: walk within 1.6 m to pick it up. Spent
-    ones last 5 minutes and aren't saved.
+    ones last 5 minutes.
 - The client draws what you hold in first person from `art/weapons` (Blender-made, one mesh per colour group, the
   "head" tinted with the item's colour), with a chop, a thrust, a bow that draws an arrow back, a whirling sling, and
   a draw meter under the crosshair. Tooltips give each weapon's numbers and traits.
+- 0.10.0 adds thrown and spear-thrower weapons and recovery:
+  - **Javelins** are tools of kind `javelin` that are also their own ammo (`"tool"` and `"ammo"` on one item, stacking
+    5): `ammoSlot` returns the hand slot, and throwing one doesn't wear the rest (`Inventory::wear` on a stack takes
+    one and refreshes the durability). The **atlatl** throws darts; the **slingshot** shoots stones, quicker to draw
+    and softer than a sling.
+  - A shot that hits an animal and survives its `recover` roll **lodges** in it (`SurvivalWorld::lodged_`, by
+    creature): butchering gives them back. Spent shots lying whole are saved (`player.spent`), and can be aimed at
+    (`raycastProjectile`, a sphere round the visible part) and picked up with Interact (`pickUp`) as well as walked
+    over.
+
+**Iron, steel, armour and shields (built, 0.10.0; `Rules`, `SurvivalWorld`).**
+- Tiers: 0 stone or wood, 1 copper, 2 bronze, 3 iron, 4 steel. An **iron outcrop** needs a tier-1 pick. A furnace
+  smelts ore into a **bloom**; the **anvil** (a station that needs a lit furnace within 4 m, like the casting station)
+  hammers it into an ingot and forges iron and steel tools, weapons, shields and armour (all need a hammer). Steel is
+  made at the furnace from iron and charcoal. Leather is tanned at a workbench.
+- Items can carry `"armor": {slot, cut, blunt, pierce, weight, warmth, durability}` or `"shield": {block, arc,
+  stamina, weight, durability}`; they stack 1 and wear by the damage they take (`ItemDef::maxDurability`).
+- `Player::worn` holds shield, helmet and body (`WornSlot`). `putOn` swaps a pack slot with what's worn there;
+  `takeOff` puts it back in the pack. Saved as `player.worn`.
+- A blow on the player goes through `SurvivalWorld::guard` after difficulty scaling:
+  - A **raised shield** (`setBlocking`, with where you look) covers blows whose attacker is within `arc` degrees
+    of your facing. It stops `block` of the damage for `stamina` per point (less if you're out of breath), wears by
+    what it stopped, and staggers the attacker (0.25 s + up to 0.6 s). You can't strike or draw behind it, you move
+    at half speed, and stamina barely comes back while it's up.
+  - **Armour**: pieces stack as layers, `1 − Π(1 − p)`, capped at 85%. Bites count as half cut, half pierce; claws
+    as cut; stings as pierce, and venom shrinks with the damage. Each piece wears by its share of what was stopped.
+  - The `HitEvent` says `blocked` and how much `armour` took, for the client (a blocked blow jolts the shield and
+    doesn't flash red).
+- What you wear changes the body: `load()` (kg) slows you (0.6% a kg, at most 10%) and makes sprinting cost more and
+  breath come back slower (`Exposure::load`); `wornWarmth()` adds to the felt temperature (`Exposure::clothingC`,
+  mostly lost when you swim), so a hide coat keeps you warm in the tundra and plate makes you thirsty in the desert.
+- The client draws the worn shield at your left, raised across in front while Block (Z) is held; the inventory has a
+  Worn row (click to take off; right-click armour in the pack, or use it from the hand, to put it on).
 
 **Nutrition (built, 0.8.0; `survival/Needs`).** Hunger says how full you are; the diet says what you've been eating.
 - Four food groups: protein, starch, produce (fruit and greens) and fat, each 0–100, in `Needs::diet`. Each food's

@@ -52,6 +52,7 @@ class SurvivalGame {
   void setTimeOfDay(float t);
   void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
   void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
+  void setScriptBlock(bool on) { scriptBlock_ = on; }                                  // hold Block
   void openInventory() { showInventory_ = true; }
   void openStation(std::uint32_t id) { stationWindow_ = id; }
   bool loading() const { return loading_; }
@@ -108,7 +109,10 @@ class SurvivalGame {
   void drawHud();
   void drawHotbar();
   void drawNeeds();
-  void drawDiet();                                   // the diet section of the inventory
+  void drawDiet();
+  void drawShield();                                                 // the shield you wear, down or raised
+  void drawWorn();                                                   // the inventory's shield, helmet and body slots
+  void wearTooltip(survival::ItemIndex item, float durability) const;                                   // the diet section of the inventory
   void foodTooltip(survival::ItemIndex item) const;  // what a food gives, and how well it fills you now
   void drawMessages();
   void drawInventory();
@@ -150,7 +154,10 @@ class SurvivalGame {
   Walker walk_;          // the body: the same walking as in creative
   PlayerControls pc_;    // the player's bindings
   float hurtFlash_ = 0, hitMarker_ = 0, lifeTime_ = 0;
+  float shieldUp_ = 0, shieldJolt_ = 0;         // 0..1: how far the shield is raised; a blow on it
   bool drawWarned_ = false;                     // said why a bow can't draw, until the button is let go
+  bool blockWarned_ = false;                    // said why the shield can't go up, until Block is let go
+  bool scriptBlock_ = false;
   DVec3 hurtFrom_;
 
   // Features near the player, by chunk

@@ -85,7 +85,7 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
-  CHECK(g_rules.stations().size() == 5);
+  CHECK(g_rules.stations().size() == 6);
   // Every catalog part can be made from wood and from stone.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
@@ -1301,6 +1301,245 @@ static void testThrown() {
   CHECK(lying2 == lying);
 }
 
+static void testGear() {
+  // ---- Iron and steel ----
+  CHECK(g_rules.findStation("pb:anvil") != survival::kHand);
+  const ProcessIndex bloom = g_rules.findProcess("smelt_iron"), work = g_rules.findProcess("work_bloom"),
+                     steel = g_rules.findProcess("make_steel");
+  CHECK(bloom < g_rules.processes().size() && work < g_rules.processes().size() && steel < g_rules.processes().size());
+  if (work < g_rules.processes().size()) {
+    CHECK(g_rules.process(bloom).station == g_rules.findStation("pb:furnace"));
+    CHECK(g_rules.process(work).station == g_rules.findStation("pb:anvil"));
+    CHECK(g_rules.process(work).tools.size() == 1 && g_rules.process(work).tools[0] == "hammer");
+  }
+  bool ironOre = false;
+  for (const auto& d : g_features.defs())
+    for (const auto& dr : d.drops) ironOre |= dr.item == "pb:iron_ore" && d.tier >= 1;
+  CHECK(ironOre);
+  const WeaponStats bs = g_rules.weapon(item("pb:bronze_sword")), is = g_rules.weapon(item("pb:iron_sword")),
+                    ss = g_rules.weapon(item("pb:steel_sword"));
+  CHECK(is.damage > bs.damage && ss.damage > is.damage);
+  CHECK(g_rules.item(item("pb:steel_pick")).tool.durability > g_rules.item(item("pb:iron_pick")).tool.durability);
+  CHECK(g_rules.item(item("pb:iron_pick")).tool.durability > g_rules.item(item("pb:bronze_pick")).tool.durability);
+
+  // ---- Every shield and piece of armour can be made, and they get better from hide to steel ----
+  std::map<ItemIndex, int> made;
+  for (const auto& pr : g_rules.processes())
+    for (const auto& o : pr.outputs) made[o.item] += 1;
+  int shields = 0, bodies = 0, helmets = 0;
+  for (std::size_t i = 0; i < g_rules.items().size(); ++i) {
+    const ItemDef& d = g_rules.items()[i];
+    if (!d.wearable()) continue;
+    shields += d.isShield;
+    bodies += d.isArmor && d.armor.slot == WornSlot::Body;
+    helmets += d.isArmor && d.armor.slot == WornSlot::Head;
+    if (!made.count(ItemIndex(i))) std::printf("nothing makes %s\n", d.id.c_str());
+    CHECK(made.count(ItemIndex(i)) == 1);
+    CHECK(d.stack == 1 && d.maxDurability() > 0);
+  }
+  CHECK(shields == 5 && bodies == 10 && helmets == 6);
+  auto A = [](const char* id) { return g_rules.item(item(id)).armor; };
+  auto S = [](const char* id) { return g_rules.item(item(id)).shield; };
+  CHECK(S("pb:hide_shield").block < S("pb:copper_shield").block && S("pb:copper_shield").block < S("pb:bronze_shield").block);
+  CHECK(S("pb:bronze_shield").block < S("pb:iron_shield").block && S("pb:iron_shield").block < S("pb:steel_shield").block);
+  const char* line[] = {"pb:hide_coat", "pb:leather_armor", "pb:copper_lamellar", "pb:bronze_lamellar", "pb:bronze_scale",
+                        "pb:iron_scale", "pb:steel_plate"};
+  for (int i = 1; i < 7; ++i) CHECK(A(line[i]).cut > A(line[i - 1]).cut);
+  CHECK(A("pb:iron_mail").cut > A("pb:iron_scale").cut && A("pb:iron_mail").blunt < A("pb:iron_scale").blunt);  // mail
+  CHECK(A("pb:iron_plate").weight > A("pb:iron_mail").weight && A("pb:hide_coat").warmth > A("pb:iron_plate").warmth);
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  info.name = "Gear";
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  Player& pl = w.player();
+  pl.inv.clear();
+  tickFine(w, 0.1f);
+
+  // ---- Putting it on and taking it off ----
+  pl.inv.add(item("pb:steel_plate"), 1);
+  pl.inv.add(item("pb:steel_helmet"), 1);
+  pl.inv.add(item("pb:hide_coat"), 1);
+  pl.inv.add(item("pb:flint_knife"), 1);
+  CHECK(!w.putOn(slotOf(w, item("pb:flint_knife"))).ok);
+  CHECK(w.protection(life::DamageType::Cut) == 0 && w.load() == 0);
+  CHECK(w.putOn(slotOf(w, item("pb:hide_coat"))).ok);
+  CHECK(w.worn(WornSlot::Body).item == item("pb:hide_coat") && pl.inv.count(item("pb:hide_coat")) == 0);
+  CHECK(w.wornWarmth() > 5);
+  CHECK(w.putOn(slotOf(w, item("pb:steel_plate"))).ok);  // swaps: the coat goes back in the pack
+  CHECK(w.worn(WornSlot::Body).item == item("pb:steel_plate") && pl.inv.count(item("pb:hide_coat")) == 1);
+  CHECK(w.putOn(slotOf(w, item("pb:steel_helmet"))).ok);
+  const float body = A("pb:steel_plate").cut, head = A("pb:steel_helmet").cut;
+  CHECK(std::abs(w.protection(life::DamageType::Cut) - (1 - (1 - body) * (1 - head))) < 1e-4f);
+  CHECK(w.protection(life::DamageType::Claw) == w.protection(life::DamageType::Cut));
+  CHECK(w.protection(life::DamageType::Cut) <= SurvivalWorld::kMaxProtection);
+  CHECK(w.speedScale() < 0.95f && w.speedScale() >= 0.9f);
+  CHECK(w.takeOff(WornSlot::Head).ok && pl.inv.count(item("pb:steel_helmet")) == 1);
+  CHECK(!w.takeOff(WornSlot::Head).ok);
+  CHECK(w.putOn(slotOf(w, item("pb:steel_helmet"))).ok);
+
+  // ---- Armour takes its share of a bear's claws, and wears ----
+  {
+    WorldInfo bi = info;
+    SurvivalWorld bare(g_rules, g_features, bi, &g_species);
+    bare.startNew();
+    clearAnimals(bare);
+    bare.player().inv.clear();
+    const std::uint32_t b1 = placeAnimal(bare, "pb:bear", 3.5);
+    const std::uint32_t b2 = placeAnimal(w, "pb:bear", 3.5);
+    tickFine(bare, 5.0f);
+    tickFine(w, 5.0f);
+    float rawHit = 0, armHit = 0, armTook = 0;
+    for (const auto& h : bare.takeHits())
+      if (h.victim == life::kPlayer && h.attacker == b1) rawHit = h.damage;
+    for (const auto& h : w.takeHits())
+      if (h.victim == life::kPlayer && h.attacker == b2) {
+        armHit = h.damage;
+        armTook = h.armour;
+      }
+    CHECK(rawHit > 20 && armHit > 0);
+    CHECK(armHit < rawHit * 0.5f);
+    CHECK(std::abs(armTook / (armHit + armTook) - w.protection(life::DamageType::Claw)) < 0.01f);
+    CHECK(w.worn(WornSlot::Body).durability < A("pb:steel_plate").durability);
+    CHECK(w.worn(WornSlot::Head).durability < A("pb:steel_helmet").durability);
+    w.life()->remove(b2);
+  }
+  pl.needs = Needs{};
+
+  // ---- A raised shield ----
+  pl.inv.add(item("pb:bronze_sword"), 1);
+  pl.hotbar = slotOf(w, item("pb:bronze_sword"));
+  CHECK(!w.canBlock().ok);  // no shield yet
+  pl.inv.add(item("pb:steel_shield"), 1);
+  CHECK(w.putOn(slotOf(w, item("pb:steel_shield"))).ok);
+  CHECK(w.canBlock().ok);
+  const float walk = w.speedScale();
+  w.setBlocking(true, {0, 0, 1});  // facing the bear
+  CHECK(pl.blocking && w.speedScale() < walk * 0.6f);
+  const std::uint32_t b3 = placeAnimal(w, "pb:bear", 3.5);
+  CHECK(!w.canStrike(b3, eyeOf(w), aimAt(w, b3)).ok);  // not behind a raised shield
+  w.takeHits();
+  float blockedHit = -1, rawAgain = 0;
+  bool stunned = false;
+  for (int k = 0; k < 120 && blockedHit < 0; ++k) {
+    w.setBlocking(true, {0, 0, 1});
+    tickFine(w, 0.05f);
+    for (const auto& h : w.takeHits())
+      if (h.victim == life::kPlayer && h.attacker == b3) {
+        CHECK(h.blocked);
+        blockedHit = h.damage;
+        rawAgain = h.damage + h.armour;
+        stunned = w.life()->find(b3)->stunned > 0;
+      }
+  }
+  CHECK(blockedHit >= 0 && blockedHit < 3);  // a steel shield and plate: barely a scratch
+  CHECK(stunned);                             // shoved back
+  CHECK(pl.needs.stamina < 100);
+  CHECK(w.worn(WornSlot::Shield).durability < S("pb:steel_shield").durability);
+  (void)rawAgain;
+  // Keep facing it, as a player would: nearly every blow lands on the shield.
+  {
+    int blocked = 0, all = 0;
+    for (int k = 0; k < 300; ++k) {
+      const DVec3 to = aimAt(w, b3);
+      w.setBlocking(true, to);
+      pl.needs.stamina = 100;
+      pl.needs.health = 100;
+      tickFine(w, 0.05f);
+      for (const auto& h : w.takeHits())
+        if (h.victim == life::kPlayer) {
+          ++all;
+          blocked += h.blocked;
+          if (!h.blocked) {
+            const life::Creature* c = w.life()->find(h.attacker);
+            std::printf("unblocked: dir %.2f %.2f, bear at %.2f %.2f, player %.2f %.2f\n", h.dir.x, h.dir.z,
+                        c ? c->pos.x : 0, c ? c->pos.z : 0, pl.pos.x, pl.pos.z);
+          }
+        }
+    }
+    CHECK(all >= 3 && blocked == all);
+  }
+  // From behind, the shield doesn't help.
+  w.takeHits();
+  bool behind = false;
+  for (int k = 0; k < 120 && !behind; ++k) {
+    w.setBlocking(true, {0, 0, -1});
+    pl.needs.stamina = 100;
+    tickFine(w, 0.05f);
+    for (const auto& h : w.takeHits())
+      if (h.victim == life::kPlayer && h.attacker == b3) {
+        behind = true;
+        CHECK(!h.blocked);
+      }
+  }
+  CHECK(behind);
+  // Too tired, it drops.
+  pl.needs.stamina = 0;
+  w.setBlocking(true, {0, 0, 1});
+  CHECK(!pl.blocking && !w.canBlock().ok);
+  w.setBlocking(false, {0, 0, 1});
+  w.life()->remove(b3);
+  // No drawing a bow behind it either.
+  pl.needs = Needs{};
+  pl.inv.add(item("pb:short_bow"), 1);
+  pl.inv.add(item("pb:flint_arrow"), 5);
+  pl.hotbar = slotOf(w, item("pb:short_bow"));
+  w.setBlocking(true, {0, 0, 1});
+  CHECK(!w.canDraw().ok);
+  w.setBlocking(false, {0, 0, 1});
+  CHECK(w.canDraw().ok);
+
+  // ---- A worn-out shield breaks ----
+  pl.worn[std::size_t(WornSlot::Shield)].durability = 0.5f;
+  const std::uint32_t b4 = placeAnimal(w, "pb:bear", 3.5);
+  bool broke = false;
+  for (int k = 0; k < 120 && !broke; ++k) {
+    w.setBlocking(true, {0, 0, 1});
+    pl.needs.stamina = 100;
+    pl.needs.health = 100;
+    tickFine(w, 0.05f);
+    broke = w.worn(WornSlot::Shield).empty();
+  }
+  CHECK(broke && !pl.blocking);
+  bool told = false;
+  for (const auto& n : w.takeNotices()) told |= n.text.find("broke") != std::string::npos;
+  CHECK(told);
+  w.life()->remove(b4);
+
+  // ---- Warm in the cold: armour adds to how warm you feel ----
+  {
+    Exposure e;
+    e.airC = 0;
+    const float bare = feltTemperature(e);
+    e.clothingC = 7;
+    CHECK(feltTemperature(e) == bare + 7);
+    Needs a, b;
+    Exposure light, heavy;
+    light.sprinting = heavy.sprinting = true;
+    heavy.load = 15;
+    updateNeeds(a, Difficulty::Normal, light, 1.0f);
+    updateNeeds(b, Difficulty::Normal, heavy, 1.0f);
+    CHECK(b.stamina < a.stamina);  // heavy armour tires you sooner
+  }
+
+  // ---- What you wear is saved ----
+  pl.inv.add(item("pb:copper_shield"), 1);
+  CHECK(w.putOn(slotOf(w, item("pb:copper_shield"))).ok);
+  const float bodyLeft = w.worn(WornSlot::Body).durability;
+  const std::string dir = "build/test_gear";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  SurvivalWorld w2(g_rules, g_features, info, &g_species);
+  CHECK(w2.load(dir, errors));
+  CHECK(w2.worn(WornSlot::Body).item == item("pb:steel_plate"));
+  CHECK(std::abs(w2.worn(WornSlot::Body).durability - bodyLeft) < 0.01f);
+  CHECK(w2.worn(WornSlot::Head).item == item("pb:steel_helmet"));
+  CHECK(w2.worn(WornSlot::Shield).item == item("pb:copper_shield"));
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1321,5 +1560,6 @@ int main() {
   testTamingInWorld();
   testWeapons();
   testThrown();
+  testGear();
   return testResult();
 }
