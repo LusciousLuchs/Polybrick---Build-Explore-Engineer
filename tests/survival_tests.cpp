@@ -293,6 +293,48 @@ static void testNutrition() {
   CHECK(f.empty());
 }
 
+// Features far out need no ground made (0.16.2): their look comes with them, and only a dig takes one away.
+static void testFeatureGround() {
+  WorldInfo info;
+  info.name = "Ground";
+  info.gen.seed = 2024;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  const DVec3 p = w.player().pos;
+  // 2 km away: nothing has made that ground.
+  const std::int64_t cx = floorDiv(std::int64_t(std::floor((p.x + 2000) / world::kCellM)), world::kChunkCells);
+  const std::int64_t cz = floorDiv(std::int64_t(std::floor(p.z / world::kCellM)), world::kChunkCells);
+  std::vector<world::Feature> fs;
+  std::int64_t at = cx;
+  for (; at < cx + 40 && fs.empty(); ++at) {
+    w.standingFeatures(at, cz, fs);
+    fs.erase(std::remove_if(fs.begin(), fs.end(), [](const world::Feature& f) { return f.y <= 0; }), fs.end());
+  }
+  --at;
+  CHECK(!fs.empty());
+  if (fs.empty()) return;
+  CHECK(!w.terrain().cachedChunk(at, cz));  // looked at without being made
+  const world::Feature f = fs.front();
+  world::Feature g = f;
+  w.seasonLook(g);
+  CHECK(g.leaves == f.leaves && g.inSeason == f.inSeason);
+  CHECK(!w.terrain().cachedChunk(at, cz));
+  auto listed = [&] {
+    std::vector<world::Feature> now;
+    w.standingFeatures(at, cz, now);
+    for (const world::Feature& n : now)
+      if (n.id == f.id) return true;
+    return false;
+  };
+  const std::int64_t x = std::int64_t(std::floor(f.x / world::kCellM)), z = std::int64_t(std::floor(f.z / world::kCellM));
+  const std::int64_t y = std::int64_t(std::floor((f.y - 0.01) / kPlateM));
+  CHECK(w.terrain().solid(x, y, z));  // it stands on its column's top cell
+  w.terrain().setCell(x, y, z, world::Mat::Air);
+  CHECK(!listed());  // dug out from under it
+  w.terrain().setCell(x, y, z, world::Mat::Dirt);
+  CHECK(listed());  // filled back in
+}
+
 static void testPlayThrough() {
   WorldInfo info;
   info.name = "Test";
@@ -2298,6 +2340,7 @@ int main() {
   testInventory();
   testNeeds();
   testNutrition();
+  testFeatureGround();
   testPlayThrough();
   testDemandingDeath();
   testWildlife();

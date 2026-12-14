@@ -145,6 +145,9 @@ struct Feature {
   double x = 0, y = 0, z = 0;         // metres: where it stands (y = the ground under it)
   float yaw = 0;                      // radians
   float scale = 1;
+  // The climate where it stands (its column's biome and yearly mean, C), so its look needs no ground.
+  Biome biome = Biome::Grasslands;
+  float temperature = 15;
   // Today's look, set by the survival world from the season and the climate where it stands.
   LeafStage leaves = LeafStage::Green;
   std::uint8_t inSeason = kAllSeasons;  // the season bit now (all of them where there are no seasons)

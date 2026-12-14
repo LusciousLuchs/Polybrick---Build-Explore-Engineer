@@ -4,6 +4,8 @@
 #include <cstdio>
 #include <set>
 #include <string>
+#include <thread>
+#include <vector>
 
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
@@ -750,6 +752,7 @@ static void testFeatures() {
     CHECK(d.onWater || c.height > 0);
     CHECK(std::abs(f.y - std::max(c.height, 0) * kPlateM) < 1e-9);
     CHECK(f.scale >= d.scaleMin && f.scale <= d.scaleMax);
+    CHECK(f.biome == c.biome && f.temperature == c.temperature);  // its climate travels with it
   }
   CHECK(ids.size() == fs.size());  // ids are unique
   // Abundance: no vegetation leaves only minerals.
@@ -759,6 +762,62 @@ static void testFeatures() {
   for (std::int64_t i = -3; i <= 3; ++i)
     for (std::int64_t k = -3; k <= 3; ++k) bare.features(cx + i, cz + k, fb);
   for (const Feature& f : fb) CHECK(g_features.def(f.def).mineral);
+}
+
+// Reading the ground without making chunks (0.16.2): a column from an unmade chunk comes from the generator and
+// leaves nothing cached, and the noise's gradient cache never changes a number, whatever it holds and on any thread.
+static void testLoading() {
+  WorldSettings s;
+  s.seed = 7;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  std::int64_t sx, sz;
+  g.findSpawn(sx, sz);
+  auto same = [](const Column& a, const Column& b) {
+    return a.height == b.height && a.surface == b.surface && a.sub == b.sub && a.subDepth == b.subDepth &&
+           a.biome == b.biome && a.temperature == b.temperature && a.moisture == b.moisture;
+  };
+  bool allSame = true;
+  for (int i = 0; i < 64; ++i) allSame = allSame && same(t.column(sx + i * 37, sz - i * 11), g.column(sx + i * 37, sz - i * 11));
+  CHECK(allSame);
+  CHECK(t.cachedChunks() == 0);  // nothing made
+  const std::int64_t cx = floorDiv(sx, kChunkCells), cz = floorDiv(sz, kChunkCells);
+  CHECK(!t.cachedChunk(cx, cz));
+  t.chunk(cx, cz);
+  CHECK(t.cachedChunk(cx, cz) != nullptr && t.cachedChunks() == 1);
+  allSame = true;
+  for (int i = 0; i < kChunkCells; ++i)
+    allSame = allSame && same(t.column(cx * kChunkCells + i, cz * kChunkCells + (i * 7) % kChunkCells),
+                              g.column(cx * kChunkCells + i, cz * kChunkCells + (i * 7) % kChunkCells));
+  CHECK(allSame);
+
+  // Noise: the same values with the cache cold, warm, churned, and on other threads.
+  std::vector<double> pts;
+  for (int i = 0; i < 2000; ++i) pts.push_back(noise::fbm(7, 4242, i * 0.731, -i * 0.377, 5));
+  for (int i = 0; i < 200000; ++i) noise::gradient(7, 99, i * 0.61, i * 1.37);  // push everything out
+  bool stable = true;
+  for (int i = 0; i < 2000; ++i) stable = stable && pts[std::size_t(i)] == noise::fbm(7, 4242, i * 0.731, -i * 0.377, 5);
+  CHECK(stable);
+  std::vector<double> other(pts.size());
+  std::thread th([&] {
+    for (int i = 0; i < 2000; ++i) other[std::size_t(i)] = noise::fbm(7, 4242, i * 0.731, -i * 0.377, 5);
+  });
+  th.join();
+  CHECK(other == pts);
+  // Exactly the formula without a cache, at a lattice corner's neighbourhood.
+  const double x = 12.25, z = -3.5;
+  const double fx = std::floor(x), fz = std::floor(z), dx = x - fx, dz = z - fz;
+  auto grad = [&](std::int64_t gx, std::int64_t gz, double px, double pz) {
+    const double a = noise::unit(noise::hash(1, 2, gx, gz)) * 6.283185307179586;
+    return std::cos(a) * px + std::sin(a) * pz;
+  };
+  const std::int64_t ix = std::int64_t(fx), iz = std::int64_t(fz);
+  const double n00 = grad(ix, iz, dx, dz), n10 = grad(ix + 1, iz, dx - 1, dz);
+  const double n01 = grad(ix, iz + 1, dx, dz - 1), n11 = grad(ix + 1, iz + 1, dx - 1, dz - 1);
+  const double u = noise::fade(dx), v = noise::fade(dz);
+  const double a = n00 + (n10 - n00) * u, b = n01 + (n11 - n01) * u;
+  CHECK(noise::gradient(1, 2, x, z) == (a + (b - a) * v) * 1.41421356);
+  CHECK(noise::gradient(1, 2, x, z) == (a + (b - a) * v) * 1.41421356);  // and again, from the cache
 }
 
 static void testTerrainCells() {
@@ -1280,6 +1339,7 @@ int main() {
   testWaves();
   testWater();
   testFeatures();
+  testLoading();
   testTerrainCells();
   testTerrainAsGround();
   testBuildingOnTerrain();

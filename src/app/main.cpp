@@ -11,6 +11,7 @@
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox and a drying rack
 //   --station           open the last placed workstation's window   --open STATION   the last one of these (pb:icebox)
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
+//   --sprint            --walk, sprinting
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
 //   --load FILE         open this blueprint instead of the last autosave
 //   --fresh             start with the welcome model: no autosave, no update check, settings not saved
@@ -279,7 +280,8 @@ int main(int argc, char** argv) {
   std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx, animals, quality;
   int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
-       openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
+       openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false,
+       sprint = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
@@ -346,6 +348,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--stand"))
       hasStand = std::sscanf(next(), "%f,%f,%f,%f,%f,%f", &stand[0], &stand[1], &stand[2], &stand[3], &stand[4], &stand[5]);
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
+    else if (!std::strcmp(argv[i], "--sprint")) walk = sprint = true;
     else if (!std::strcmp(argv[i], "--work")) work = true;
     else if (!std::strcmp(argv[i], "--station")) openStation = true;
     else if (!std::strcmp(argv[i], "--open")) openStation = true, openDef = next();
@@ -577,7 +580,7 @@ int main(int argc, char** argv) {
           pb::survival::addMeal(game->world().player().fatigue, id, rules.item(it).food.hunger, game->world().info().difficulty);
       }
     if (openInv) game->openInventory();
-    if (walk || work) game->setScript(walk, work);
+    if (walk || work) game->setScript(walk, work, sprint);
     if (openStation) {
       std::uint32_t id = 0;
       for (const pb::survival::Station& st : game->world().stations())
@@ -715,6 +718,9 @@ int main(int argc, char** argv) {
                 1000.0 / std::max(0.01, benchMs / std::max(1, bench - 1)), benchMax, bench - 1);
     std::printf("bench: cpu ms  update %.2f  terrain %.2f  nature %.2f  animals %.2f  builds %.2f  ui %.2f\n",
                 p.updateMs / n, p.terrainMs / n, p.natureMs / n, p.creaturesMs / n, p.partsMs / n, p.uiMs / n);
+    std::printf("bench: update ms  worst %.1f  chunks %.2f  water %.2f  trim %.2f  features %.2f  moves %.2f  world %.2f  life %.2f\n",
+                p.updateWorstMs, p.updTerrainMs / n, p.updWaterMs / n, p.updTrimMs / n, p.updFeaturesMs / n, p.updMoveMs / n, p.updWorldMs / n,
+                p.updLifeMs / n);
     std::printf("bench: draws %.0f (terrain %.0f, nature %.0f, animals %.0f, builds %.0f)\n", p.draws / n, p.terrainDraws / n,
                 p.natureDraws / n, p.creatureDraws / n, p.partDraws / n);
     std::printf("bench: triangles %.0fk (terrain %.0fk, nature %.0fk, animals %.0fk, builds %.0fk)\n", p.triangles / n / 1000,

@@ -66,6 +66,8 @@ void TerrainRenderer::shutdown() {
   threads_.clear();
   done_.clear();
   scheduled_.clear();
+  fetching_.clear();
+  fetched_.clear();
   for (auto& [k, c] : chunks_) freeChunk(c);
   chunks_.clear();
   UnloadTexture(tiles_);
@@ -105,6 +107,13 @@ void TerrainRenderer::worker() {
       *it = std::move(jobs_.back());
       jobs_.pop_back();
       ++busy_;
+    }
+    if (job.lod < 0) {
+      terrain_->chunk(job.cx, job.cz);  // into the terrain's cache
+      std::lock_guard<std::mutex> l(mu_);
+      fetched_.push_back(world::chunkKey(job.cx, job.cz));
+      --busy_;
+      continue;
     }
     world::ChunkMesh m;
     world::meshChunk(*terrain_, job.cx, job.cz, job.lod, job.edits, m, job.snowYear);
@@ -149,8 +158,13 @@ void TerrainRenderer::upload(world::ChunkMesh& m) {
   chunks_[key] = std::move(c);
 }
 
-void TerrainRenderer::update(DVec3 cam, float distance) {
+void TerrainRenderer::update(DVec3 cam, float distance, float columnsDistance) {
   if (!ready_) return;
+  {
+    std::lock_guard<std::mutex> l(mu_);
+    for (std::uint64_t key : fetched_) fetching_.erase(key);
+    fetched_.clear();
+  }
   // Upload what's finished, within a small time budget.
   const auto t0 = std::chrono::steady_clock::now();
   for (int n = 0; n < 64; ++n) {
@@ -171,6 +185,13 @@ void TerrainRenderer::update(DVec3 cam, float distance) {
   // What should exist: every chunk within the distance, at the detail its distance calls for.
   const std::int64_t ccx = std::int64_t(std::floor(cam.x / kChunkM)), ccz = std::int64_t(std::floor(cam.z / kChunkM));
   const int R = int(std::ceil(distance / kChunkM)) + 1;
+  // Look for missing columns a few times a second, or when the camera reaches another chunk.
+  const bool fetch = columnsDistance > 0 && (++fetchClock_ >= 8 || ccx != fetchCx_ || ccz != fetchCz_);
+  if (fetch) {
+    fetchClock_ = 0;
+    fetchCx_ = ccx;
+    fetchCz_ = ccz;
+  }
   std::vector<Job> want;
   for (std::int64_t dz = -R; dz <= R; ++dz)
     for (std::int64_t dx = -R; dx <= R; ++dx) {
@@ -181,6 +202,9 @@ void TerrainRenderer::update(DVec3 cam, float distance) {
       const int lod = lodFor(d);
       const std::uint32_t ver = terrain_->chunkVersion(cx, cz);
       const std::uint64_t key = world::chunkKey(cx, cz);
+      // Columns for the far chunks within reach (near ones get theirs from meshing), after the meshes about there.
+      if (fetch && lod > 0 && d <= columnsDistance && !fetching_.count(key) && !terrain_->cachedChunk(cx, cz))
+        want.push_back({cx, cz, -1, 0, d + 60.0f, {}, -1});
       auto have = chunks_.find(key);
       bool snowOnly = false;
       if (have != chunks_.end() && have->second.lod == lod && have->second.version == ver) {
@@ -209,6 +233,11 @@ void TerrainRenderer::update(DVec3 cam, float distance) {
     const std::size_t room = jobs_.size() < 48 ? 48 - jobs_.size() : 0;
     for (std::size_t i = 0; i < want.size() && i < room; ++i) {
       Job& j = want[i];
+      if (j.lod < 0) {
+        fetching_.insert(world::chunkKey(j.cx, j.cz));
+        jobs_.push_back(std::move(j));
+        continue;
+      }
       if (j.lod == 0) j.edits = world::snapshotEdits(*terrain_, j.cx, j.cz);
       scheduled_[world::chunkKey(j.cx, j.cz)] = {j.lod, j.version, j.snowYear};
       jobs_.push_back(std::move(j));

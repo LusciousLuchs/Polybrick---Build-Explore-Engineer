@@ -23,14 +23,37 @@ inline double unit(std::uint64_t h) { return double(h >> 11) * (1.0 / 9007199254
 
 inline double fade(double t) { return t * t * t * (t * (t * 6 - 15) + 10); }
 
+// The direction of the gradient at a lattice point whose hash is h. Working out its cosine and sine is most of the
+// cost of the noise, and neighbouring columns ask for the same points over and over, so each thread remembers the
+// last few thousand. Keyed on the hash itself, so the numbers are exactly the same either way.
+struct GradientSlot {
+  std::uint64_t h;
+  double c, s;  // both 0: empty (a direction can't have both)
+};
+inline GradientSlot* gradientCache() {
+  static thread_local GradientSlot cache[4096];  // zeroed: no constructor to run
+  return cache;  // fetched once per noise sample: some compilers make each thread_local access a call
+}
+inline void gradientDir(GradientSlot* cache, std::uint64_t h, double& c, double& s) {
+  GradientSlot& e = cache[h & 4095];
+  if (e.h != h || (e.c == 0 && e.s == 0)) {
+    const double a = unit(h) * 6.283185307179586;
+    e = {h, std::cos(a), std::sin(a)};
+  }
+  c = e.c;
+  s = e.s;
+}
+
 // 2D gradient noise in about [-1, 1].
 inline double gradient(std::uint64_t seed, std::uint64_t salt, double x, double z) {
   const double fx = std::floor(x), fz = std::floor(z);
   const std::int64_t ix = std::int64_t(fx), iz = std::int64_t(fz);
   const double dx = x - fx, dz = z - fz;
+  GradientSlot* cache = gradientCache();
   auto grad = [&](std::int64_t gx, std::int64_t gz, double px, double pz) {
-    const double a = unit(hash(seed, salt, gx, gz)) * 6.283185307179586;
-    return std::cos(a) * px + std::sin(a) * pz;
+    double c, s;
+    gradientDir(cache, hash(seed, salt, gx, gz), c, s);
+    return c * px + s * pz;
   };
   const double n00 = grad(ix, iz, dx, dz), n10 = grad(ix + 1, iz, dx - 1, dz);
   const double n01 = grad(ix, iz + 1, dx, dz - 1), n11 = grad(ix + 1, iz + 1, dx - 1, dz - 1);

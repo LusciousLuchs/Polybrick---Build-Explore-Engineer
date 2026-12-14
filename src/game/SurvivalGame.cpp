@@ -279,6 +279,7 @@ void SurvivalGame::updateMovement(float dt) {
   if (input) in = pc_.walk();
   else pc_.resetToggles();
   if (scriptWalk_) in.forward = 1;
+  if (scriptSprint_) in.sprint = true;
   walk_.canSprint = pl.needs.stamina > 1 && !pl.blocking;
   walk_.speedScale = world_->speedScale();
   walk_.pos = p;
@@ -318,18 +319,19 @@ void SurvivalGame::updateFeatures() {
     for (std::int64_t dx = -2; dx <= 2; ++dx)
       for (std::int64_t dz = -2; dz <= 2; ++dz) featureCache_.erase(world::chunkKey(ccx + dx, ccz + dz));
   }
-  // Fill in missing chunks, nearest first, a few per frame.
-  int budget = loading_ ? 64 : 6;
-  for (int r = 0; r <= R && budget > 0; ++r)
-    for (std::int64_t dx = -r; dx <= r && budget > 0; ++dx)
-      for (std::int64_t dz = -r; dz <= r && budget > 0; ++dz) {
+  // Fill in missing chunks, nearest first, within a slice of the frame (a chunk takes a fifth of a millisecond or so).
+  const double until = nowMs() + (loading_ ? 40.0 : 1.5);
+  bool more = true;
+  for (int r = 0; r <= R && more; ++r)
+    for (std::int64_t dx = -r; dx <= r && more; ++dx)
+      for (std::int64_t dz = -r; dz <= r && more; ++dz) {
         if (std::max(std::llabs(dx), std::llabs(dz)) != r) continue;
         const std::uint64_t key = world::chunkKey(ccx + dx, ccz + dz);
         if (featureCache_.count(key)) continue;
         std::vector<world::Feature> fs;
         world_->standingFeatures(ccx + dx, ccz + dz, fs);
         featureCache_[key] = std::move(fs);
-        --budget;
+        more = nowMs() < until;
       }
   for (auto it = featureCache_.begin(); it != featureCache_.end();) {
     const std::int64_t cx = std::int32_t(std::uint32_t(it->first >> 32)), cz = std::int32_t(std::uint32_t(it->first));
@@ -785,8 +787,13 @@ void SurvivalGame::update(float dt) {
   struct Timer {
     double t0;
     double& out;
-    ~Timer() { out += nowMs() - t0; }
-  } timer{t0, perf_.updateMs};
+    double& worst;
+    ~Timer() {
+      const double t = nowMs() - t0;
+      out += t;
+      worst = std::max(worst, t);
+    }
+  } timer{t0, perf_.updateMs, perf_.updateWorstMs};
   frameTime_ = dt;
   if (scriptGod_) {
     world_->player().needs.health = 100;
@@ -795,10 +802,19 @@ void SurvivalGame::update(float dt) {
   for (Message& m : messages_) m.age += dt;
   while (!messages_.empty() && messages_.front().age > settings_.messageSeconds) messages_.pop_front();
 
+  // Each step's share of the update, for the stats.
+  double lap = t0;
+  auto split = [&](double& out) {
+    const double t = nowMs();
+    out += t - lap;
+    lap = t;
+  };
   placeOrigin();
   terrain_.setSnowYear(world_->snowYear());
-  terrain_.update(eye(), settings_.terrainDistance);
+  terrain_.update(eye(), settings_.terrainDistance, natureDistance());
+  split(perf_.updTerrainMs);
   water_.update(eye(), settings_.terrainDistance, dt, loading_);
+  split(perf_.updWaterMs);
   // Keep only the generated ground within the render distance (or where animals still roam, if that's further) in
   // memory, so exploring a big world doesn't keep every chunk you've passed.
   trimClock_ += dt;
@@ -808,7 +824,9 @@ void SurvivalGame::update(float dt) {
     const int keep = int(std::ceil(std::max(double(settings_.terrainDistance), 180.0) / kChunkM)) + 3;
     world_->terrain().trimCache(std::int64_t(std::floor(p.x / kChunkM)), std::int64_t(std::floor(p.z / kChunkM)), keep);
   }
+  split(perf_.updTrimMs);
   updateFeatures();
+  split(perf_.updFeaturesMs);
 
   if (loading_) {
     loadTime_ += dt;
@@ -896,8 +914,11 @@ void SurvivalGame::update(float dt) {
   act.swimming = walk_.swimming;
   act.sneaking = walk_.sneaking;
   const bool wasDead = pl.dead;
+  split(perf_.updMoveMs);
   world_->tick(dt, act);
+  split(perf_.updWorldMs);
   updateLife(dt);
+  split(perf_.updLifeMs);
   if (pl.dead && !wasDead) {
     work_ = 0;
     say(pl.killedBy.empty() ? "You died." : killedText(pl.killedBy), true);
@@ -2572,6 +2593,14 @@ SurvivalGame::Perf SurvivalGame::Perf::since(const Perf& o) const {
   d.triangles = triangles - o.triangles;
   d.terrainTris = terrainTris - o.terrainTris;
   d.natureTris = natureTris - o.natureTris;
+  d.updTerrainMs = updTerrainMs - o.updTerrainMs;
+  d.updWaterMs = updWaterMs - o.updWaterMs;
+  d.updTrimMs = updTrimMs - o.updTrimMs;
+  d.updFeaturesMs = updFeaturesMs - o.updFeaturesMs;
+  d.updMoveMs = updMoveMs - o.updMoveMs;
+  d.updWorldMs = updWorldMs - o.updWorldMs;
+  d.updLifeMs = updLifeMs - o.updLifeMs;
+  d.updateWorstMs = updateWorstMs;
   d.creatureTris = creatureTris - o.creatureTris;
   d.partTris = partTris - o.partTris;
   return d;
@@ -2584,12 +2613,13 @@ std::string SurvivalGame::perfReport(const Perf& p) const {
   std::size_t animals = 0, dead = 0;
   if (const life::Ecosystem* eco = world_->life())
     for (const life::Creature& c : eco->creatures()) (c.alive() ? animals : dead) += 1;
-  char buf[640];
+  char buf[800];
   std::snprintf(buf, sizeof buf,
-                "cpu ms update %.1f terrain %.1f nature %.1f animals %.1f builds %.1f ui %.1f; draws %.0f (terrain %.0f "
+                "cpu ms update %.1f (chunks %.1f water %.1f trim %.1f features %.1f moves %.1f world %.1f life %.1f) terrain %.1f nature %.1f animals %.1f builds %.1f ui %.1f; draws %.0f (terrain %.0f "
                 "nature %.0f animals %.0f builds %.0f), %.0fk triangles; terrain %zu chunks; features %zu in %zu chunks; "
                 "animals %zu + %zu dead; effects %zu bits %zu splats; parts %zu; at %.0f %.0f %.0f",
-                p.updateMs / n, p.terrainMs / n, p.natureMs / n, p.creaturesMs / n, p.partsMs / n, p.uiMs / n, p.draws / n,
+                p.updateMs / n, p.updTerrainMs / n, p.updWaterMs / n, p.updTrimMs / n, p.updFeaturesMs / n, p.updMoveMs / n,
+                p.updWorldMs / n, p.updLifeMs / n, p.terrainMs / n, p.natureMs / n, p.creaturesMs / n, p.partsMs / n, p.uiMs / n, p.draws / n,
                 p.terrainDraws / n, p.natureDraws / n, p.creatureDraws / n, p.partDraws / n, p.triangles / n / 1000,
                 terrain_.chunkCount(), nf, featureCache_.size(), animals, dead, effects_.bits(), effects_.splats(),
                 world_->scene().partCount(), world_->player().pos.x, world_->player().pos.y, world_->player().pos.z);

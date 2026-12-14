@@ -18,6 +18,7 @@
 // No rendering and no input. Units are metres; yaw 0 faces +Z, and forward is (sin yaw, 0, cos yaw).
 #pragma once
 
+#include <array>
 #include <cmath>
 #include <cstdint>
 #include <map>
@@ -279,6 +280,7 @@ class Ecosystem {
   std::unordered_map<std::uint64_t, int> active_;  // region -> times activated
   std::unordered_map<std::uint64_t, long long> prowled_;  // region -> the night its prowlers last came up
   std::map<std::uint64_t, std::vector<Kill>> kills_;
+  mutable std::unordered_map<std::uint64_t, std::array<std::int8_t, 5>> spots_;  // region -> its spots' biomes (-1: water)
   std::vector<HitEvent> hits_;
   std::vector<Notice> notices_;
   float spawnCheck_ = 0;

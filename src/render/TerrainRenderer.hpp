@@ -10,6 +10,7 @@
 #include <thread>
 #include <tuple>
 #include <unordered_map>
+#include <unordered_set>
 #include <vector>
 
 #include "render/BrickRenderer.hpp"
@@ -28,7 +29,10 @@ class TerrainRenderer {
   void shutdown();
 
   // Schedules missing and changed chunks around the camera (world metres) and uploads finished ones. Call once a frame.
-  void update(DVec3 cam, float distance);
+  // Also has the workers make the ground's columns (no mesh) out to `columnsDistance`, for what reads the terrain far
+  // out (water, animals, the game's rules): far chunks are meshed straight from the generator, which leaves no columns
+  // behind, and making them on the main thread when something asks would stall the frame.
+  void update(DVec3 cam, float distance, float columnsDistance = 0);
   // Chunks are drawn moved from their corners to where the renderer's origin (BrickRenderer::setOrigin) puts them.
   void draw(BrickRenderer& r, DVec3 cam, foundry::compat::Vector3 forward, float distance);
   // The day whose snow to show (a fraction of the year, world/Climate.hpp; -1 for none). When it changes, chunks the
@@ -54,7 +58,7 @@ class TerrainRenderer {
   };
   struct Job {
     std::int64_t cx, cz;
-    int lod;
+    int lod;  // -1: only make the columns
     std::uint32_t version;
     float priority;
     world::EditSnapshot edits;
@@ -70,12 +74,16 @@ class TerrainRenderer {
   foundry::compat::Texture2D tiles_{};  // stud | plate side
   std::unordered_map<std::uint64_t, GpuChunk> chunks_;
   std::unordered_map<std::uint64_t, std::tuple<int, std::uint32_t, double>> scheduled_;  // what's queued or being built
+  std::unordered_set<std::uint64_t> fetching_;  // chunks whose columns are queued or being made
+  int fetchClock_ = 0;
+  std::int64_t fetchCx_ = 0, fetchCz_ = 0;
   double snowYear_ = -1;
 
   mutable std::mutex mu_;
   std::condition_variable cv_;
   std::vector<Job> jobs_;
   std::deque<world::ChunkMesh> done_;
+  std::vector<std::uint64_t> fetched_;  // chunks whose columns were made since the last update
   std::vector<std::thread> threads_;
   std::atomic<bool> stop_{false};
   std::atomic<int> busy_{0};

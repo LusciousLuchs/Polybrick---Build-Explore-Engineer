@@ -56,7 +56,11 @@ class SurvivalGame {
   void setLook(float yaw, float pitch) { walk_.yaw = yaw; walk_.pitch = pitch; }
   void setTimeOfDay(float t);
   void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
-  void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
+  void setScript(bool walk, bool work, bool sprint = false) {  // hold W (and Shift) / the left button
+    scriptWalk_ = walk;
+    scriptWork_ = work;
+    scriptSprint_ = sprint;
+  }
   void setScriptBlock(bool on) { scriptBlock_ = on; }                                  // hold Block
   void setScriptGod(bool on) { scriptGod_ = on; }                                      // can't be hurt
   void setPoseOverride(float attack) { creatures_.poseOverride = attack; }              // animals held mid-attack
@@ -69,6 +73,10 @@ class SurvivalGame {
     double frames = 0, updateMs = 0, terrainMs = 0, natureMs = 0, creaturesMs = 0, partsMs = 0, uiMs = 0;
     double terrainDraws = 0, natureDraws = 0, creatureDraws = 0, partDraws = 0, draws = 0, triangles = 0;
     double terrainTris = 0, natureTris = 0, creatureTris = 0, partTris = 0;
+    // The update split into its steps.
+    double updTerrainMs = 0, updWaterMs = 0, updTrimMs = 0, updFeaturesMs = 0, updMoveMs = 0, updWorldMs = 0,
+           updLifeMs = 0;
+    double updateWorstMs = 0;  // the slowest single update (since the world opened, not per stretch)
     Perf since(const Perf& o) const;  // this minus an earlier reading
   };
   // Running totals since the world opened (or since resetPerf).
@@ -229,7 +237,8 @@ class SurvivalGame {
   bool loading_ = true;
   float loadTime_ = 0;
   float autosave_ = 0;
-  bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false, scriptWalk_ = false, scriptWork_ = false;
+  bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false, scriptWalk_ = false, scriptWork_ = false,
+       scriptSprint_ = false;
   float frameTime_ = 0;
   Perf perf_;
   // The 3D view at a lower resolution (Settings > 3D resolution), stretched to the window.

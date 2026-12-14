@@ -789,6 +789,8 @@ void WorldGen::features(std::int64_t cx, std::int64_t cz, std::vector<Feature>& 
       f.x = (double(fx) + 0.5) * kCellM;
       f.z = (double(fz) + 0.5) * kCellM;
       f.y = double(std::max(col.height, 0)) * kPlateM;
+      f.biome = col.biome;
+      f.temperature = col.temperature;
       const std::uint64_t h2 = noise::mix64(h);
       f.yaw = float(noise::unit(h2) * 6.283185307179586);
       f.scale = d.scaleMin + float(noise::unit(noise::mix64(h2))) * (d.scaleMax - d.scaleMin);

@@ -258,16 +258,24 @@ void Ecosystem::spawnRegions(const Habitat& h, const Observer& player, const Clo
 }
 
 double Ecosystem::regionDensity(std::uint64_t region, SpeciesIndex s, const Habitat& h) const {
-  // The region's biomes, from five spots (water counts as no habitat).
-  const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
-  const double x0 = rx * kRegionM, z0 = rz * kRegionM;
-  const double sx[5] = {0.5, 0.25, 0.75, 0.25, 0.75}, sz[5] = {0.5, 0.25, 0.25, 0.75, 0.75};
+  // The region's biomes, from five spots (water counts as no habitat), looked up once for every species.
+  auto it = spots_.find(region);
+  if (it == spots_.end()) {
+    if (spots_.size() > 4096) spots_.clear();
+    const std::int64_t rx = std::int32_t(std::uint32_t(region >> 32)), rz = std::int32_t(std::uint32_t(region));
+    const double x0 = rx * kRegionM, z0 = rz * kRegionM;
+    const double sx[5] = {0.5, 0.25, 0.75, 0.25, 0.75}, sz[5] = {0.5, 0.25, 0.25, 0.75, 0.75};
+    std::array<std::int8_t, 5> b{};
+    for (int i = 0; i < 5; ++i) {
+      const double x = x0 + sx[i] * kRegionM, z = z0 + sz[i] * kRegionM;
+      b[std::size_t(i)] = h.water(x, z) ? std::int8_t(-1) : std::int8_t(h.biome(x, z));
+    }
+    it = spots_.emplace(region, b).first;
+  }
   const SpeciesDef& d = lib_.def(s);
   double dens = 0;
-  for (int i = 0; i < 5; ++i) {
-    const double x = x0 + sx[i] * kRegionM, z = z0 + sz[i] * kRegionM;
-    if (!h.water(x, z)) dens += d.density[int(h.biome(x, z))];
-  }
+  for (std::int8_t b : it->second)
+    if (b >= 0) dens += d.density[b];
   return dens / 5;
 }
 

@@ -59,7 +59,12 @@ std::shared_ptr<const ChunkColumns> Terrain::cachedChunk(std::int64_t cx, std::i
 
 Column Terrain::column(std::int64_t x, std::int64_t z) const {
   const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
-  return chunk(cx, cz)->at(int(x - cx * kChunkCells), int(z - cz * kChunkCells));
+  if (const std::shared_ptr<const ChunkColumns> c = cachedChunk(cx, cz))
+    return c->at(int(x - cx * kChunkCells), int(z - cz * kChunkCells));
+  // A chunk that hasn't been made: just this column, from the generator. Making all 1024 of them would take a few
+  // milliseconds, and a look at one spot far out (an animal's, a tree's) mustn't stall the frame; the terrain
+  // renderer's workers make the chunks about the camera.
+  return gen_.column(x, z);
 }
 
 Mat Terrain::cell(std::int64_t x, std::int64_t y, std::int64_t z) const {
@@ -71,6 +76,16 @@ Mat Terrain::cell(std::int64_t x, std::int64_t y, std::int64_t z) const {
     }
   }
   return baseCell(column(x, z), y);
+}
+
+bool Terrain::editAt(std::int64_t x, std::int64_t y, std::int64_t z, Mat& out) const {
+  if (edits_.empty()) return false;
+  auto ce = edits_.find(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells)));
+  if (ce == edits_.end()) return false;
+  auto it = ce->second.find(cellKey(x, y, z));
+  if (it == ce->second.end()) return false;
+  out = it->second;
+  return true;
 }
 
 Mat Terrain::baseCell(const Column& c, std::int64_t y) const {

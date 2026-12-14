@@ -916,6 +916,22 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
     rough sea, from a tiling noise texture that drifts downwind.
   - Swimmers float with their head out and ride the swell (Jump climbs out, Sneak dives), and rivers carry them
     downstream at 0.3-1.5 m/s, fastest mid-stream on big rivers (`Walker::waterSurface`, `drift`).
+- **Loading the ground without stalling (0.16.2).** Nothing on the main thread makes a whole chunk of ground any more:
+  - The terrain renderer's workers make the columns of every chunk within the nature distance (up to 240 m), not just
+    the near ones they mesh at full detail: far chunks are meshed straight from the generator, which leaves no columns
+    behind, so the workers also queue "columns only" jobs for them, after the meshes about there.
+  - `Terrain::column` reads a chunk's columns if they've been made, and otherwise asks the generator for that one
+    column (a few microseconds) instead of making all 1,024 (a few milliseconds).
+  - Trees and rocks carry their own biome and yearly temperature (`Feature::biome`, `temperature`), so their look
+    needs no ground, and only an edit can take the ground from under one, so `standingFeatures` checks the edits
+    alone. The game fills in features within 1.5 ms a frame rather than a number of chunks.
+  - Animals' regions look at their five sample spots once, not once per species.
+  - Noise remembers each thread's last 4,096 gradient directions (`noise::gradientDir`), keyed on the lattice point's
+    hash, so the numbers are bit for bit the same; it was most of the cost of a column. A column takes about 2.5 µs
+    on Linux and 5 µs in the Windows build (from 4.7 and 12.8: the Windows maths library's sine and cosine are five
+    times slower).
+  - Walking at seed 7 (the Windows build), the frame's update went from 18 ms to 1 ms on average, and the worst
+    single update to about 7 ms. `--bench` now splits the update into its steps and gives the worst one.
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.
@@ -1025,6 +1041,7 @@ The phases are GAME_SPEC's, with the survival spec folded in. Each phase ends in
 | Structural analysis cost | Event-driven, off the main thread, per affected group |
 | Blueprint size and load time | Table-compressed rows; binary format only if measurements demand it |
 | World-scale numbers losing precision | 64-bit positions, camera-relative rendering, double-precision physics |
+| Hitches while new ground loads | Chunks made and meshed on worker threads; single-column reads from the generator; per-frame time budgets; cached noise gradients (section 15) |
 
 Each risk gets a benchmark in the phase that introduces it, with a budget that fails the build if it's exceeded.
 

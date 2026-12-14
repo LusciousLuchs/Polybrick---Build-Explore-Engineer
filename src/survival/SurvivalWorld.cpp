@@ -195,10 +195,10 @@ life::Clock SurvivalWorld::clock() const {
 }
 
 void SurvivalWorld::seasonLook(Feature& f) const {
-  seasonLook(f, terrain_.column(std::int64_t(std::floor(f.x / kCellM)), std::int64_t(std::floor(f.z / kCellM))));
-}
-
-void SurvivalWorld::seasonLook(Feature& f, const world::Column& col) const {
+  // The feature carries its own climate: no need to make the ground it stands on.
+  world::Column col;
+  col.biome = f.biome;
+  col.temperature = f.temperature;
   const Calendar cal = calendar();
   const int season = int(cal.season);
   f.inSeason = world::tropical(col.biome) ? world::kAllSeasons : std::uint8_t(1 << season);
@@ -461,16 +461,20 @@ bool SurvivalWorld::featureAvailable(const Feature& f) const {
 void SurvivalWorld::standingFeatures(std::int64_t cx, std::int64_t cz, std::vector<Feature>& out) const {
   const std::size_t start = out.size();
   gen_.features(cx, cz, out);
-  // Drop harvested ones, and ones whose ground has been dug away.
+  // Drop harvested ones, and ones whose ground has been dug away. Only an edit can take the ground from under a
+  // feature on land (it stands on its column's top cell), so this never needs the chunk's columns: the game asks for
+  // chunks far out that the terrain hasn't made, and making them here would stall the frame.
   std::size_t w = start;
   for (std::size_t i = start; i < out.size(); ++i) {
     const Feature& f = out[i];
     if (!featureAvailable(f)) continue;
-    const CellPos c = cellAt({f.x, f.y - 0.01, f.z});
-    const world::Column col = terrain_.column(c.x, c.z);
-    if (col.height > 0 && !terrain_.solid(c.x, c.y, c.z)) continue;
+    world::Mat m;
+    if (f.y > 0) {
+      const CellPos c = cellAt({f.x, f.y - 0.01, f.z});
+      if (terrain_.editAt(c.x, c.y, c.z, m) && m == world::Mat::Air) continue;
+    }
     out[w] = f;
-    seasonLook(out[w++], col);
+    seasonLook(out[w++]);
   }
   out.resize(w);
 }

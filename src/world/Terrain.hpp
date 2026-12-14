@@ -46,6 +46,8 @@ class Terrain : public Ground {
   std::shared_ptr<const ChunkColumns> chunk(std::int64_t cx, std::int64_t cz) const;
   // The chunk's columns if they've been made already; null otherwise (never generates).
   std::shared_ptr<const ChunkColumns> cachedChunk(std::int64_t cx, std::int64_t cz) const;
+  // One column: from its chunk if that's been made, otherwise straight from the generator (which doesn't make the
+  // chunk: use chunk() for that).
   Column column(std::int64_t x, std::int64_t z) const;
   Mat cell(std::int64_t x, std::int64_t y, std::int64_t z) const;
   bool solid(std::int64_t x, std::int64_t y, std::int64_t z) const { return cell(x, y, z) != Mat::Air; }
@@ -66,6 +68,8 @@ class Terrain : public Ground {
 
   // ---- Editing (main thread) ----
   void setCell(std::int64_t x, std::int64_t y, std::int64_t z, Mat m);
+  // The edit at a cell, if there is one (never generates anything).
+  bool editAt(std::int64_t x, std::int64_t y, std::int64_t z, Mat& out) const;
   // Every edit, for saving; and a chunk's edits, for meshing.
   const std::unordered_map<std::uint64_t, ChunkEdits>& edits() const { return edits_; }
   ChunkEdits chunkEdits(std::int64_t cx, std::int64_t cz) const;
