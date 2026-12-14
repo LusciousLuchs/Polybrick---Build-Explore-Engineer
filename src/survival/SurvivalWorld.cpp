@@ -204,15 +204,27 @@ void SurvivalWorld::seasonLook(Feature& f, const world::Column& col) const {
   f.leaves = world::leafStage(d.foliage, col.biome, world::dailyMeanTemperature(col, cal.dayFraction), season);
 }
 
-float SurvivalWorld::airTemperature(DVec3 p) const {
+float SurvivalWorld::airTemperature(DVec3 p) const { return airTemperatureAt(p, time_); }
+
+float SurvivalWorld::airTemperatureAt(DVec3 p, double t) const {
   const world::Column c = terrain_.column(std::int64_t(std::floor(p.x / kCellM)), std::int64_t(std::floor(p.z / kCellM)));
   // Yearly average at the surface, a day-night swing (a little wider in summer and winter, when the sun stands higher
   // or nights are longer), and a little cooler higher up (6.5 C per km).
   const double above = std::max(0.0, p.y - std::max(0, c.height) * kPlateM);
-  const float sun = std::clamp(sunHeight() / float(std::cos(kLatitudeDeg * kPi / 180)), -1.3f, 1.3f);
+  const float sunY = float(skyAt(t, daySeconds(), info_.seasonDays).sun.y);
+  const float sun = std::clamp(sunY / float(std::cos(kLatitudeDeg * kPi / 180)), -1.3f, 1.3f);
   // The season: summer warmer and winter colder, by how wide the biome's seasons swing.
-  const float season = world::seasonalOffset(c.biome, calendar().yearFraction);
+  const float season = world::seasonalOffset(c.biome, calendarAt(t, daySeconds(), info_.seasonDays).yearFraction);
   return c.temperature + season + 6.0f * sun - 1.0f - float(above * 0.0065);
+}
+
+float SurvivalWorld::groundTemperature(DVec3 p) const { return groundTemperatureAt(p, time_); }
+
+float SurvivalWorld::groundTemperatureAt(DVec3 p, double t) const {
+  const world::Column c = terrain_.column(std::int64_t(std::floor(p.x / kCellM)), std::int64_t(std::floor(p.z / kCellM)));
+  // Earth evens out the day and most of the year: a quarter of the air's seasonal swing, half a season late.
+  const double yf = calendarAt(t, daySeconds(), info_.seasonDays).yearFraction;
+  return c.temperature + 0.25f * world::seasonalOffset(c.biome, yf - 0.125) - 1.0f;
 }
 
 float SurvivalWorld::fireWarmth(DVec3 p) const {
@@ -243,8 +255,9 @@ void SurvivalWorld::advance(std::deque<Job>& q, Tray& out, float dt, bool workin
         if (toPack) player_.inv.addPart(o.part, o.material, o.count);
         else out.parts[{o.part, o.material}] += o.count;
       } else {
-        int over = toPack ? player_.inv.add(o.item, o.count) : o.count;
-        if (over > 0) out.items[o.item] += over;
+        const float f = rules_.item(o.item).perishable() ? j.fresh : 1.0f;
+        int over = toPack ? player_.inv.add(o.item, o.count, -1, f) : o.count;
+        if (over > 0) out.add(o.item, over, f);
       }
     }
     j.progress = 0;
@@ -293,6 +306,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     e.clothingC = wornWarmth();
     e.load = load();
     e.blocking = player_.blocking;
+    e.sick = player_.sick > 0;
     updateNeeds(player_.needs, info_.difficulty, e, dt);
     fadeFatigue(player_.fatigue, info_.difficulty, dt);
     if (!player_.needs.alive()) player_.dead = true;
@@ -359,6 +373,22 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     player_.poison -= p;
     hurt(p, "venom");
   }
+  // Food poisoning: now and then you lose some of what you've eaten, until it passes.
+  if (player_.sick > 0 && !player_.dead) {
+    player_.sick = std::max(0.0f, player_.sick - dt);
+    player_.retch -= dt;
+    if (player_.sick <= 0) {
+      notices_.push_back({0, "You feel better: the food poisoning has passed", true});
+    } else if (player_.retch <= 0) {
+      player_.retch = kSickRetchSeconds * float(0.7 + 0.6 * pb::noise::unit(rollSeed(0x5E7C4, rolls_++)));
+      Needs& n = player_.needs;
+      n.hunger = std::max(0.0f, n.hunger - 10.0f);
+      n.thirst = std::max(0.0f, n.thirst - 6.0f);
+      for (float& g : n.diet) g = std::max(0.0f, g - 4.0f);
+      notices_.push_back({0, "You're sick: you lost some of what you ate", true});
+    }
+  }
+  spoil(dt);
 
   // Forget harvests that have grown back, now and then.
   if (std::fmod(time_, 30.0) < dt) {
@@ -386,6 +416,8 @@ void SurvivalWorld::respawn() {
   player_.pos.y = std::max(player_.pos.y, terrain_.surfaceY(x, z) * kPlateM);
   player_.dead = false;
   player_.poison = 0;
+  player_.sick = 0;
+  player_.retch = 0;
   player_.swing = 0;
   player_.blocking = false;
   player_.killedBy.clear();
@@ -712,6 +744,8 @@ Result SurvivalWorld::placeStation(int slot, CellPos cell, int rot) {
   st.def = rules_.item(s.item).placesStation;
   st.cell = cell;
   st.rot = rot & 3;
+  st.items.resize(std::size_t(rules_.station(st.def).slots));
+  st.updated = time_;
   stations_.push_back(st);
   if (--s.count <= 0) s = {};
   return Result::yes("Placed " + rules_.station(st.def).name);
@@ -723,6 +757,8 @@ Result SurvivalWorld::pickUpStation(std::uint32_t id) {
   if (!inReach(stationCenter(*s))) return Result::no("Too far away");
   if (!s->queue.empty()) return Result::no("It's still working; cancel its jobs first");
   if (!s->output.empty()) return Result::no("Take what it made first");
+  for (const ItemStack& it : s->items)
+    if (!it.empty()) return Result::no("Empty it first");
   // Parts resting on it would float.
   const TickBox t = stationTicks(*s);
   const TickBox above{{t.min.x, t.max.y, t.min.z}, {t.max.x, t.max.y + 1, t.max.z}};
@@ -771,13 +807,15 @@ Result SurvivalWorld::takeOutput(std::uint32_t id) {
   if (!t) return Result::no("Nothing there");
   if (t->empty()) return Result::no("Nothing to take");
   bool left = false;
+  if (id != 0) catchUp(id);
   for (auto it = t->items.begin(); it != t->items.end();) {
-    const int over = player_.inv.add(it->first, it->second);
+    const int over = player_.inv.add(it->first, it->second, -1, t->freshOf(it->first));
     if (over > 0) {
       it->second = over;
       left = true;
       ++it;
     } else {
+      t->fresh.erase(it->first);
       it = t->items.erase(it);
     }
   }
@@ -843,7 +881,17 @@ Result SurvivalWorld::queue(std::uint32_t owner, ProcessIndex pi, int batches) {
   Result r = canQueue(owner, pi, batches);
   if (!r.ok) return r;
   const ProcessDef& p = rules_.process(pi);
-  for (const Amount& a : p.inputs) player_.inv.remove(a.item, a.count * batches);
+  // What comes out is as fresh as the food that went in (cooking spoiled meat gives spoiled cooked meat).
+  float freshSum = 0;
+  int freshCount = 0;
+  for (const Amount& a : p.inputs) {
+    float f = 1;
+    player_.inv.remove(a.item, a.count * batches, &f);
+    if (rules_.item(a.item).perishable()) {
+      freshSum += f * float(a.count * batches);
+      freshCount += a.count * batches;
+    }
+  }
   std::string broke;
   for (const std::string& kind : p.tools) {
     const int slot = player_.inv.bestTool(kind);
@@ -852,6 +900,7 @@ Result SurvivalWorld::queue(std::uint32_t owner, ProcessIndex pi, int batches) {
   Job j;
   j.process = pi;
   j.batches = batches;
+  if (freshCount > 0) j.fresh = freshSum / float(freshCount);
   if (owner == 0) player_.handQueue.push_back(j);
   else stationMut(owner)->queue.push_back(j);
   return Result::yes(broke + "Queued " + p.name + (batches > 1 ? " x" + std::to_string(batches) : ""));
@@ -867,8 +916,9 @@ Result SurvivalWorld::cancel(std::uint32_t owner, std::size_t index) {
   // Materials of the unfinished batches come back (tool wear doesn't).
   const ProcessDef& p = rules_.process(j.process);
   for (const Amount& a : p.inputs) {
-    const int over = player_.inv.add(a.item, a.count * j.batches);
-    if (over > 0) player_.handOutput.items[a.item] += over;
+    const float f = rules_.item(a.item).perishable() ? j.fresh : 1.0f;
+    const int over = player_.inv.add(a.item, a.count * j.batches, -1, f);
+    if (over > 0) player_.handOutput.add(a.item, over, f);
   }
   return Result::yes("Cancelled");
 }
@@ -893,23 +943,41 @@ Result SurvivalWorld::consume(int slot) {
   if (n.hunger >= 99.5f && d.food.hunger > 0 && !wanted) return Result::no("You're full");
   // The same food again and again fills you less: water still quenches, and bad food is still bad.
   const float v = d.food.nourishes() || d.food.hunger > 0 ? variety(s.item) : 1.0f;
+  // Stale food is worth less, and spoiled food much less, and may make you ill (cooked, less likely).
+  const FreshStage stage = d.perishable() ? freshStage(s.fresh) : FreshStage::Fresh;
+  const float q = freshValue(stage);
   const DietState before = dietState(n);
-  n.hunger = std::min(100.0f, n.hunger + d.food.hunger * v);
+  n.hunger = std::min(100.0f, n.hunger + d.food.hunger * v * q);
   n.thirst = std::min(100.0f, n.thirst + d.food.thirst);
   for (int i = 0; i < kNutrients; ++i)
-    n.diet[std::size_t(i)] = std::min(100.0f, n.diet[std::size_t(i)] + d.food.nutrients[std::size_t(i)] * v);
+    n.diet[std::size_t(i)] = std::min(100.0f, n.diet[std::size_t(i)] + d.food.nutrients[std::size_t(i)] * v * q);
   // Bad food makes you ill, but never kills you outright.
-  n.health = d.food.health < 0 ? std::max(1.0f, n.health + d.food.health) : std::min(100.0f, n.health + d.food.health * v);
+  n.health = d.food.health < 0 ? std::max(1.0f, n.health + d.food.health) : std::min(100.0f, n.health + d.food.health * v * q);
   if (d.food.nourishes() || d.food.hunger > 0) addMeal(player_.fatigue, d.id, d.food.hunger, info_.difficulty);
+  bool poisoned = false;
+  if (stage == FreshStage::Spoiled && spoilageScale(info_.spoilage) > 0) {
+    const float chance = kPoisonChance * (d.cooked ? 0.5f : 1.0f);
+    if (pb::noise::unit(rollSeed(0xF00D5, rolls_++)) < chance) {
+      poisoned = true;
+      const float secs = kSickMinSeconds + float(pb::noise::unit(rollSeed(0x51C4, rolls_++))) * (kSickMaxSeconds - kSickMinSeconds);
+      player_.sick = std::max(player_.sick, secs);
+      player_.retch = std::min(player_.retch > 0 ? player_.retch : 20.0f, 20.0f);
+    }
+  }
   const ItemIndex ret = d.returns;
   const std::string name = lowerName(d.name);
   const bool ill = d.food.health < 0;
   if (--s.count <= 0) s = {};
   if (ret != kNoItem && player_.inv.add(ret, 1) > 0) player_.handOutput.items[ret] += 1;
-  std::string msg = (d.food.hunger > 0 || d.food.nourishes() ? "Ate " : "Drank ") + name;
+  std::string msg = (d.food.hunger > 0 || d.food.nourishes() ? "Ate " : "Drank ");
+  if (stage == FreshStage::Stale) msg += "stale ";
+  else if (stage == FreshStage::Spoiled) msg += "spoiled ";
+  msg += name;
+  if (stage != FreshStage::Fresh) msg += " (" + std::to_string(int(std::lround(q * 100))) + "% of its worth)";
   if (v <= 0.45f) msg += ". You're sick of " + name + ": it barely fills you. Eat something else for a while";
   else if (v < 0.99f) msg += " (" + std::to_string(int(std::lround(v * 100))) + "%: you've had a lot of it lately)";
-  if (ill) msg += ". You feel queasy";
+  if (poisoned) msg += ". Your stomach turns: food poisoning";
+  else if (ill) msg += ". You feel queasy";
   const DietState after = dietState(n);
   if (after.wellFed && !before.wellFed) msg += ". You're well fed";
   return Result::yes(msg);
@@ -950,6 +1018,234 @@ Result SurvivalWorld::fillPot(int slot) {
   if (--s.count <= 0) s = {};
   if (player_.inv.add(full, 1) > 0) player_.handOutput.items[full] += 1;
   return Result::yes("Filled a pot");
+}
+
+// ---- Food and storage -------------------------------------------------------------------------------------------------
+
+void Tray::add(ItemIndex item, int count, float f) {
+  if (item == kNoItem || count <= 0) return;
+  int& n = items[item];
+  const float old = freshOf(item);
+  const float now = (old * float(n) + std::clamp(f, 0.0f, 1.0f) * float(count)) / float(n + count);
+  n += count;
+  if (now < 1) fresh[item] = now;
+  else fresh.erase(item);
+}
+
+float Tray::freshOf(ItemIndex item) const {
+  const auto it = fresh.find(item);
+  return it == fresh.end() ? 1.0f : it->second;
+}
+
+Keeping SurvivalWorld::packKeeping() const {
+  return {airTemperature(player_.pos), spoilageScale(info_.spoilage), 1};
+}
+
+Keeping SurvivalWorld::keeping(const Station& s) const {
+  return {storageTemperature(s), spoilageScale(info_.spoilage), rules_.station(s.def).dryKeep};
+}
+
+float SurvivalWorld::storageTemperature(const Station& s) const {
+  return storageTemperatureAt(s, time_, burial(s), underSky(s));
+}
+
+float SurvivalWorld::storageTemperatureAt(const Station& s, double t, float b, bool sky) const {
+  const DVec3 c = stationCenter(s);
+  float air = airTemperatureAt(c, t);
+  if (sky) air += kSunWarmC * std::max(0.0f, float(skyAt(t, daySeconds(), info_.seasonDays).sun.y));
+  return b <= 0 ? air : air + b * (groundTemperatureAt(c, t) - air);
+}
+
+bool SurvivalWorld::underSky(const Station& s) const {
+  CellPos lo, hi;
+  stationBox(s.def, s.cell, s.rot, lo, hi);
+  const std::int64_t x = lo.x + (hi.x - lo.x) / 2, z = lo.z + (hi.z - lo.z) / 2;
+  const int scan = int(24.0 / kPlateM);
+  for (int k = 0; k < scan; ++k)
+    if (terrain_.solid(x, hi.y + k, z)) return false;
+  const TickBox above{{x * kTicksPerStud, hi.y * kTicksPerPlate, z * kTicksPerStud},
+                      {(x + 1) * kTicksPerStud, (hi.y + scan) * kTicksPerPlate, (z + 1) * kTicksPerStud}};
+  return !scene_.solidIn(above);
+}
+
+float SurvivalWorld::burial(const Station& s) const {
+  CellPos lo, hi;
+  stationBox(s.def, s.cell, s.rot, lo, hi);
+  const std::int64_t x = lo.x + (hi.x - lo.x) / 2, z = lo.z + (hi.z - lo.z) / 2;
+  // How far its middle is below the ground as it was made (a hill counts: a tunnel into one is a cellar).
+  const double middle = (double(lo.y) + double(hi.y)) * 0.5 * kPlateM;
+  const double depth = double(terrain_.column(x, z).height) * kPlateM - middle;
+  if (depth <= 0) return 0;
+  // Earth or bricks straight over it, up to a few metres: a cellar room's air doesn't count, its roof does.
+  const int need = int(std::ceil(kCellarCoverM / kPlateM));
+  const int scan = int(6.0 / kPlateM);
+  int solid = 0;
+  for (int k = 0; k < scan && solid < need; ++k) {
+    const std::int64_t y = hi.y + k;
+    if (terrain_.solid(x, y, z) || scene_.solidIn(cellTicks({x, y, z}))) ++solid;
+  }
+  const float cover = float(solid) / float(need);
+  return float(std::clamp(depth / kCellarDepthM, 0.0, 1.0)) * (0.5f + 0.5f * std::min(1.0f, cover));
+}
+
+const std::vector<ItemStack>* SurvivalWorld::contents(std::uint32_t id) const {
+  const Station* s = station(id);
+  return s && rules_.station(s->def).container() ? &s->items : nullptr;
+}
+
+void SurvivalWorld::spoilTray(Tray& t, const Keeping& k, double days) {
+  std::vector<std::pair<ItemIndex, int>> rotted;
+  for (auto& [item, n] : t.items) {
+    const ItemDef& d = rules_.item(item);
+    if (!d.perishable()) continue;
+    const float f = t.freshOf(item) - freshLoss(d, k, days);
+    if (f > 0) {
+      t.fresh[item] = f;
+    } else {
+      rotted.push_back({item, n});
+    }
+  }
+  for (auto& [item, n] : rotted) {
+    t.items.erase(item);
+    t.fresh.erase(item);
+    if (const ItemIndex r = rules_.item(item).rotsTo; r != kNoItem) t.add(r, n);
+  }
+}
+
+void SurvivalWorld::catchUp(std::uint32_t id) {
+  if (Station* s = stationMut(id)) catchUp(*s);
+}
+
+void SurvivalWorld::catchUp(Station& s) {
+  const double from = s.updated;
+  s.updated = time_;
+  const float scale = spoilageScale(info_.spoilage);
+  if (time_ <= from || scale <= 0) return;
+  bool food = false;
+  for (const ItemStack& it : s.items) food |= !it.empty() && rules_.item(it.item).perishable();
+  for (auto& [item, n] : s.output.items) food |= rules_.item(item).perishable();
+  if (!food) return;
+  // A step at a time through the day and the seasons (a long gap, when the world was asleep, still sees winter).
+  const StationDef& d = rules_.station(s.def);
+  const float b = burial(s);
+  const bool sky = underSky(s);
+  const double step = daySeconds() / 8;
+  for (double t = from; t < time_;) {
+    const double dt = std::min(step, time_ - t);
+    Keeping k{storageTemperatureAt(s, t + dt * 0.5, b, sky), scale, d.dryKeep};
+    const double days = dt / daySeconds();
+    spoilStacks(s.items, rules_, k, days);
+    k.dryKeep = 1;
+    spoilTray(s.output, k, days);
+    t += dt;
+  }
+}
+
+void SurvivalWorld::spoil(float dt) {
+  packSpoil_ += dt;
+  if (packSpoil_ >= 1) {
+    const double days = double(packSpoil_) / daySeconds();
+    packSpoil_ = 0;
+    if (spoilageScale(info_.spoilage) > 0) {
+      const Keeping k = packKeeping();
+      const int rotted = spoilStacks(player_.inv.slots, rules_, k, days);
+      spoilTray(player_.handOutput, k, days);
+      if (rotted > 0) notices_.push_back({0, "Food in your pack has rotted", true});
+    }
+  }
+  containerSpoil_ += dt;
+  if (containerSpoil_ >= kCatchUpSeconds) {
+    containerSpoil_ = 0;
+    for (Station& s : stations_) catchUp(s);
+  }
+}
+
+Result SurvivalWorld::store(std::uint32_t id, int slot, int count) {
+  if (player_.dead) return Result::no("");
+  Station* s = stationMut(id);
+  if (!s || !rules_.station(s->def).container()) return Result::no("Nothing to put things in");
+  if (!inReach(stationCenter(*s))) return Result::no("Too far away");
+  if (slot < 0 || slot >= Inventory::kSlots) return Result::no("");
+  ItemStack& st = player_.inv.slots[std::size_t(slot)];
+  if (st.empty()) return Result::no("");
+  catchUp(*s);
+  const int n = count <= 0 ? st.count : std::min(count, st.count);
+  const int moved = n - addToStacks(s->items, &rules_, st.item, n, st.durability, st.fresh);
+  if (moved <= 0) return Result::no("It's full");
+  const std::string name = rules_.item(st.item).name;
+  st.count -= moved;
+  if (st.count <= 0) st = {};
+  return Result::yes("Put away " + std::to_string(moved) + " " + lowerName(name));
+}
+
+Result SurvivalWorld::retrieve(std::uint32_t id, int slot, int count) {
+  if (player_.dead) return Result::no("");
+  Station* s = stationMut(id);
+  if (!s || !rules_.station(s->def).container()) return Result::no("Nothing there");
+  if (!inReach(stationCenter(*s))) return Result::no("Too far away");
+  if (slot < 0 || slot >= int(s->items.size())) return Result::no("");
+  catchUp(*s);
+  ItemStack& st = s->items[std::size_t(slot)];
+  if (st.empty()) return Result::no("");
+  const int n = count <= 0 ? st.count : std::min(count, st.count);
+  const int moved = n - player_.inv.add(st.item, n, st.durability, st.fresh);
+  if (moved <= 0) return Result::no("Your pack is full");
+  const std::string name = rules_.item(st.item).name;
+  st.count -= moved;
+  if (st.count <= 0) st = {};
+  return Result::yes("Took " + std::to_string(moved) + " " + lowerName(name));
+}
+
+Result SurvivalWorld::storeAll(std::uint32_t id, bool foodOnly) {
+  if (player_.dead) return Result::no("");
+  Station* s = stationMut(id);
+  if (!s || !rules_.station(s->def).container()) return Result::no("Nothing to put things in");
+  if (!inReach(stationCenter(*s))) return Result::no("Too far away");
+  catchUp(*s);
+  // Food from anywhere in the pack; everything else only from below the hotbar, so tools stay in hand.
+  int moved = 0;
+  bool full = false;
+  for (int i = 0; i < Inventory::kSlots; ++i) {
+    ItemStack& st = player_.inv.slots[std::size_t(i)];
+    if (st.empty()) continue;
+    const bool food = rules_.item(st.item).perishable();
+    if (foodOnly ? !food : (i < Inventory::kHotbar && !food)) continue;
+    const int n = st.count - addToStacks(s->items, &rules_, st.item, st.count, st.durability, st.fresh);
+    full |= n < st.count;
+    moved += n;
+    st.count -= n;
+    if (st.count <= 0) st = {};
+  }
+  if (moved == 0) return Result::no(full ? "It's full" : foodOnly ? "You have no food that spoils" : "Nothing to put away");
+  return Result::yes("Put away " + std::to_string(moved) + (full ? "; it's full" : ""));
+}
+
+Result SurvivalWorld::takeAll(std::uint32_t id) {
+  if (player_.dead) return Result::no("");
+  Station* s = stationMut(id);
+  if (!s || !rules_.station(s->def).container()) return Result::no("Nothing there");
+  if (!inReach(stationCenter(*s))) return Result::no("Too far away");
+  catchUp(*s);
+  int moved = 0;
+  bool left = false;
+  for (ItemStack& st : s->items) {
+    if (st.empty()) continue;
+    const int n = st.count - player_.inv.add(st.item, st.count, st.durability, st.fresh);
+    moved += n;
+    st.count -= n;
+    if (st.count <= 0) st = {};
+    else left = true;
+  }
+  if (moved == 0) return Result::no(left ? "Your pack is full" : "It's empty");
+  return Result::yes("Took " + std::to_string(moved) + (left ? "; your pack is full" : ""));
+}
+
+Result SurvivalWorld::moveInContainer(std::uint32_t id, int from, int to) {
+  Station* s = stationMut(id);
+  if (!s || !rules_.station(s->def).container()) return Result::no("Nothing there");
+  if (from < 0 || to < 0 || from >= int(s->items.size()) || to >= int(s->items.size())) return Result::no("");
+  moveStack(s->items[std::size_t(from)], s->items[std::size_t(to)], &rules_);
+  return Result::yes();
 }
 
 // ---- Building ---------------------------------------------------------------------------------------------------------

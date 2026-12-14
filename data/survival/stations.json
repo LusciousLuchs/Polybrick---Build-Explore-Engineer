@@ -1,6 +1,6 @@
 {
   "format": "polybrick.stations", "version": 1,
-  "comment": "Workstations. Each is placed from its item and picked back up into it. footprint: cells wide, deep and tall (one cell is a stud across and a plate tall). fuel: it needs burning fuel to work. warmth: degrees C it adds within radius metres while lit. needsNearby: another station that must be lit within radius metres. light: lamp colour while lit.",
+  "comment": "Workstations. Each is placed from its item and picked back up into it. footprint: cells wide, deep and tall (one cell is a stud across and a plate tall). fuel: it needs burning fuel to work. warmth: degrees C it adds within radius metres while lit. needsNearby: another station that must be lit within radius metres. light: lamp colour while lit. container: slots to keep things in, and dry (how many times longer dry food keeps in it: a sealed jar). Food in a container keeps at the air temperature, cooler the deeper it is buried (a cellar).",
   "stations": [
     {"id": "pb:workbench", "name": "Workbench", "item": "pb:workbench", "footprint": [5, 3, 7],
      "models": [{"mesh": "art/nature/models/station_workbench.obj", "color": [176, 130, 84]},
@@ -25,6 +25,17 @@
      "needsNearby": "pb:furnace", "radius": 4,
      "models": [{"mesh": "art/nature/models/station_anvil.obj", "color": [110, 80, 56]},
                 {"mesh": "art/nature/models/station_anvil_iron.obj", "color": [84, 84, 90]},
-                {"mesh": "art/nature/models/station_anvil_hammer.obj", "color": [140, 140, 146]}]}
+                {"mesh": "art/nature/models/station_anvil_hammer.obj", "color": [140, 140, 146]}]},
+    {"id": "pb:crate", "name": "Crate", "item": "pb:crate", "footprint": [4, 3, 6], "container": {"slots": 9},
+     "models": [{"mesh": "art/nature/models/station_crate.obj", "color": [184, 146, 96]},
+                {"mesh": "art/nature/models/station_crate_frame.obj", "color": [128, 92, 58]}]},
+    {"id": "pb:chest", "name": "Chest", "item": "pb:chest", "footprint": [5, 3, 6], "container": {"slots": 18},
+     "models": [{"mesh": "art/nature/models/station_chest.obj", "color": [150, 104, 64]},
+                {"mesh": "art/nature/models/station_chest_lid.obj", "color": [124, 84, 52]},
+                {"mesh": "art/nature/models/station_chest_bands.obj", "color": [190, 120, 70]}]},
+    {"id": "pb:storage_jar", "name": "Storage jar", "item": "pb:storage_jar", "footprint": [3, 3, 8],
+     "container": {"slots": 6, "dry": 2},
+     "models": [{"mesh": "art/nature/models/station_jar.obj", "color": [184, 96, 62]},
+                {"mesh": "art/nature/models/station_jar_seal.obj", "color": [176, 122, 46]}]}
   ]
 }

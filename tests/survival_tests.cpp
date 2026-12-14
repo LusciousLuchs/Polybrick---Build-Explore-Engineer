@@ -86,7 +86,7 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
-  CHECK(g_rules.stations().size() == 6);
+  CHECK(g_rules.stations().size() == 9);
   // Every catalog part can be made from wood and from stone.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
@@ -1746,6 +1746,260 @@ static void testSeasons() {
   CHECK(pick(50 + 16.5) >= 2);  // the next summer, long after it grew back
 }
 
+
+// Food spoilage: freshness by temperature, stages, rot, food poisoning, containers and cellars, saving.
+static void testSpoilage() {
+  // The arithmetic.
+  CHECK(std::abs(spoilRate(20) - 1) < 1e-5f && std::abs(spoilRate(30) - 2) < 1e-5f && std::abs(spoilRate(10) - 0.5f) < 1e-5f);
+  CHECK(std::abs(spoilRate(-5) - 0.25f / 20) < 1e-6f);
+  CHECK(freshStage(0.6f) == FreshStage::Fresh && freshStage(0.3f) == FreshStage::Stale &&
+        freshStage(0.1f) == FreshStage::Spoiled && freshStage(0) == FreshStage::Rotten);
+  const ItemIndex meat = item("pb:raw_meat"), cooked = item("pb:cooked_meat"), berries = item("pb:berries");
+  const ItemIndex nuts = item("pb:nuts"), rot = item("pb:rot"), stone = item("pb:stone");
+  const ItemDef& md = g_rules.item(meat);
+  CHECK(md.perishable() && md.shelf == 1.5f && md.rotsTo == rot);
+  CHECK(!g_rules.item(rot).perishable() && !g_rules.item(stone).perishable());
+  CHECK(g_rules.item(nuts).dry && g_rules.item(cooked).cooked);
+  CHECK(std::abs(freshLoss(md, {20, 1, 1}, 1.5) - 1) < 1e-5f);
+  CHECK(std::abs(freshLoss(md, {30, 1, 1}, 0.75) - 1) < 1e-5f);    // twice as fast 10 C warmer
+  CHECK(std::abs(freshLoss(md, {20, 0.5f, 1}, 1.5) - 0.5f) < 1e-5f);  // Slow
+  CHECK(freshLoss(md, {20, 0, 1}, 100) == 0);                           // Off
+  CHECK(std::abs(daysUntil(g_rules.item(nuts), 1, 0, {20, 1, 2}) - 300) < 1e-3);  // a jar doubles dry food's life
+  CHECK(std::abs(daysUntil(md, 1, 0, {20, 1, 2}) - 1.5) < 1e-3);                    // but not meat's
+  CHECK(!std::isfinite(daysUntil(g_rules.item(stone), 1, 0, {20, 1, 1})));
+  CHECK(defaultSpoilage(Difficulty::Relaxed) == Spoilage::Slow && defaultSpoilage(Difficulty::Normal) == Spoilage::Normal);
+
+  // Stacks merge by count; rotten food turns into rot, count for count.
+  Inventory inv(&g_rules);
+  inv.add(meat, 2, -1, 1.0f);
+  inv.add(meat, 2, -1, 0.5f);
+  CHECK(inv.slots[0].count == 4 && std::abs(inv.slots[0].fresh - 0.75f) < 1e-5f);
+  float took = 0;
+  inv.remove(meat, 1, &took);
+  CHECK(std::abs(took - 0.75f) < 1e-5f);
+  inv.slots[1] = {meat, 5, 0, 0.1f};
+  inv.slots[2] = {stone, 5, 0, 1};
+  CHECK(spoilStacks(inv.slots, g_rules, {20, 1, 1}, 0.5) == 1);
+  CHECK(inv.slots[1].item == rot && inv.slots[1].count == 5 && inv.slots[2].item == stone);
+  CHECK(inv.slots[0].item == meat && std::abs(inv.slots[0].fresh - (0.75f - 1.0f / 3)) < 1e-4f);
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  Player& pl = w.player();
+  pl.inv.clear();
+
+  // In the pack, food spoils at the air temperature.
+  pl.inv.slots[0] = {meat, 3, 0, 1};
+  const float air = w.airTemperature(pl.pos);
+  runFor(w, 60);
+  const float expect = 1 - freshLoss(md, {air, 1, 1}, 60 / w.daySeconds());
+  std::printf("  raw meat in the pack at %.1f C: %.3f after a minute (expected about %.3f)\n", air, pl.inv.slots[0].fresh, expect);
+  CHECK(std::abs(pl.inv.slots[0].fresh - expect) < 0.01f);
+
+  // Eating: stale food is worth less; spoiled food may make you ill.
+  pl.needs.hunger = 30;
+  pl.inv.slots[1] = {berries, 3, 0, 0.3f};
+  const float h0 = pl.needs.hunger;
+  Result r = w.consume(1);
+  CHECK(r.ok && r.message.find("stale") != std::string::npos);
+  CHECK(std::abs(pl.needs.hunger - h0 - 6 * 0.7f) < 0.05f);
+  pl.inv.slots[2] = {meat, 10, 0, 0.1f};
+  int meals = 0;
+  while (pl.sick <= 0 && meals < 10) {
+    pl.needs.hunger = 20;
+    pl.needs.health = 100;
+    r = w.consume(2);
+    ++meals;
+  }
+  std::printf("  food poisoning after %d spoiled meals: %.0f s\n", meals, pl.sick);
+  CHECK(pl.sick >= kSickMinSeconds && pl.sick <= kSickMaxSeconds);
+  CHECK(r.message.find("food poisoning") != std::string::npos);
+  {
+    // Sick, hunger drains twice as fast.
+    Needs a, b;
+    Exposure e;
+    updateNeeds(a, Difficulty::Normal, e, 30);
+    e.sick = true;
+    updateNeeds(b, Difficulty::Normal, e, 30);
+    CHECK(std::abs((100 - b.hunger) - 2 * (100 - a.hunger)) < 1e-3f);
+  }
+  w.takeNotices();
+  runFor(w, kSickMaxSeconds + 5);
+  CHECK(pl.sick == 0);
+  bool retched = false, better = false;
+  for (const life::Notice& n : w.takeNotices()) {
+    retched |= n.text.find("lost some of what you ate") != std::string::npos;
+    better |= n.text.find("feel better") != std::string::npos;
+  }
+  CHECK(retched && better);
+
+  // Cooking keeps freshness: half-fresh raw meat roasts into half-fresh cooked meat.
+  pl.inv.clear();
+  pl.needs = Needs{};
+  pl.inv.add(item("pb:campfire"), 1);
+  const std::uint32_t fire = placeNearby(w, 0);
+  CHECK(fire != 0);
+  pl.inv.add(item("pb:log"), 4);
+  CHECK(w.addFuel(fire, 0, 4).ok && w.setLit(fire, true).ok);
+  pl.inv.add(meat, 1, -1, 0.5f);
+  CHECK(w.queue(fire, proc("roast_meat"), 1).ok);
+  runFor(w, 12);
+  CHECK(w.takeOutput(fire).ok);
+  CHECK(pl.inv.count(cooked) == 1);
+  for (const ItemStack& st : pl.inv.slots)
+    if (st.item == cooked) {
+      std::printf("  roasted half-fresh meat: cooked meat %.3f fresh\n", st.fresh);
+      CHECK(st.fresh < 0.5f && st.fresh > 0.48f);
+    }
+
+  // A crate on the ground: things go in and out, and it keeps food at the air temperature.
+  pl.inv.clear();
+  pl.inv.add(item("pb:crate"), 1);
+  const std::uint32_t crate = placeNearby(w, 0);
+  CHECK(crate != 0);
+  const Station* cs = w.station(crate);
+  CHECK(cs && cs->items.size() == 9 && w.contents(crate) && w.contents(fire) == nullptr);
+  CHECK(w.burial(*cs) == 0 && w.underSky(*cs));
+  // Out in the open, the sun warms it by day.
+  const float sunNow = std::max(0.0f, w.sunHeight());
+  CHECK(std::abs(w.storageTemperature(*cs) - w.airTemperature(w.stationCenter(*cs)) - SurvivalWorld::kSunWarmC * sunNow) < 1e-3f);
+  pl.inv.add(meat, 4, -1, 1.0f);
+  pl.inv.add(stone, 10);
+  pl.inv.add(item("pb:flint_knife"), 1);
+  CHECK(w.storeAll(crate, true).ok);                   // food only
+  CHECK(pl.inv.count(meat) == 0 && pl.inv.count(stone) == 10);
+  CHECK(w.contents(crate)->at(0).item == meat && w.contents(crate)->at(0).count == 4);
+  pl.inv.add(meat, 4, -1, 0.5f);
+  int slot = -1;
+  for (int i = 0; i < Inventory::kSlots; ++i)
+    if (pl.inv.slots[std::size_t(i)].item == meat) slot = i;
+  CHECK(w.store(crate, slot, 2).ok);                   // two of them; they merge with the fresh ones
+  CHECK(pl.inv.count(meat) == 2 && w.contents(crate)->at(0).count == 6);
+  CHECK(std::abs(w.contents(crate)->at(0).fresh - (4 * 1.0f + 2 * 0.5f) / 6) < 0.01f);
+  CHECK(!w.pickUpStation(crate).ok);                   // not while it's full
+  CHECK(w.retrieve(crate, 0, 1).ok && pl.inv.count(meat) == 3);
+  CHECK(w.takeAll(crate).ok && pl.inv.count(meat) == 8);
+  CHECK(w.storeAll(crate, false).ok);                  // everything below the hotbar, and food from anywhere
+  for (int i = 0; i < Inventory::kSlots; ++i) {
+    const ItemStack& st = pl.inv.slots[std::size_t(i)];
+    CHECK(st.empty() || (i < Inventory::kHotbar && !g_rules.item(st.item).perishable()));
+  }
+  CHECK(w.takeAll(crate).ok);
+
+  // A cellar: dig a pit, put a crate at the bottom, and heap earth over it.
+  pl.inv.clear();
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM));
+  const std::int64_t pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+  std::uint32_t cellar = 0;
+  std::int64_t x0 = 0, z0 = 0, floorY = 0;
+  for (int attempt = 0; attempt < 12 && !cellar; ++attempt) {
+    x0 = px + 3 + attempt * 9;
+    z0 = pz - 2;
+    std::int64_t top = 1 << 30;
+    for (std::int64_t x = x0; x < x0 + 6; ++x)
+      for (std::int64_t z = z0; z < z0 + 5; ++z) top = std::min(top, w.terrain().surfaceY(x, z));
+    floorY = top - 20;
+    for (std::int64_t x = x0; x < x0 + 6; ++x)
+      for (std::int64_t z = z0; z < z0 + 5; ++z)
+        for (std::int64_t y = floorY; y < w.terrain().surfaceY(x, z) + 1; ++y) w.terrain().setCell(x, y, z, world::Mat::Air);
+    pl.pos = {(x0 - 1.5) * world::kCellM, double(w.terrain().surfaceY(x0 - 2, z0 + 2)) * kPlateM, (z0 + 2.5) * world::kCellM};
+    pl.inv.add(item("pb:crate"), 1);
+    if (w.placeStation(0, {x0 + 1, floorY, z0 + 1}, 0).ok) cellar = w.stations().back().id;
+    else pl.inv.clear();
+  }
+  CHECK(cellar != 0);
+  if (!cellar) return;
+  const Station& cellarSt = *w.station(cellar);
+  const float open = w.burial(cellarSt);
+  // Earth over it: fill the pit's top 10 plates (1.2 m).
+  const std::int64_t rim = w.terrain().column(x0 + 3, z0 + 2).height;
+  for (std::int64_t x = x0; x < x0 + 6; ++x)
+    for (std::int64_t z = z0; z < z0 + 5; ++z)
+      for (std::int64_t y = rim - 10; y < rim; ++y) w.terrain().setCell(x, y, z, world::Mat::Dirt);
+  const float covered = w.burial(cellarSt);
+  const DVec3 cc = w.stationCenter(cellarSt);
+  std::printf("  cellar: buried %.2f open, %.2f covered; %.1f C inside, air %.1f C, ground %.1f C\n", open, covered,
+              w.storageTemperature(cellarSt), w.airTemperature(cc), w.groundTemperature(cc));
+  CHECK(std::abs(open - 0.5f) < 1e-4f && std::abs(covered - 1) < 1e-4f && !w.underSky(cellarSt));
+  CHECK(std::abs(w.storageTemperature(cellarSt) - w.groundTemperature(cc)) < 1e-3f);
+
+  // The cellar keeps food longer than a crate out in the summer sun. Containers catch up after a long gap.
+  pl.pos = w.stationCenter(*w.station(crate));
+  pl.inv.add(berries, 10);
+  CHECK(w.storeAll(crate, true).ok);
+  pl.pos = cc;
+  pl.inv.add(berries, 10);
+  CHECK(w.storeAll(cellar, true).ok);
+  pl.inv.add(meat, 5);
+  CHECK(w.storeAll(cellar, true).ok);
+  w.setTime(w.time() + 1.5 * w.daySeconds());
+  w.catchUp(crate);
+  w.catchUp(cellar);
+  const ItemStack outside = w.contents(crate)->at(0), inside = w.contents(cellar)->at(0);
+  std::printf("  berries after a day and a half: %.2f in the crate, %.2f in the cellar\n", outside.fresh, inside.fresh);
+  CHECK(outside.item == berries && inside.item == berries);
+  CHECK(inside.fresh > outside.fresh);
+  CHECK(w.contents(cellar)->at(1).item == meat || w.contents(cellar)->at(1).item == rot);
+  w.setTime(w.time() + 3 * w.daySeconds());
+  w.catchUp(cellar);
+  CHECK(w.contents(cellar)->at(1).item == rot && w.contents(cellar)->at(1).count == 5);
+
+  // Saving keeps freshness, the containers, food poisoning and the setting.
+  pl.inv.add(berries, 3, -1, 0.42f);
+  w.catchUp(crate);
+  pl.sick = 100;
+  const std::string dir = "build/test_spoilage";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo info2;
+  CHECK(SurvivalWorld::readInfo(dir, info2, nullptr, errors));
+  CHECK(info2.spoilage == Spoilage::Normal);
+  SurvivalWorld w2(g_rules, g_features, info2);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("load: %s\n", errors.c_str());
+  CHECK(std::abs(w2.player().sick - 100) < 1e-3f);
+  CHECK(w2.player().inv.count(berries) == 3 && std::abs(w2.player().inv.slots[0].fresh - 0.42f) < 1e-4f);
+  CHECK(w2.contents(crate) && w2.contents(cellar));
+  for (std::uint32_t id : {crate, cellar})
+    for (std::size_t i = 0; i < w.contents(id)->size(); ++i) {
+      const ItemStack &x = w.contents(id)->at(i), &y = w2.contents(id)->at(i);
+      CHECK(x.item == y.item && x.count == y.count && std::abs(x.fresh - y.fresh) < 1e-4f);
+    }
+  CHECK(w2.contents(cellar)->at(1).item == rot && std::abs(w2.station(cellar)->updated - w.station(cellar)->updated) < 1e-6);
+  // A world from before 0.13.0 (no setting saved) gets its difficulty's default.
+  {
+    std::string text;
+    std::FILE* fp = std::fopen((dir + "/world.json").c_str(), "rb");
+    char buf[4096];
+    std::size_t n;
+    while (fp && (n = std::fread(buf, 1, sizeof buf, fp)) > 0) text.append(buf, n);
+    if (fp) std::fclose(fp);
+    const std::size_t at = text.find("\"spoilage\"");
+    CHECK(at != std::string::npos);
+    text.erase(at, text.find(',', at) - at + 1);
+    const std::size_t d = text.find("\"normal\"");
+    if (d != std::string::npos) text.replace(d, 8, "\"relaxed\"");
+    fp = std::fopen((dir + "/world.json").c_str(), "wb");
+    std::fwrite(text.data(), 1, text.size(), fp);
+    std::fclose(fp);
+    WorldInfo old;
+    CHECK(SurvivalWorld::readInfo(dir, old, nullptr, errors));
+    CHECK(old.difficulty == Difficulty::Relaxed && old.spoilage == Spoilage::Slow);
+  }
+  // Off: nothing spoils.
+  WorldInfo offInfo;
+  offInfo.spoilage = Spoilage::Off;
+  SurvivalWorld off(g_rules, g_features, offInfo);
+  off.startNew();
+  off.player().inv.clear();
+  off.player().inv.add(meat, 2);
+  runFor(off, 30);
+  CHECK(off.player().inv.slots[0].fresh == 1);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1770,5 +2024,6 @@ int main() {
   testSafeSpawn();
   testSkyAndCalendar();
   testSeasons();
+  testSpoilage();
   return testResult();
 }

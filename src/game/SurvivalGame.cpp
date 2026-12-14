@@ -1542,6 +1542,7 @@ void SurvivalGame::drawHud() {
       x += w + 16;
     };
     if (pl.poison > 0) tag("Poisoned", IM_COL32(70, 120, 30, 200));
+    if (pl.sick > 0) tag("Food poisoning", IM_COL32(110, 120, 40, 210));
     const survival::DietState ds = survival::dietState(pl.needs);
     if (ds.wellFed) tag("Well fed", IM_COL32(150, 110, 30, 200));
     for (int i = 0; i < survival::kNutrients; ++i)
@@ -1604,6 +1605,7 @@ void SurvivalGame::drawHotbar() {
         dl->AddRectFilled(ImVec2(a.x + 5, b.y - 6), ImVec2(a.x + 5 + (box - 10) * f, b.y - 3),
                           f > 0.3f ? IM_COL32(120, 220, 120, 255) : IM_COL32(240, 120, 80, 255));
       }
+      if (d.perishable()) freshBar(dl, ImVec2(a.x + 5, b.y - 6), ImVec2(b.x - 5, b.y - 3), st.fresh);
     }
     const std::string k = std::to_string(i + 1);
     dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.7f, ImVec2(b.x - 9 * s, a.y + 1), IM_COL32(255, 255, 255, 150), k.c_str());
@@ -1618,6 +1620,11 @@ void SurvivalGame::drawHotbar() {
       const bool one = count == 1;
       const char* what = ws.ammo == "arrow" ? (one ? "arrow" : "arrows") : ws.ammo == "shot" ? (one ? "stone" : "stones") : "shots";
       n += "  (" + std::to_string(count) + " " + what + ")";
+    }
+    // Food going off says so.
+    if (rules_.item(st.item).perishable()) {
+      const survival::FreshStage fs = survival::freshStage(st.fresh);
+      if (fs != survival::FreshStage::Fresh) n += std::string("  (") + (fs == survival::FreshStage::Stale ? "stale" : "spoiled") + ")";
     }
     // Food you've had a lot of lately says so, before you eat it.
     if (rules_.item(st.item).isFood) {
@@ -1787,16 +1794,14 @@ void SurvivalGame::drawInventory() {
                      "The top row is your hotbar.");
   ImGui::PopStyleColor();
   const float box = 48 * s;
+  const survival::Keeping pack = world_->packKeeping();
   for (int i = 0; i < survival::Inventory::kSlots; ++i) {
     if (i % 9 != 0) ImGui::SameLine();
     if (i == 9) ImGui::Separator();
     ImGui::PushID(i);
     const survival::ItemStack& st = pl.inv.slots[std::size_t(i)];
-    ImVec4 bg = st.empty() ? ImVec4(0.24f, 0.26f, 0.30f, 1) : col4(rules_.item(st.item).r, rules_.item(st.item).g, rules_.item(st.item).b);
-    if (heldSlot_ == i) bg = ImVec4(1, 0.85f, 0.35f, 1);
-    ImGui::PushStyleColor(ImGuiCol_Button, bg);
-    std::string label = st.empty() ? "" : itemLabel(st.item) + (st.count > 1 ? "\n" + std::to_string(st.count) : "");
-    if (ImGui::Button("##s", ImVec2(box, box))) {
+    bool right = false;
+    if (slotButton(st, box, heldSlot_ == i, pack, &right)) {
       if (heldSlot_ < 0) {
         if (!st.empty()) heldSlot_ = i;
       } else {
@@ -1804,33 +1809,13 @@ void SurvivalGame::drawInventory() {
         heldSlot_ = -1;
       }
     }
-    if (!label.empty()) {  // white with a shadow reads on any item colour
-      const ImVec2 p0 = ImGui::GetItemRectMin();
-      const float fs = ImGui::GetFontSize() * 0.8f;
-      ImDrawList* wdl = ImGui::GetWindowDrawList();
-      wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 4, p0.y + 4), IM_COL32(0, 0, 0, 200), label.c_str());
-      wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 3, p0.y + 3), IM_COL32(255, 255, 255, 255), label.c_str());
-    }
-    if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !st.empty() && rules_.item(st.item).isFood) {
+    if (right && !st.empty() && rules_.item(st.item).isFood) {
       const Result r = world_->consume(i);
       say(r.message, !r.ok);
-    } else if (ImGui::IsItemClicked(ImGuiMouseButton_Right) && !st.empty() && rules_.item(st.item).wearable()) {
+    } else if (right && !st.empty() && rules_.item(st.item).wearable()) {
       const Result r = world_->putOn(i);
       say(r.message, !r.ok);
       heldSlot_ = -1;
-    }
-    ImGui::PopStyleColor();
-    if (!st.empty() && ImGui::IsItemHovered()) {
-      const survival::ItemDef& d = rules_.item(st.item);
-      ImGui::BeginTooltip();
-      ImGui::Text("%s x%d", d.name.c_str(), st.count);
-      if (!d.description.empty()) ImGui::TextWrapped("%s", d.description.c_str());
-      if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
-      if (d.isTool || d.isAmmo) weaponTooltip(st.item);
-      if (d.isFood) foodTooltip(st.item);
-      if (d.wearable()) wearTooltip(st.item, st.durability);
-      if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
-      ImGui::EndTooltip();
     }
     ImGui::PopID();
   }
@@ -1868,6 +1853,153 @@ void SurvivalGame::drawInventory() {
   if (!showInventory_) heldSlot_ = -1;
 }
 
+void SurvivalGame::freshBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float fresh) const {
+  const survival::FreshStage stage = survival::freshStage(fresh);
+  const ImU32 c = stage == survival::FreshStage::Fresh ? IM_COL32(120, 210, 110, 255)
+                  : stage == survival::FreshStage::Stale ? IM_COL32(220, 190, 70, 255)
+                                                         : IM_COL32(170, 110, 60, 255);
+  dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, 110), 1);
+  dl->AddRectFilled(a, ImVec2(a.x + (b.x - a.x) * std::clamp(fresh, 0.0f, 1.0f), b.y), c, 1);
+}
+
+bool SurvivalGame::slotButton(const survival::ItemStack& st, float box, bool held, const survival::Keeping& k, bool* rightClicked) {
+  ImVec4 bg = st.empty() ? ImVec4(0.24f, 0.26f, 0.30f, 1) : col4(rules_.item(st.item).r, rules_.item(st.item).g, rules_.item(st.item).b);
+  if (held) bg = ImVec4(1, 0.85f, 0.35f, 1);
+  ImGui::PushStyleColor(ImGuiCol_Button, bg);
+  const bool clicked = ImGui::Button("##s", ImVec2(box, box));
+  ImGui::PopStyleColor();
+  if (rightClicked) *rightClicked = ImGui::IsItemClicked(ImGuiMouseButton_Right);
+  if (st.empty()) return clicked;
+  const survival::ItemDef& d = rules_.item(st.item);
+  const ImVec2 p0 = ImGui::GetItemRectMin(), p1 = ImGui::GetItemRectMax();
+  ImDrawList* wdl = ImGui::GetWindowDrawList();
+  // White with a shadow reads on any item colour.
+  const std::string label = itemLabel(st.item) + (st.count > 1 ? "\n" + std::to_string(st.count) : "");
+  const float fs = ImGui::GetFontSize() * 0.8f;
+  wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 4, p0.y + 4), IM_COL32(0, 0, 0, 200), label.c_str());
+  wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 3, p0.y + 3), IM_COL32(255, 255, 255, 255), label.c_str());
+  if (d.perishable()) freshBar(wdl, ImVec2(p0.x + 4, p1.y - 6), ImVec2(p1.x - 4, p1.y - 3), st.fresh);
+  else if (d.maxDurability() > 0) {
+    const float f = std::clamp(st.durability / d.maxDurability(), 0.0f, 1.0f);
+    wdl->AddRectFilled(ImVec2(p0.x + 4, p1.y - 6), ImVec2(p0.x + 4 + (p1.x - p0.x - 8) * f, p1.y - 3),
+                       f > 0.3f ? IM_COL32(120, 220, 120, 255) : IM_COL32(240, 120, 80, 255));
+  }
+  if (ImGui::IsItemHovered()) {
+    ImGui::BeginTooltip();
+    ImGui::Text("%s x%d", d.name.c_str(), st.count);
+    if (!d.description.empty()) ImGui::TextWrapped("%s", d.description.c_str());
+    if (d.perishable()) {
+      const survival::FreshStage stage = survival::freshStage(st.fresh);
+      const ImVec4 c = stage == survival::FreshStage::Fresh ? ImVec4(0.55f, 0.9f, 0.5f, 1)
+                       : stage == survival::FreshStage::Stale ? ImVec4(0.95f, 0.8f, 0.35f, 1) : ImVec4(1, 0.55f, 0.4f, 1);
+      ImGui::TextColored(c, "%s", survival::freshLabel(d, st.fresh, k).c_str());
+      if (stage == survival::FreshStage::Stale) ImGui::TextDisabled("Stale: it fills you 70%%.");
+      if (stage == survival::FreshStage::Spoiled)
+        ImGui::TextDisabled("Spoiled: it fills you 40%%, and may give you food poisoning%s.", d.cooked ? " (less likely: it's cooked)" : "");
+    }
+    if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
+    if (d.isTool || d.isAmmo) weaponTooltip(st.item);
+    if (d.isFood) foodTooltip(st.item);
+    if (d.wearable()) wearTooltip(st.item, st.durability);
+    if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
+    ImGui::EndTooltip();
+  }
+  return clicked;
+}
+
+void SurvivalGame::drawContainerWindow(const survival::Station& st) {
+  const survival::StationDef& def = rules_.station(st.def);
+  const float s = settings_.uiScale;
+  survival::Player& pl = world_->player();
+  const std::uint32_t id = st.id;
+  world_->catchUp(id);
+  bool open = true;
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSize(ImVec2(560 * s, 0), ImGuiCond_Appearing);
+  if (!ImGui::Begin((def.name + "###station").c_str(), &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize)) {
+    ImGui::End();
+    if (!open) stationWindow_ = 0;
+    return;
+  }
+  // Where it stands, and how well food keeps there.
+  const float b = world_->burial(st);
+  const bool sky = world_->underSky(st);
+  const survival::Keeping k = world_->keeping(st);
+  const char* where = b >= 0.99f ? "A cellar: deep in the ground, with earth over it"
+                      : b > 0 ? "Partly buried: deeper, with earth or bricks over it, would be cooler"
+                      : sky   ? "Out in the open: the sun warms it by day"
+                              : "In the shade";
+  ImGui::TextUnformatted(where);
+  const float rate = survival::spoilRate(k.tempC);
+  if (k.scale <= 0) ImGui::TextDisabled("Food doesn't spoil in this world.");
+  else if (k.tempC < 0) ImGui::TextColored(ImVec4(0.6f, 0.8f, 1, 1), "%.0f C: frozen. Food keeps %.0fx as long as at 20 C.", k.tempC, 1 / rate);
+  else ImGui::TextColored(rate <= 1 ? ImVec4(0.55f, 0.9f, 0.5f, 1) : ImVec4(1, 0.7f, 0.45f, 1),
+                          "%.0f C now. Food keeps %.1fx as long as at 20 C.", k.tempC, 1 / rate);
+  if (def.dryKeep > 1) ImGui::TextDisabled("Sealed: dry food (grain, nuts) keeps %.0fx as long again.", def.dryKeep);
+  if (b < 0.99f)
+    ImGui::TextDisabled("For a cellar, sink it at least %.0f m into the ground with %.0f m of earth or bricks over it.",
+                        survival::SurvivalWorld::kCellarDepthM, survival::SurvivalWorld::kCellarCoverM);
+  const float box = 48 * s;
+  const std::vector<survival::ItemStack>* items = world_->contents(id);
+  ImGui::SeparatorText(def.name.c_str());
+  ImGui::TextDisabled("Click to take a stack; right-click to take one.");
+  for (int i = 0; items && i < int(items->size()); ++i) {
+    if (i % 9 != 0) ImGui::SameLine();
+    ImGui::PushID(1000 + i);
+    bool right = false;
+    const survival::ItemStack stack = (*items)[std::size_t(i)];
+    if (slotButton(stack, box, false, k, &right) && !stack.empty()) {
+      const Result r = world_->retrieve(id, i);
+      if (!r.ok) say(r.message, true);
+    } else if (right && !stack.empty()) {
+      const Result r = world_->retrieve(id, i, 1);
+      if (!r.ok) say(r.message, true);
+    }
+    ImGui::PopID();
+  }
+  if (ImGui::Button("Put away food")) {
+    const Result r = world_->storeAll(id, true);
+    say(r.message, !r.ok);
+  }
+  ImGui::SameLine();
+  if (ImGui::Button("Put away everything")) {
+    const Result r = world_->storeAll(id, false);
+    say(r.message, !r.ok);
+  }
+  ImGui::SetItemTooltip("Everything in your pack below the hotbar, and food from the hotbar too.");
+  ImGui::SameLine();
+  if (ImGui::Button("Take all")) {
+    const Result r = world_->takeAll(id);
+    say(r.message, !r.ok);
+  }
+  ImGui::SeparatorText("Your pack");
+  ImGui::TextDisabled("Click to put a stack in; right-click to put one in.");
+  const survival::Keeping pack = world_->packKeeping();
+  for (int i = 0; i < survival::Inventory::kSlots; ++i) {
+    if (i % 9 != 0) ImGui::SameLine();
+    if (i == 9) ImGui::Separator();
+    ImGui::PushID(i);
+    bool right = false;
+    const survival::ItemStack stack = pl.inv.slots[std::size_t(i)];
+    if (slotButton(stack, box, false, pack, &right) && !stack.empty()) {
+      const Result r = world_->store(id, i);
+      if (!r.ok) say(r.message, true);
+    } else if (right && !stack.empty()) {
+      const Result r = world_->store(id, i, 1);
+      if (!r.ok) say(r.message, true);
+    }
+    ImGui::PopID();
+  }
+  ImGui::Separator();
+  if (ImGui::Button("Pick up")) {
+    const Result r = world_->pickUpStation(id);
+    say(r.message, !r.ok);
+    if (r.ok) stationWindow_ = 0;
+  }
+  ImGui::End();
+  if (!open) stationWindow_ = 0;
+}
+
 void SurvivalGame::drawStationWindow() {
   const survival::Station* st = world_->station(stationWindow_);
   if (!st) {
@@ -1875,6 +2007,10 @@ void SurvivalGame::drawStationWindow() {
     return;
   }
   const survival::StationDef& def = rules_.station(st->def);
+  if (def.container()) {
+    drawContainerWindow(*st);
+    return;
+  }
   const float s = settings_.uiScale;
   survival::Player& pl = world_->player();
   bool open = true;

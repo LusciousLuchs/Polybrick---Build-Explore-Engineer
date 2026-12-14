@@ -112,6 +112,12 @@ struct ItemDef {
     return isTool ? float(tool.durability) : isArmor ? float(armor.durability) : isShield ? float(shield.durability) : 0.0f;
   }
   ItemIndex returns = kNoItem;           // what is left after eating or drinking (an empty pot)
+  // Spoiling (survival/Spoilage.hpp): days it keeps at 20 C (0: it doesn't spoil); dry foods keep longer in a sealed
+  // jar; spoiled cooked food is less likely to make you ill; rotten food turns into rotsTo.
+  float shelf = 0;
+  bool dry = false, cooked = false;
+  ItemIndex rotsTo = kNoItem;
+  bool perishable() const { return shelf > 0; }
   StationIndex placesStation = kHand;    // placing it puts down this station
   bool placesTerrain = false;
   world::Mat terrain = world::Mat::Air;  // placing it puts down this terrain cell
@@ -132,6 +138,10 @@ struct StationDef {
   StationIndex needsNearby = kHand;
   bool hasLight = false;
   std::uint8_t light[3] = {255, 200, 150};
+  // A container: slots to keep things in, and how many times longer dry food keeps in it (a sealed jar).
+  int slots = 0;
+  float dryKeep = 1;
+  bool container() const { return slots > 0; }
   std::vector<StationModel> models, modelsLit;
 };
 

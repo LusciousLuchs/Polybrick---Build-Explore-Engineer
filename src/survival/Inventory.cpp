@@ -4,15 +4,12 @@
 
 namespace pb::survival {
 
-int Inventory::count(ItemIndex item) const {
-  int n = 0;
-  for (const ItemStack& s : slots)
-    if (s.item == item) n += s.count;
-  return n;
-}
+namespace {
+int limitOf(const Rules* rules, ItemIndex item) { return rules ? rules->item(item).stack : 50; }
+}  // namespace
 
-int Inventory::room(ItemIndex item) const {
-  const int lim = stackLimit(item);
+int roomInStacks(std::span<const ItemStack> slots, const Rules* rules, ItemIndex item) {
+  const int lim = limitOf(rules, item);
   int n = 0;
   for (const ItemStack& s : slots) {
     if (s.empty()) n += lim;
@@ -21,40 +18,68 @@ int Inventory::room(ItemIndex item) const {
   return n;
 }
 
-int Inventory::add(ItemIndex item, int count, float durability) {
+int addToStacks(std::span<ItemStack> slots, const Rules* rules, ItemIndex item, int count, float durability, float fresh) {
   if (item == kNoItem || count <= 0) return 0;
-  const int lim = stackLimit(item);
-  const bool tool = rules_ && rules_->item(item).maxDurability() > 0;
-  if (durability < 0) durability = tool ? rules_->item(item).maxDurability() : 0;
+  const int lim = limitOf(rules, item);
+  const bool tool = rules && rules->item(item).maxDurability() > 0;
+  if (durability < 0) durability = tool ? rules->item(item).maxDurability() : 0;
+  fresh = std::clamp(fresh, 0.0f, 1.0f);
   // Top up partial stacks first (tools stack only when their item says so: javelins), then fill empty slots.
   if (!tool || lim > 1)
     for (ItemStack& s : slots)
       if (count > 0 && s.item == item && s.count > 0 && s.count < lim) {
         const int n = std::min(count, lim - s.count);
+        s.fresh = (s.fresh * float(s.count) + fresh * float(n)) / float(s.count + n);
         s.count += n;
         count -= n;
       }
   for (ItemStack& s : slots)
     if (count > 0 && s.empty()) {
       const int n = std::min(count, lim);
-      s = {item, n, durability};
+      s = {item, n, durability, fresh};
       count -= n;
     }
   return count;
 }
 
-bool Inventory::remove(ItemIndex item, int count) {
+void moveStack(ItemStack& f, ItemStack& t, const Rules* rules) {
+  if (&f == &t) return;
+  if (!f.empty() && !t.empty() && f.item == t.item && !(rules && rules->item(f.item).isTool)) {
+    const int n = std::min(f.count, limitOf(rules, f.item) - t.count);
+    if (n <= 0) return;
+    t.fresh = (t.fresh * float(t.count) + f.fresh * float(n)) / float(t.count + n);
+    t.count += n;
+    f.count -= n;
+    if (f.count <= 0) f = {};
+    return;
+  }
+  std::swap(f, t);
+}
+
+int Inventory::count(ItemIndex item) const {
+  int n = 0;
+  for (const ItemStack& s : slots)
+    if (s.item == item) n += s.count;
+  return n;
+}
+
+bool Inventory::remove(ItemIndex item, int count, float* fresh) {
+  if (fresh) *fresh = 1;
   if (count <= 0) return true;
   if (this->count(item) < count) return false;
   // Take from the back (the pack) before the hotbar, so the hotbar keeps what's in hand.
+  const int total = count;
+  float sum = 0;
   for (int i = kSlots - 1; i >= 0 && count > 0; --i) {
     ItemStack& s = slots[std::size_t(i)];
     if (s.item != item) continue;
     const int n = std::min(count, s.count);
+    sum += s.fresh * float(n);
     s.count -= n;
     count -= n;
     if (s.count <= 0) s = {};
   }
+  if (fresh) *fresh = sum / float(total);
   return true;
 }
 
@@ -101,16 +126,7 @@ void Inventory::swap(int a, int b) {
 
 void Inventory::move(int from, int to) {
   if (from < 0 || to < 0 || from >= kSlots || to >= kSlots || from == to) return;
-  ItemStack& f = slots[std::size_t(from)];
-  ItemStack& t = slots[std::size_t(to)];
-  if (!f.empty() && !t.empty() && f.item == t.item && !(rules_ && rules_->item(f.item).isTool)) {
-    const int n = std::min(f.count, stackLimit(f.item) - t.count);
-    t.count += n;
-    f.count -= n;
-    if (f.count <= 0) f = {};
-    return;
-  }
-  std::swap(f, t);
+  moveStack(slots[std::size_t(from)], slots[std::size_t(to)], rules_);
 }
 
 int Inventory::partCount(PartIndex p, MaterialIndex m) const {

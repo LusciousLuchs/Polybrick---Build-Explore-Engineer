@@ -118,14 +118,16 @@ These already exist:
 - **Where food is kept decides its temperature:**
   - **In your pack:** the air where you stand.
   - **In a container** at the storage temperature (below). Containers are a new kind of station with slots:
-    - crate;
-    - chest;
-    - sealed pottery jar: dry foods last twice as long;
-    - barrel: for drinks and brine.
+    - crate (9 slots; planks and cordage at a workbench);
+    - chest (18 slots; planks and copper);
+    - sealed storage jar (6 slots; clay, fired and sealed with resin): dry foods last twice as long;
+    - barrel: for drinks and brine (with brewing).
   - **Storage temperature:** air temperature blended towards the ground's temperature (the column's yearly mean, a
     couple of degrees behind the seasons) by how buried the container is.
-    - A container fully counts as in a cellar when it's at least 1 m below the surface with at least 1.5 m of earth or
-      bricks over it. Shallower counts partly.
+    - Out in the open with nothing over it, the sun warms it by day (up to 8 °C with the sun overhead). Any roof
+      shades it.
+    - A container fully counts as in a cellar when its middle is at least 1 m below the ground with at least 1 m of
+      earth or bricks over it. Being below the ground counts for half, and the cover over it for the rest.
     - A temperate cellar sits near 10 °C all year: food lasts twice as long as at 20 °C, four times as long as outside
       in a 30 °C summer, and it never freezes in winter.
   - **Ice house and icebox:** an insulated container that holds ice and stays at 2 °C until its ice runs out.
@@ -461,17 +463,18 @@ something sooner.
 |---|---|
 | 0.11 Sky and calendar (built) | Sun, moon and stars drawn in the sky; moon phases; constellations; 20-minute days; the calendar on the HUD with a Season length setting; long summer days and long winter nights; more spiders and scorpions out at night |
 | 0.12 Seasons (built) | Seasonal temperature by biome; snow; autumn colours and bare trees; the savannah's dry season; wild plants by season; bears sleep through winter |
-| 0.13 Spoilage and preserving | Frozen water you can walk on and cut ice from; freshness on food; crates, chests, jars, barrels; cellars; ice houses and iceboxes; salt (flats, pans), salting, drying racks and jerky, pemmican, sauerkraut; rot and compost; food poisoning; the spoilage setting |
-| 0.14 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; sickle, threshing, quern, flour, bread oven |
-| 0.15 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
-| 0.16 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
-| 0.17 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
-| 0.18 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
-| 0.19 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
-| 0.20 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |
-| 0.21 Villages | Hamlets in the four styles; villagers with jobs and schedules; coins; trading; the inn |
-| 0.22 Towns | Palisade villages and castle towns; guards, nobles, laborers, layabouts; reputation; contracts |
-| 0.23 Distilling and potions | The still; herbs; the apothecary table; the six tinctures; clerics |
+| 0.13 Spoilage and storage (built) | Freshness on food; stale, spoiled and rotten food; rot; food poisoning; crates, chests and storage jars; cellars, and the sun warming food left out; the Food spoilage setting |
+| 0.14 Preserving and ice | Frozen water you can walk on and cut ice from; iceboxes and ice houses; salt (flats, pans), salting, drying racks and jerky, dried fruit, pemmican; compost heaps |
+| 0.15 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; sickle, threshing, quern, flour, bread oven; sauerkraut |
+| 0.16 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
+| 0.17 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
+| 0.18 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
+| 0.19 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
+| 0.20 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
+| 0.21 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |
+| 0.22 Villages | Hamlets in the four styles; villagers with jobs and schedules; coins; trading; the inn |
+| 0.23 Towns | Palisade villages and castle towns; guards, nobles, laborers, layabouts; reputation; contracts |
+| 0.24 Distilling and potions | The still; herbs; the apothecary table; the six tinctures; clerics |
 | Later | Fridges and freezers (with electricity); greenhouses (glass); smokehouse; irrigation ditches and pumps; mills; riding and pack animals; ox ploughs; tractors (Phase 3 mechanics) |
 
 ## 13. Performance

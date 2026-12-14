@@ -108,7 +108,7 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
   if (!doc.loadFile(path, errors)) return false;
   if (!header(doc.root(), "polybrick.items", path, errors)) return false;
   bool ok = true;
-  std::vector<std::pair<ItemIndex, std::string>> returns;
+  std::vector<std::pair<ItemIndex, std::string>> returns, rotsTo;
   for (json::Value v : doc.root().get("items").items()) {
     ItemDef d;
     d.id = v.str("id");
@@ -222,6 +222,15 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
     rgb(v.get("color"), d.r, d.g, d.b);
     const std::string ret = v.str("returns");
     if (!ret.empty()) returns.push_back({ItemIndex(items_.size()), ret});
+    d.shelf = float(v.number("shelf", 0));
+    d.dry = v.get("dry").asBool(false);
+    d.cooked = v.get("cooked").asBool(false);
+    if (d.shelf < 0) {
+      errors += path + ": item " + d.id + ": shelf (days it keeps) can't be negative\n";
+      ok = false;
+      d.shelf = 0;
+    }
+    if (d.shelf > 0) rotsTo.push_back({ItemIndex(items_.size()), v.str("rotsTo", "pb:rot")});
     itemIds_[d.id] = ItemIndex(items_.size());
     items_.push_back(std::move(d));
   }
@@ -230,6 +239,15 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
     if (items_[i].returns == kNoItem) {
       errors += path + ": " + items_[i].id + " returns unknown item " + id + "\n";
       ok = false;
+    }
+  }
+  // Rotten food turns into rot (or what the item says), which must not spoil itself.
+  for (auto& [i, id] : rotsTo) {
+    items_[i].rotsTo = findItem(id);
+    if (items_[i].rotsTo == kNoItem || items_[i].rotsTo == i || items_[items_[i].rotsTo].shelf > 0) {
+      errors += path + ": " + items_[i].id + " rots into " + id + ", which is not an item that keeps\n";
+      ok = false;
+      items_[i].rotsTo = kNoItem;
     }
   }
   return ok;
@@ -274,6 +292,10 @@ bool Rules::loadStations(const std::string& path, std::string& errors) {
       StationModel sm{m.str("mesh")};
       rgb(m.get("color"), sm.r, sm.g, sm.b);
       d.modelsLit.push_back(sm);
+    }
+    if (json::Value c = v.get("container"); c.exists()) {
+      d.slots = int(std::clamp<std::int64_t>(c.integer("slots", 9), 1, 54));
+      d.dryKeep = float(std::max(1.0, c.number("dry", 1)));
     }
     const std::string nb = v.str("needsNearby");
     if (!nb.empty()) nearby.push_back({StationIndex(stations_.size()), nb});

@@ -27,6 +27,7 @@ their release order.
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
+| Food spoilage: freshness by temperature, rot, food poisoning; crates, chests and storage jars; cellars; the Food spoilage setting | Built (`survival/Spoilage`, section 13) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -615,7 +616,38 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   `NatureRenderer` colours or hides the models (the merged batches' signature includes the look).
 - **Hibernation:** the `hibernate` trait (bears) keeps an animal asleep all winter (`Clock::season`), hearing a
   third as well as a sleeping one normally does.
-- Frozen water and ice come with the ice house in 0.13.
+- Frozen water and ice come with the ice house in 0.14.
+
+**Food spoilage and storage (built, 0.13.0; `survival/Spoilage`, `SurvivalWorld`).**
+- Food with a `"shelf"` (game days it keeps at 20 °C) spoils; everything else keeps. `ItemStack::fresh` runs from 1
+  (fresh) to 0. `spoilRate` doubles every 10 °C warmer and halves every 10 °C cooler; frozen (below 0 °C) it is a
+  twentieth of the 0 °C rate. `Keeping` is where food is kept: its temperature, the world's setting and a sealed jar's
+  `dryKeep` (dry foods keep longer). Stacks merge by count (`addToStacks`, `moveStack`), and `Inventory::remove`
+  reports the freshness of what it took.
+- **Stages** (`freshStage`): fresh above 0.5, stale (70% of the food's worth) to 0.2, spoiled (40%, and a 50% chance
+  of food poisoning, halved for `"cooked"` food) below; at 0 a stack turns into its `rotsTo` (`pb:rot`), count for
+  count (`spoilStacks`). Cooking keeps freshness: a `Job` carries the average freshness of the food that went in, and
+  what comes out is as fresh (`Tray::fresh` keeps it in a station's tray).
+- **Food poisoning** (`Player::sick`, 3–6 minutes): hunger and thirst drain twice as fast, stamina comes back at half
+  speed (`Exposure::sick`), and every 30–60 seconds you lose some of what you ate. A notice says when it passes.
+- **Where food is kept:** the pack spoils at the air temperature where you stand, every second. A **container** is a
+  station with `"container": {"slots", "dry"}` (crate 9, chest 18, storage jar 6 with dry food ×2); its
+  `Station::items` and trays catch up every 10 seconds (`catchUp`), stepping an eighth of a day at a time through the
+  day and the seasons, so a gap still sees the nights and the winter. Its storage temperature
+  (`storageTemperature`) is the air's, plus up to 8 °C in the sun if nothing is over it (`underSky`), blended towards
+  the ground's (`groundTemperature`: the column's yearly mean with a quarter of the seasonal swing, half a season late)
+  by `burial`: its middle 1 m below the ground as generated counts for half, and 1 m of earth or bricks straight over
+  it for the rest. A proper cellar in temperate land holds about 10 °C all year.
+- Actions: `store`, `retrieve`, `storeAll` (food from anywhere, or everything below the hotbar), `takeAll`,
+  `moveInContainer`. A container must be empty to pick up.
+- **Setting:** `WorldInfo::spoilage` Off / Slow / Normal / Fast (×0, ×0.5, ×1, ×1.5), chosen in the New world menu
+  (it follows the difficulty, Slow on Relaxed, until changed). Saved as `spoilage`; worlds from before 0.13 get their
+  difficulty's default. Stacks save a fourth number, their freshness, when it isn't 1 (old saves load fresh); jobs and
+  trays save theirs; containers save `items` and `updated`; food poisoning saves `sick` and `retch`.
+- The client draws a freshness bar on food (green, yellow when stale, brown when spoiled), says in tooltips how long
+  it has here ("Fresh: stale in 3 days here"), tags "Food poisoning" on the HUD, and opens a container window: where
+  it stands (out in the sun, in the shade, partly buried, a cellar), its temperature and how much longer food keeps
+  there than at 20 °C, its slots and your pack (click to move a stack, right-click one).
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

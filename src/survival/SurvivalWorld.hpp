@@ -19,6 +19,7 @@
 #include "survival/Needs.hpp"
 #include "survival/Rules.hpp"
 #include "survival/Sky.hpp"
+#include "survival/Spoilage.hpp"
 #include "world/Terrain.hpp"
 
 namespace pb::survival {
@@ -33,6 +34,7 @@ struct WorldInfo {
   Difficulty difficulty = Difficulty::Normal;
   float dayMinutes = 20;          // real minutes per day
   int seasonDays = 12;            // days per season (6, 12 or 24 in the menu); a year is four seasons
+  Spoilage spoilage = Spoilage::Normal;  // how fast food goes off (Slow by default on Relaxed)
 };
 
 struct Result {
@@ -46,13 +48,17 @@ struct Job {
   ProcessIndex process = 0;
   int batches = 1;                // left, including the one in progress
   float progress = 0;             // seconds into the current batch
+  float fresh = 1;                // how fresh the food that went in was: what comes out is as fresh
 };
 
 // Finished goods waiting to be collected.
 struct Tray {
   std::map<ItemIndex, int> items;
+  std::map<ItemIndex, float> fresh;  // food's freshness, where it isn't 1
   std::map<PartKey, int> parts;
   bool empty() const { return items.empty() && parts.empty(); }
+  void add(ItemIndex item, int count, float f = 1);  // freshness averages by count
+  float freshOf(ItemIndex item) const;
 };
 
 struct Station {
@@ -64,6 +70,8 @@ struct Station {
   bool lit = false;
   std::deque<Job> queue;
   Tray output;
+  std::vector<ItemStack> items;   // a container's slots (StationDef::slots)
+  double updated = 0;             // world time its food (and tray) last caught up on spoiling
 };
 
 struct Player {
@@ -84,6 +92,8 @@ struct Player {
   std::array<ItemStack, kWornSlots> worn{};  // shield, helmet, body armour (by WornSlot)
   bool blocking = false;          // shield raised
   DVec3 facing{0, 0, 1};          // where you look, for what a raised shield covers
+  float sick = 0;                 // seconds of food poisoning left
+  float retch = 0;                // seconds until you next lose some of what you've eaten
 };
 
 // An arrow or sling stone in flight, or lying where it came down.
@@ -151,7 +161,12 @@ class SurvivalWorld {
   void seasonLook(world::Feature& f) const;
   void seasonLook(world::Feature& f, const world::Column& col) const;
   float airTemperature(DVec3 posM) const;
+  float airTemperatureAt(DVec3 posM, double time) const;
   float fireWarmth(DVec3 posM) const;                 // from lit stations nearby
+  // The earth a couple of metres down: the column's yearly mean, with a quarter of the seasons' swing, half a season
+  // late. What a cellar is kept at.
+  float groundTemperature(DVec3 posM) const;
+  float groundTemperatureAt(DVec3 posM, double time) const;
 
   void tick(float dt, const Activity& act);
   void respawn();
@@ -195,6 +210,32 @@ class SurvivalWorld {
   const std::deque<Job>* jobs(std::uint32_t owner) const;
   // Is the station working right now (fuelled, and its helper station lit)?
   bool stationWorking(const Station& s, std::string* why = nullptr) const;
+
+  // ---- Food and storage (survival/Spoilage.hpp) ----
+  // Food in your pack spoils at the air temperature where you stand. A container keeps it at the air temperature
+  // blended towards the ground's by how buried it is: its middle at least 1 m below the ground, with 1 m of earth or
+  // bricks over it, is a proper cellar.
+  Keeping packKeeping() const;
+  Keeping keeping(const Station& s) const;
+  float storageTemperature(const Station& s) const;
+  // 0 out in the open .. 1 a proper cellar: being below the ground counts for half, earth or bricks over it for the
+  // rest.
+  float burial(const Station& s) const;
+  // Nothing over it, so the sun beats down on it by day (kSunWarmC warmer with the sun overhead). Any roof shades it.
+  bool underSky(const Station& s) const;
+  static constexpr float kSunWarmC = 8;
+  const std::vector<ItemStack>* contents(std::uint32_t station) const;
+  // Moving things between your pack and a container in reach. count 0: the whole stack.
+  Result store(std::uint32_t station, int packSlot, int count = 0);
+  Result retrieve(std::uint32_t station, int slot, int count = 0);
+  Result storeAll(std::uint32_t station, bool foodOnly);
+  Result takeAll(std::uint32_t station);
+  Result moveInContainer(std::uint32_t station, int from, int to);
+  // Brings a container's (or a station tray's) food up to now, as if it had been ticking all along.
+  void catchUp(std::uint32_t station);
+  static constexpr float kCatchUpSeconds = 10;        // containers catch up this often while the world runs
+  static constexpr double kCellarDepthM = 1.0;        // its middle this far below the ground ...
+  static constexpr double kCellarCoverM = 1.0;        // ... and this much earth or bricks over it: a proper cellar
 
   // ---- Eating and drinking ----
   // How much the food in a slot would fill you now (1 = fully, down to 0.25 when you're tired of it).
@@ -338,6 +379,11 @@ class SurvivalWorld {
   void updateProjectiles(float dt);
   void guard(life::HitEvent& h);  // a blow on the player: the shield, then armour, take their share
   float habitatRefresh_ = 0;
+  float packSpoil_ = 0, containerSpoil_ = 0;          // seconds since the pack and containers last spoiled
+  float storageTemperatureAt(const Station& s, double time, float burial, bool underSky) const;
+  void catchUp(Station& s);
+  void spoilTray(Tray& t, const Keeping& k, double days);
+  void spoil(float dt);
 };
 
 }  // namespace pb::survival

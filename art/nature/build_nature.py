@@ -245,6 +245,35 @@ def station_anvil():                        # 3 x 2, 7 plates
     return [("", stump, True), ("iron", iron, True), ("hammer", hammer, True)]
 
 
+# Containers: food keeps in them at the storage temperature (cooler in a cellar).
+def station_crate():                        # 4 x 3, 6 plates
+    whole = box(-2, 0, -1, 4, 6, 3)
+    frame = set()
+    for x in (-2, 1):
+        for z in (-1, 1):
+            frame |= column(x, z, 0, 6)       # corner posts
+    for y in (0, 5):                          # rims round the bottom and the top
+        frame |= {c for c in whole if c[1] == y and (c[0] in (-2, 1) or c[2] in (-1, 1))}
+    return [("", whole - frame, True), ("frame", frame, True)]
+
+
+def station_chest():                        # 5 x 3, 6 plates
+    body = box(-2, 0, -1, 5, 4, 3)
+    lid = box(-2, 4, -1, 5, 2, 3)
+    bands = set()
+    for x in (-1, 1):                         # two copper straps over the front, the lid and the back
+        bands |= {(x, y, -1) for y in range(6)} | {(x, 5, z) for z in range(-1, 2)} | {(x, y, 1) for y in range(6)}
+    bands.add((0, 3, -1))                     # the lock
+    return [("", body - bands, True), ("lid", lid - bands, True), ("bands", bands, True)]
+
+
+def station_jar():                          # 3 x 3, 8 plates
+    cross = {(x, z) for x in (-1, 0, 1) for z in (-1, 0, 1) if abs(x) + abs(z) < 2}
+    clay = {(x, 0, z) for x, z in cross} | box(-1, 1, -1, 3, 4, 3) | {(x, 5, z) for x, z in cross} | {(0, 6, 0)}
+    seal = {(0, 7, 0)}                        # a resin-sealed stopper
+    return [("", clay, True), ("seal", seal, True)]
+
+
 MODELS_DEF = {
     "tree_broadleaf": tree_broadleaf, "tree_conifer": tree_conifer, "tree_jungle": tree_jungle,
     "tree_palm": tree_palm, "tree_acacia": tree_acacia, "deadwood": deadwood,
@@ -252,7 +281,8 @@ MODELS_DEF = {
     "pebbles": pebbles, "boulder": boulder, "ore": ore, "driftwood": driftwood,
     "station_workbench": station_workbench, "station_stonebench": station_stonebench,
     "station_campfire": station_campfire, "station_furnace": station_furnace, "station_casting": station_casting,
-    "station_anvil": station_anvil,
+    "station_anvil": station_anvil, "station_crate": station_crate, "station_chest": station_chest,
+    "station_jar": station_jar,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -274,7 +304,9 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "grass_tuft": "#74a448", "reeds": "#8a9652", "cactus": "#4a8650", "branches": "#74563a",
            "pebbles": "#8c8a86", "boulder": "#7e7e82", "driftwood": "#aa9c88",
            "station_workbench": "#b08254", "station_stonebench": "#92908c", "station_furnace": "#aa6446",
-           "station_casting": "#786e64", "station_anvil": "#6e5038", "iron": "#5a5a60", "hammer": "#8a8a8e"}
+           "station_casting": "#786e64", "station_anvil": "#6e5038", "iron": "#5a5a60", "hammer": "#8a8a8e",
+           "station_crate": "#b89260", "frame": "#805c3a", "station_chest": "#966840", "lid": "#7c5434",
+           "bands": "#be7846", "station_jar": "#b8603e", "seal": "#b07a2e"}
 
 
 # ---------------------------------------------------------------- meshing

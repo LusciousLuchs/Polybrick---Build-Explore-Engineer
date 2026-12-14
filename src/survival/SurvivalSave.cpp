@@ -58,10 +58,38 @@ DVec3 readVec(const json::Value& v, DVec3 def = {}) {
 
 void writeJobs(json::Writer& w, const Rules& rules, const std::deque<Job>& q) {
   w.beginArray();
-  for (const Job& j : q)
+  for (const Job& j : q) {
     w.beginObject().key("process").value(rules.process(j.process).id).key("batches").value(j.batches)
-        .key("progress").value(double(j.progress)).endObject();
+        .key("progress").value(double(j.progress));
+    if (j.fresh < 1) w.key("fresh").value(double(j.fresh));
+    w.endObject();
+  }
   w.endArray();
+}
+
+// A stack: [id, count, durability] and, for food that isn't perfectly fresh, its freshness.
+void writeStack(json::Writer& w, const Rules& rules, const ItemStack& s) {
+  if (s.empty()) {
+    w.raw("null");
+    return;
+  }
+  w.beginArray().value(rules.item(s.item).id).value(s.count).value(double(s.durability));
+  if (s.fresh < 1) w.value(double(s.fresh));
+  w.endArray();
+}
+
+// Stacks saved before 0.13.0 have no freshness: they load fresh.
+bool readStack(const json::Value& v, const Rules& rules, ItemStack& out, std::string& warnings) {
+  out = {};
+  if (!v.isArray() || v.size() < 2) return false;
+  const ItemIndex it = rules.findItem(std::string(v.at(0).asString()));
+  if (it == kNoItem) {
+    warnings += "unknown item " + std::string(v.at(0).asString()) + " was dropped\n";
+    return false;
+  }
+  out = {it, int(v.at(1).asInt(1)), v.size() > 2 ? float(v.at(2).asNumber(0)) : 0.0f,
+         v.size() > 3 ? std::clamp(float(v.at(3).asNumber(1)), 0.0f, 1.0f) : 1.0f};
+  return true;
 }
 
 void readJobs(const json::Value& v, const Rules& rules, std::deque<Job>& q, std::string& warnings) {
@@ -71,13 +99,18 @@ void readJobs(const json::Value& v, const Rules& rules, std::deque<Job>& q, std:
       warnings += "a queued job for unknown process " + j.str("process") + " was dropped\n";
       continue;
     }
-    q.push_back({p, int(std::max<std::int64_t>(1, j.integer("batches", 1))), float(j.number("progress", 0))});
+    q.push_back({p, int(std::max<std::int64_t>(1, j.integer("batches", 1))), float(j.number("progress", 0)),
+                 std::clamp(float(j.number("fresh", 1)), 0.0f, 1.0f)});
   }
 }
 
 void writeTray(json::Writer& w, const Rules& rules, const Tray& t) {
   w.beginObject().key("items").beginArray();
-  for (auto& [i, n] : t.items) w.beginArray().value(rules.item(i).id).value(n).endArray();
+  for (auto& [i, n] : t.items) {
+    w.beginArray().value(rules.item(i).id).value(n);
+    if (t.freshOf(i) < 1) w.value(double(t.freshOf(i)));
+    w.endArray();
+  }
   w.endArray().key("parts").beginArray();
   for (auto& [k, n] : t.parts)
     w.beginArray().value(rules.parts().part(k.first).id).value(rules.parts().material(k.second).id).value(n).endArray();
@@ -87,7 +120,7 @@ void writeTray(json::Writer& w, const Rules& rules, const Tray& t) {
 void readTray(const json::Value& v, const Rules& rules, Tray& t) {
   for (json::Value e : v.get("items").items()) {
     const ItemIndex i = rules.findItem(std::string(e.at(0).asString()));
-    if (i != kNoItem) t.items[i] += int(e.at(1).asInt());
+    if (i != kNoItem) t.add(i, int(e.at(1).asInt()), e.size() > 2 ? float(e.at(2).asNumber(1)) : 1.0f);
   }
   for (json::Value e : v.get("parts").items()) {
     const PartIndex p = rules.parts().findPart(e.at(0).asString());
@@ -144,6 +177,7 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   w.key("difficulty").value(difficultyId(info_.difficulty))
       .key("dayMinutes").value(double(info_.dayMinutes))
       .key("seasonDays").value(info_.seasonDays)
+      .key("spoilage").value(spoilageId(info_.spoilage))
       .key("time").value(time_)
       .key("rolls").value(std::to_string(rolls_))
       .newline().key("player").beginObject();
@@ -179,12 +213,10 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
     else w.beginArray().value(rules_.item(s.item).id).value(double(s.durability)).endArray();
   }
   w.endArray()
-      .key("dead").value(player_.dead)
-      .newline().key("slots").beginArray();
-  for (const ItemStack& s : player_.inv.slots) {
-    if (s.empty()) w.raw("null");
-    else w.beginArray().value(rules_.item(s.item).id).value(s.count).value(double(s.durability)).endArray();
-  }
+      .key("dead").value(player_.dead);
+  if (player_.sick > 0) w.key("sick").value(double(player_.sick)).key("retch").value(double(player_.retch));
+  w.newline().key("slots").beginArray();
+  for (const ItemStack& s : player_.inv.slots) writeStack(w, rules_, s);
   w.endArray().newline().key("parts").beginArray();
   for (auto& [k, n] : player_.inv.parts)
     w.beginArray().value(rules_.parts().part(k.first).id).value(rules_.parts().material(k.second).id).value(n).endArray();
@@ -207,6 +239,11 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
     writeJobs(w, rules_, s.queue);
     w.key("output");
     writeTray(w, rules_, s.output);
+    if (!s.items.empty()) {
+      w.key("updated").value(s.updated).key("items").beginArray();
+      for (const ItemStack& it : s.items) writeStack(w, rules_, it);
+      w.endArray();
+    }
     w.endObject();
   }
   w.endArray().key("nextStation").value(std::int64_t(nextStation_));
@@ -272,6 +309,8 @@ bool SurvivalWorld::readInfo(const std::string& dir, WorldInfo& out, double* tim
   if (!difficultyFromId(r.str("difficulty", "normal"), out.difficulty)) out.difficulty = Difficulty::Normal;
   out.dayMinutes = float(r.number("dayMinutes", 24));
   out.seasonDays = clampSeasonDays(int(r.integer("seasonDays", kDefaultSeasonDays)));
+  // Worlds from before 0.13.0 get the default for their difficulty.
+  if (!spoilageFromId(r.str("spoilage"), out.spoilage)) out.spoilage = defaultSpoilage(out.difficulty);
   if (time) *time = r.number("time", 0);
   return true;
 }
@@ -309,6 +348,8 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   const json::Value fat = p.get("fatigue");
   for (const std::string& k : fat.keys()) player_.fatigue[k] = std::max(0.0f, float(fat.number(k.c_str(), 0)));
   player_.dead = p.get("dead").asBool(false);
+  player_.sick = std::max(0.0f, float(p.number("sick", 0)));
+  player_.retch = float(p.number("retch", 0));
   player_.worn = {};
   player_.blocking = false;
   {
@@ -341,13 +382,7 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   std::size_t i = 0;
   for (json::Value s : p.get("slots").items()) {
     if (i >= player_.inv.slots.size()) break;
-    if (s.isArray()) {
-      const ItemIndex it = rules_.findItem(std::string(s.at(0).asString()));
-      if (it != kNoItem)
-        player_.inv.slots[i] = {it, int(s.at(1).asInt(1)), float(s.at(2).asNumber(0))};
-      else
-        warnings += "unknown item " + std::string(s.at(0).asString()) + " was dropped\n";
-    }
+    readStack(s, rules_, player_.inv.slots[i], warnings);
     ++i;
   }
   for (json::Value e : p.get("parts").items()) {
@@ -374,6 +409,18 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
     st.lit = s.get("lit").asBool(false) && st.fuel > 0;
     readJobs(s.get("queue"), rules_, st.queue, warnings);
     readTray(s.get("output"), rules_, st.output);
+    // A container's slots (more than its data now has are tipped into what's left, or lost).
+    st.items.resize(std::size_t(rules_.station(st.def).slots));
+    st.updated = s.number("updated", time_);
+    std::size_t k = 0;
+    for (json::Value it : s.get("items").items()) {
+      ItemStack stack;
+      const bool ok = readStack(it, rules_, stack, warnings);
+      if (k < st.items.size()) st.items[k] = stack;
+      else if (ok && addToStacks(st.items, &rules_, stack.item, stack.count, stack.durability, stack.fresh) > 0)
+        warnings += "a container had more than fits in it now; the rest was lost\n";
+      ++k;
+    }
     stations_.push_back(std::move(st));
   }
   nextStation_ = std::uint32_t(r.integer("nextStation", 1));

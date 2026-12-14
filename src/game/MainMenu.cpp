@@ -172,6 +172,7 @@ MainMenu::Action MainMenu::draw() {
     if (ImGui::Button("New survival world", bw)) {
       page_ = Page::New;
       newInfo_ = {};
+      spoilageChosen_ = false;
       std::snprintf(nameBuf_, sizeof nameBuf_, "World %zu", worlds_.size() + 1);
       seedBuf_[0] = 0;
     }
@@ -223,6 +224,14 @@ void MainMenu::drawNewWorld(Action& a) {
                       : diff == 1 ? "The intended pace. Keep everything when you die."
                                   : "Needs bite hard, tools wear fast. Twice the enemies, and tougher animals.\n"
                                     "Lose what you carry when you die.");
+  // Spoilage follows the difficulty until it's chosen.
+  if (!spoilageChosen_) in.spoilage = survival::defaultSpoilage(in.difficulty);
+  int spoil = int(in.spoilage);
+  const char* spoils[] = {"Off", "Slow", "Normal", "Fast"};
+  if (ImGui::Combo("Food spoilage", &spoil, spoils, 4)) spoilageChosen_ = true;
+  in.spoilage = survival::Spoilage(spoil);
+  ImGui::SetItemTooltip("How fast food goes off. Keep it cool to keep it longer: a cellar, or winter.\n"
+                        "Off: food never spoils.");
   if (ImGui::CollapsingHeader("World")) {
     int size = 1;
     for (int i = 0; i < 4; ++i)

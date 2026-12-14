@@ -3,6 +3,7 @@
 
 #include <array>
 #include <map>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -14,8 +15,19 @@ struct ItemStack {
   ItemIndex item = kNoItem;
   int count = 0;
   float durability = 0;  // tools: uses left
+  float fresh = 1;       // food: 1 fresh .. 0 rotten (survival/Spoilage.hpp); 1 for things that keep
   bool empty() const { return item == kNoItem || count <= 0; }
 };
+
+// Adds up to `count` of an item to a row of slots (a pack, a chest): tops up partial stacks first, then fills empty
+// slots. Freshness is averaged by count where stacks merge. Returns how many did not fit. A tool gets full durability
+// unless one is given.
+int addToStacks(std::span<ItemStack> slots, const Rules* rules, ItemIndex item, int count, float durability = -1,
+                float fresh = 1);
+// How many of `item` would fit.
+int roomInStacks(std::span<const ItemStack> slots, const Rules* rules, ItemIndex item);
+// Moves stack `from` onto `to`, merging if they match (freshness averaged), or swaps them.
+void moveStack(ItemStack& from, ItemStack& to, const Rules* rules);
 
 using PartKey = std::pair<PartIndex, MaterialIndex>;
 
@@ -32,11 +44,13 @@ class Inventory {
 
   int count(ItemIndex item) const;
   // Adds up to `count`; returns how many did not fit. A tool gets full durability unless one is given.
-  int add(ItemIndex item, int count, float durability = -1);
+  int add(ItemIndex item, int count, float durability = -1, float fresh = 1) {
+    return addToStacks(slots, rules_, item, count, durability, fresh);
+  }
   // How many of `item` would fit.
-  int room(ItemIndex item) const;
-  // Takes exactly `count`, or nothing (returns false).
-  bool remove(ItemIndex item, int count);
+  int room(ItemIndex item) const { return roomInStacks(slots, rules_, item); }
+  // Takes exactly `count`, or nothing (returns false). `fresh`, if given, gets the average freshness of what was taken.
+  bool remove(ItemIndex item, int count, float* fresh = nullptr);
   // The best tool of a kind: highest tier, then fastest. -1 if none.
   int bestTool(const std::string& kind) const;
   // Wears the tool in `slot`; returns true if it broke (and is gone).
@@ -54,7 +68,6 @@ class Inventory {
   void clear();
 
  private:
-  int stackLimit(ItemIndex item) const { return rules_ ? rules_->item(item).stack : 50; }
   const Rules* rules_;
 };
 

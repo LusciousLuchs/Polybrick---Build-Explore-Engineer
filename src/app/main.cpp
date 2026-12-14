@@ -8,7 +8,7 @@
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
 //   --at X,Z            (survival) stand on the ground here, in metres
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
-//   --inventory         open the survival inventory          --demo   (new world) a starter kit and a lit campfire
+//   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire and containers
 //   --station           open the nearest workstation's window
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
@@ -187,10 +187,16 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
     if (slot < 0) return 0;
     const double x = p.x + std::sin(yaw) * ahead + std::cos(yaw) * side, z = p.z + std::cos(yaw) * ahead - std::sin(yaw) * side;
     const std::int64_t cx = std::int64_t(std::floor(x / pb::kStudM)), cz = std::int64_t(std::floor(z / pb::kStudM));
-    for (int dy = 0; dy < 6; ++dy) {
-      const pb::world::CellPos c{cx - 2, w.terrain().surfaceY(cx, cz) + dy, cz - 2};
-      if (w.placeStation(slot, c, 0).ok) return w.stations().back().id;
-    }
+    // The spot asked for, or the nearest clear, flat one around it.
+    for (int r = 0; r <= 4; ++r)
+      for (int ox = -r; ox <= r; ++ox)
+        for (int oz = -r; oz <= r; ++oz) {
+          if (std::max(std::abs(ox), std::abs(oz)) != r) continue;
+          for (int dy = 0; dy < 6; ++dy) {
+            const pb::world::CellPos c{cx - 2 + ox, w.terrain().surfaceY(cx + ox, cz + oz) + dy, cz - 2 + oz};
+            if (w.placeStation(slot, c, 0).ok) return w.stations().back().id;
+          }
+        }
     return 0;
   };
   placeAt("pb:workbench", 4.0, -1.6);
@@ -201,6 +207,35 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
         break;
       }
     w.setLit(fire, true);
+  }
+  // Somewhere to keep food: a crate, a storage jar, and a chest (last, so --station opens it) with food going off.
+  give("pb:crate", 1);
+  give("pb:storage_jar", 1);
+  give("pb:chest", 1);
+  placeAt("pb:crate", 4.4, 2.4);
+  placeAt("pb:storage_jar", 1.6, -3.2);
+  if (const std::uint32_t chest = placeAt("pb:chest", 1.8, 3.4)) {
+    struct Food { const char* id; int n; float fresh; };
+    for (const Food& f : {Food{"pb:berries", 12, 0.9f}, Food{"pb:raw_meat", 4, 0.7f}, Food{"pb:cooked_meat", 3, 0.35f},
+                          Food{"pb:nuts", 20, 0.97f}, Food{"pb:wild_greens", 6, 0.6f}, Food{"pb:rot", 3, 1}, Food{"pb:stone", 15, 1}}) {
+      const pb::survival::ItemIndex i = rules.findItem(f.id);
+      if (i >= rules.items().size()) continue;
+      // Through an empty slot, so it doesn't mix with what's in the pack.
+      for (int k = pb::survival::Inventory::kSlots - 1; k >= 0; --k)
+        if (inv.slots[std::size_t(k)].empty()) {
+          inv.slots[std::size_t(k)] = {i, f.n, 0, f.fresh};
+          w.store(chest, k);
+          break;
+        }
+    }
+  }
+  // Food in the pack at different stages, to show the freshness bars.
+  for (pb::survival::ItemStack& st : inv.slots) {
+    if (st.empty()) continue;
+    const std::string& id = rules.item(st.item).id;
+    if (id == "pb:berries") st.fresh = 0.42f;
+    if (id == "pb:cooked_meat") st.fresh = 0.15f;
+    if (id == "pb:wild_greens") st.fresh = 0.8f;
   }
 }
 
@@ -525,6 +560,7 @@ int main(int argc, char** argv) {
       in.name = survivalName;
       in.gen.seed = seed ? seed : 1;
       if (!difficulty.empty()) pb::survival::difficultyFromId(difficulty, in.difficulty);
+      in.spoilage = pb::survival::defaultSpoilage(in.difficulty);
       startSurvival(dir, &in);
     }
   }

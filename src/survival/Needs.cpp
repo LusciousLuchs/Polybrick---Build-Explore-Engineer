@@ -124,8 +124,9 @@ void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dt) {
   // Hunger and thirst: effort burns more; heat makes you thirsty. A good diet keeps you full longer.
   float effort = 1.0f + (e.sprinting ? 1.0f : 0.0f) + (e.working ? 0.5f : 0.0f) + (e.swimming ? 0.8f : 0.0f);
   float heat = felt > kHotC ? 1.0f + (felt - kHotC) * 0.08f : 1.0f;
-  n.hunger = std::max(0.0f, n.hunger - 100.0f / r.hungerMinutes * effort * diet.hunger * minutes);
-  n.thirst = std::max(0.0f, n.thirst - 100.0f / r.thirstMinutes * effort * heat * minutes);
+  const float sick = e.sick ? 2.0f : 1.0f;
+  n.hunger = std::max(0.0f, n.hunger - 100.0f / r.hungerMinutes * effort * diet.hunger * sick * minutes);
+  n.thirst = std::max(0.0f, n.thirst - 100.0f / r.thirstMinutes * effort * heat * sick * minutes);
   // The food groups run down too, more slowly, and faster when you work hard.
   for (float& g : n.diet) g = std::max(0.0f, g - 100.0f / r.dietMinutes * effort * minutes);
 
@@ -139,6 +140,7 @@ void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dt) {
     if (e.blocking) regen *= 0.1f;  // holding a shield up is work: blocking a big animal wears you down
     if (n.hunger < 15 || n.thirst < 15) regen *= 0.4f;
     if (n.warmth < 30) regen *= 0.5f;
+    if (e.sick) regen *= 0.5f;
     n.stamina += regen * dt * (e.working ? 0.5f : 1.0f);
   }
   n.stamina = std::clamp(n.stamina, 0.0f, 100.0f);

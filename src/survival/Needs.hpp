@@ -97,6 +97,7 @@ struct Exposure {
   float clothingC = 0;    // what you wear keeps you this much warmer
   float load = 0;         // weight worn: you tire sooner and get your breath back slower
   bool blocking = false;  // holding a shield up: stamina comes back slowly
+  bool sick = false;      // food poisoning: hunger and thirst drain twice as fast, stamina comes back at half speed
 };
 
 // Felt temperature: air plus nearby fires and what you wear, less a chill while wet.

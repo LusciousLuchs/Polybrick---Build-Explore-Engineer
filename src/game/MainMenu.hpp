@@ -50,6 +50,7 @@ class MainMenu {
   std::vector<Entry> worlds_;
   enum class Page { Main, New, Load } page_ = Page::Main;
   survival::WorldInfo newInfo_;
+  bool spoilageChosen_ = false;   // the player picked a Food spoilage setting (otherwise it follows the difficulty)
   char nameBuf_[64] = "My world";
   char seedBuf_[24] = "";
   std::string chosenDir_, error_;
