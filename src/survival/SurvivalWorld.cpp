@@ -296,14 +296,20 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     life_->enemySpawnScale = dr.enemySpawns;
     life_->safeCentre = player_.spawn;
     life_->safeRadius = float(safeRadius);
-    life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
+    if (!freezeLife) life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
     for (life::HitEvent& h : life_->takeHits()) {
       if (h.victim == life::kPlayer) {
         if (player_.dead) continue;
         const float mult = difficultyRules(info_.difficulty).creatureDamage;
         h.damage *= mult;
         h.venom *= mult;
+        const float before = h.damage;
         guard(h);
+        // A raised shield takes most of the shove too; armour doesn't.
+        if (h.blocked && before > 0) {
+          const double k = 0.25 + 0.75 * double(std::clamp(h.damage / before, 0.0f, 1.0f));
+          h.knock = {h.knock.x * k, h.knock.y * k, h.knock.z * k};
+        }
         player_.poison += h.venom;
         std::string by = "an animal";
         if (const life::Creature* c = life_->find(h.attacker)) by = life_->species().def(c->species).name;

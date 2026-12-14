@@ -106,6 +106,7 @@ class SurvivalWorld {
   static constexpr float kReach = 5.0f;       // metres: how far you can work
   static constexpr double kSafeRadius = 50;   // metres round the spawn point where enemies leave you alone
   double safeRadius = kSafeRadius;            // (tests that need a bear at the spawn turn it off)
+  bool freezeLife = false;                    // scripted pictures: animals hold still where they were put
   static constexpr float kPlayerWidth = 0.6f, kPlayerHeight = 1.8f;
   static constexpr int kMaxQueue = 8;
 

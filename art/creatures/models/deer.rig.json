@@ -156,9 +156,33 @@
       100,
       62
      ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.09,
+    0.288,
+    0.09
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_shin_fl_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
     },
     {
-     "mesh": "art/creatures/models/deer_leg_fl_dark.obj",
+     "mesh": "art/creatures/models/deer_shin_fl_dark.obj",
      "color": [
       44,
       34,
@@ -166,10 +190,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": -1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_fr",
@@ -188,9 +210,33 @@
       100,
       62
      ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.09,
+    0.288,
+    0.09
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_shin_fr_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
     },
     {
-     "mesh": "art/creatures/models/deer_leg_fr_dark.obj",
+     "mesh": "art/creatures/models/deer_shin_fr_dark.obj",
      "color": [
       44,
       34,
@@ -198,10 +244,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": 1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -220,9 +264,33 @@
       100,
       62
      ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.09,
+    0.36,
+    -0.81
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_shin_bl_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
     },
     {
-     "mesh": "art/creatures/models/deer_leg_bl_dark.obj",
+     "mesh": "art/creatures/models/deer_shin_bl_dark.obj",
      "color": [
       44,
       34,
@@ -230,10 +298,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": -1,
-   "front": false,
-   "axis": "x"
+   "front": false
   },
   {
    "name": "leg_br",
@@ -252,9 +318,33 @@
       100,
       62
      ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.09,
+    0.36,
+    -0.81
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/deer_shin_br_fur.obj",
+     "color": [
+      150,
+      100,
+      62
+     ]
     },
     {
-     "mesh": "art/creatures/models/deer_leg_br_dark.obj",
+     "mesh": "art/creatures/models/deer_shin_br_dark.obj",
      "color": [
       44,
       34,
@@ -262,10 +352,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": 1,
-   "front": false,
-   "axis": "x"
+   "front": false
   }
  ],
  "far": [

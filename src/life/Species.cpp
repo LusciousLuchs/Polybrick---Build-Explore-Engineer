@@ -24,6 +24,7 @@ const char* const kKindNames[] = {"Neutral", "Enemy"};
 const char* const kSchedules[] = {"day", "night", "twilight", "always"};
 const char* const kDiets[] = {"grazer", "browser", "omnivore", "carnivore"};
 const char* const kDamage[] = {"blunt", "cut", "pierce", "bite", "claw", "sting"};
+const char* const kStyles[] = {"bite", "swipe", "kick", "gore", "sting"};
 const char* const kTraits[] = {"herd",  "pack",  "sentinel", "freeze", "zigzag", "pounce", "charge",
                                "rear",  "trumpet", "stalk",  "burrow", "ambush", "venom",  "browse_tall",
                                "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young"};
@@ -61,6 +62,8 @@ const char* dietId(Diet d) { return kDiets[int(d)]; }
 bool dietFromId(const std::string& id, Diet& out) { return fromId(kDiets, id, out); }
 const char* damageTypeId(DamageType t) { return kDamage[int(t)]; }
 bool damageTypeFromId(const std::string& id, DamageType& out) { return fromId(kDamage, id, out); }
+const char* attackStyleId(AttackStyle s) { return kStyles[int(s)]; }
+bool attackStyleFromId(const std::string& id, AttackStyle& out) { return fromId(kStyles, id, out); }
 
 bool traitFromId(const std::string& id, Trait& out) {
   for (std::size_t i = 0; i < std::size(kTraits); ++i)
@@ -187,6 +190,16 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
       d.attack.windup = float(a.number("windup", 0.35));
       d.attack.venom = float(a.number("venom", 0));
       if (!damageTypeFromId(a.str("type", "bite"), d.attack.type)) bad(d, "unknown attack type");
+      // The style, when the file doesn't say: from the damage type and traits.
+      const DamageType t = d.attack.type;
+      d.attack.style = t == DamageType::Claw ? AttackStyle::Swipe
+                       : t == DamageType::Sting ? AttackStyle::Sting
+                       : t == DamageType::Pierce ? AttackStyle::Gore
+                       : t == DamageType::Blunt && d.has(kKick) ? AttackStyle::Kick
+                                                                 : AttackStyle::Bite;
+      if (a.get("style").isString() && !attackStyleFromId(a.str("style"), d.attack.style)) bad(d, "unknown attack style");
+      d.attack.knock = float(a.number("knock", 0));
+      d.attack.toss = float(a.number("toss", 0));
     }
     d.preyIds = strings(v.get("prey"));
     d.fearsIds = strings(v.get("fears"));

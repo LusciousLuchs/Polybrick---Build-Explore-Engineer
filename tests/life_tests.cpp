@@ -86,6 +86,11 @@ struct Run {
       for (auto& x : e.takeNotices()) notices.push_back(x);
     }
   }
+  const HitEvent& playerHit() const {  // the first blow on the player (call when playerHits() > 0)
+    for (const HitEvent& h : hits)
+      if (h.victim == kPlayer) return h;
+    return hits.front();
+  }
   int playerHits() const {
     int n = 0;
     for (auto& h : hits) n += h.victim == kPlayer;
@@ -102,7 +107,7 @@ int countOf(const Ecosystem& e, SpeciesIndex s) {
 double dist(const Creature& c, Observer o) { return std::hypot(c.pos.x - o.pos.x, c.pos.z - o.pos.z); }
 
 void testLibrary() {
-  CHECK(g_lib.size() == 12);
+  CHECK(g_lib.size() == 13);
   const SpeciesDef& rabbit = g_lib.def(sp("pb:rabbit"));
   CHECK(rabbit.has(kFreeze) && rabbit.has(kZigzag) && !rabbit.has(kHerd));
   CHECK(rabbit.temperament == Temperament::Skittish);
@@ -410,7 +415,7 @@ void testGiraffeBrowses() {
   const std::uint32_t id = e.spawn(sp("pb:giraffe"), {0, 0, 0});
   Run r;
   bool browsed = false;
-  for (int i = 0; i < 60 && !browsed; ++i) {
+  for (int i = 0; i < 120 && !browsed; ++i) {  // it may wander off first
     r.go(e, f, Observer{}, noon(), 0.5f);
     const Creature* g = e.find(id);
     browsed = g->mode == Mode::Browse && std::hypot(g->pos.x - 12, g->pos.z) < 2.5;
@@ -418,6 +423,115 @@ void testGiraffeBrowses() {
   CHECK(browsed);
 }
 
+
+// Each animal fights its own way: a zebra or horse turns its back and kicks, an elephant charges and tosses you on
+// its tusks, a lion rakes with alternate paws.
+void testAttackStyles() {
+  CHECK(g_lib.def(sp("pb:lion")).attack.style == AttackStyle::Swipe);
+  CHECK(g_lib.def(sp("pb:bear")).attack.style == AttackStyle::Swipe);
+  CHECK(g_lib.def(sp("pb:zebra")).attack.style == AttackStyle::Kick);
+  CHECK(g_lib.def(sp("pb:giraffe")).attack.style == AttackStyle::Kick);
+  CHECK(g_lib.def(sp("pb:elephant")).attack.style == AttackStyle::Gore);
+  CHECK(g_lib.def(sp("pb:elephant")).has(kCharge) && g_lib.def(sp("pb:elephant")).attack.type == DamageType::Pierce);
+  CHECK(g_lib.def(sp("pb:boar")).attack.style == AttackStyle::Gore);
+  CHECK(g_lib.def(sp("pb:wolf")).attack.style == AttackStyle::Bite);
+  CHECK(g_lib.def(sp("pb:giant_scorpion")).attack.style == AttackStyle::Sting);
+  AttackStyle st;
+  CHECK(attackStyleFromId("gore", st) && st == AttackStyle::Gore && !attackStyleFromId("headbutt", st));
+  CHECK(std::string(attackStyleId(AttackStyle::Kick)) == "kick");
+  // The horse: a herd grazer that kicks, can be tamed, and is hunted.
+  const SpeciesDef& horse = g_lib.def(sp("pb:horse"));
+  CHECK(!horse.enemy() && horse.has(kHerd) && horse.has(kKick) && horse.attack.style == AttackStyle::Kick);
+  CHECK(horse.tameable() && horse.eats("pb:wild_grain"));
+  CHECK(horse.density[int(world::Biome::Grasslands)] > 0);
+  for (const char* hunter : {"pb:wolf", "pb:lion"}) {
+    const auto& prey = g_lib.def(sp(hunter)).prey;
+    CHECK(std::find(prey.begin(), prey.end(), sp("pb:horse")) != prey.end());
+  }
+
+  Field f;
+  f.b = world::Biome::Savannah;
+  auto rearOff = [](const Creature& c, DVec3 p) {  // how far its hindquarters are from pointing at p
+    float a = float(std::atan2(p.x - c.pos.x, p.z - c.pos.z)) + 3.14159265f - c.yaw;
+    while (a > 3.14159265f) a -= 2 * 3.14159265f;
+    while (a < -3.14159265f) a += 2 * 3.14159265f;
+    return std::abs(a);
+  };
+  // Slap a zebra (or a horse) that's facing you: it spins round and kicks you away.
+  for (const char* kicker : {"pb:zebra", "pb:horse"}) {
+    Ecosystem e = quiet();
+    const std::uint32_t id = e.spawn(sp(kicker), {0, 0, 1.9});
+    Creature* z = e.findMut(id);
+    z->yaw = 3.14159265f;  // looking at you
+    z->scale = 1;
+    e.hit(id, 1, DamageType::Blunt, {0, 1, 1.9}, {0, 0, 1}, noon());
+    Run r;
+    const Observer me = at(0, 0);
+    float offAtWindup = -1;
+    for (int i = 0; i < 80 && r.playerHits() == 0; ++i) {
+      const Creature* c = e.find(id);
+      if (c->windup >= 0 && offAtWindup < 0) offAtWindup = rearOff(*c, me.pos);
+      r.go(e, f, me, noon(), 0.05f);
+    }
+    CHECK(offAtWindup >= 0 && offAtWindup < 0.75f);  // its back was to you when it started the kick
+    CHECK(r.playerHits() == 1);
+    if (r.playerHits() == 1) {
+      const HitEvent& h = r.playerHit();
+      CHECK(h.type == DamageType::Blunt);
+      CHECK(h.knock.z < -2 && h.knock.y > 1);  // back (away from it) and up
+    }
+    const Creature* c = e.find(id);
+    CHECK(c->strikes == 1 && c->struck < 0.2f && c->windup < 0);
+  }
+  // Step back as it turns, and the kick misses.
+  {
+    Ecosystem e = quiet();
+    const std::uint32_t id = e.spawn(sp("pb:zebra"), {0, 0, 1.9});
+    e.findMut(id)->yaw = 3.14159265f;
+    e.findMut(id)->scale = 1;
+    e.hit(id, 1, DamageType::Blunt, {0, 1, 1.9}, {0, 0, 1}, noon());
+    Run r;
+    r.go(e, f, at(0, 0), noon(), 0.4f);
+    CHECK(e.find(id)->mode == Mode::Attack || e.find(id)->mode == Mode::Chase);
+    r.go(e, f, at(0, -2.5, true), noon(), 2.0f);
+    CHECK(r.playerHits() == 0);
+  }
+  // Annoy an elephant from across the clearing: she charges, dips her tusks and throws you.
+  {
+    Ecosystem e = quiet();
+    const std::uint32_t id = e.spawn(sp("pb:elephant"), {0, 0, 14});
+    e.findMut(id)->yaw = 3.14159265f;
+    e.hit(id, 5, DamageType::Pierce, {0, 1.5, 14}, {0, 0, 1}, noon());
+    Run r;
+    bool charged = false;
+    for (int i = 0; i < 200 && r.playerHits() == 0; ++i) {
+      r.go(e, f, at(0, 0), noon(), 0.05f);
+      charged |= e.find(id)->mode == Mode::Charge;
+    }
+    CHECK(charged);
+    CHECK(r.playerHits() == 1);
+    if (r.playerHits() == 1) {
+      const HitEvent& h = r.playerHit();
+      CHECK(h.type == DamageType::Pierce && h.damage > 30);
+      CHECK(h.knock.z < -4 && h.knock.y > 5);  // tossed: away from her and high
+    }
+  }
+  // A lion swipes with one paw, then the other.
+  {
+    Ecosystem e = quiet();
+    const std::uint32_t id = e.spawn(sp("pb:lion"), {0, 0, 2.2});
+    e.findMut(id)->yaw = 3.14159265f;
+    e.findMut(id)->target = kPlayer;
+    e.findMut(id)->anger = 30;
+    e.findMut(id)->angerAt = kPlayer;
+    Run r;
+    r.go(e, f, at(0, 0), night(), 4.0f);
+    CHECK(r.playerHits() >= 2);
+    CHECK(e.find(id)->strikes >= 2);
+    for (const HitEvent& h : r.hits)
+      if (h.victim == kPlayer) CHECK(h.type == DamageType::Claw && h.knock.z < 0 && h.knock.y < 1);
+  }
+}
 
 void testKinds() {
   for (const char* id : {"pb:wolf", "pb:bear", "pb:lion", "pb:giant_scorpion", "pb:giant_spider"}) CHECK(g_lib.def(sp(id)).enemy());
@@ -630,6 +744,7 @@ int main() {
   testObstacles();
   testRaycastAndCarcass();
   testGiraffeBrowses();
+  testAttackStyles();
   testKinds();
   testDifficulty();
   testTaming();

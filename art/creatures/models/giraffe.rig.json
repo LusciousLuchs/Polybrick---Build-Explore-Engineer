@@ -151,9 +151,33 @@
       168,
       90
      ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.1125,
+    0.63,
+    -0.1125
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/giraffe_shin_fl_fur.obj",
+     "color": [
+      216,
+      168,
+      90
+     ]
     },
     {
-     "mesh": "art/creatures/models/giraffe_leg_fl_dark.obj",
+     "mesh": "art/creatures/models/giraffe_shin_fl_dark.obj",
      "color": [
       60,
       42,
@@ -161,10 +185,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": -1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_fr",
@@ -183,9 +205,33 @@
       168,
       90
      ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.1125,
+    0.63,
+    -0.1125
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/giraffe_shin_fr_fur.obj",
+     "color": [
+      216,
+      168,
+      90
+     ]
     },
     {
-     "mesh": "art/creatures/models/giraffe_leg_fr_dark.obj",
+     "mesh": "art/creatures/models/giraffe_shin_fr_dark.obj",
      "color": [
       60,
       42,
@@ -193,10 +239,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": 1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -215,9 +259,33 @@
       168,
       90
      ]
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.1125,
+    0.72,
+    -1.2375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/giraffe_shin_bl_fur.obj",
+     "color": [
+      216,
+      168,
+      90
+     ]
     },
     {
-     "mesh": "art/creatures/models/giraffe_leg_bl_dark.obj",
+     "mesh": "art/creatures/models/giraffe_shin_bl_dark.obj",
      "color": [
       60,
       42,
@@ -225,10 +293,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": -1,
-   "front": false,
-   "axis": "x"
+   "front": false
   },
   {
    "name": "leg_br",
@@ -247,9 +313,33 @@
       168,
       90
      ]
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.1125,
+    0.72,
+    -1.2375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/giraffe_shin_br_fur.obj",
+     "color": [
+      216,
+      168,
+      90
+     ]
     },
     {
-     "mesh": "art/creatures/models/giraffe_leg_br_dark.obj",
+     "mesh": "art/creatures/models/giraffe_shin_br_dark.obj",
      "color": [
       60,
       42,
@@ -257,10 +347,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": 1,
-   "front": false,
-   "axis": "x"
+   "front": false
   }
  ],
  "far": [

@@ -152,6 +152,28 @@
    "axis": "x"
   },
   {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.105,
+    0.252,
+    0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/lion_shin_fl_fur.obj",
+     "color": [
+      200,
+      156,
+      90
+     ]
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
    "name": "leg_fr",
    "role": "leg",
    "parent": "body",
@@ -174,6 +196,28 @@
    "side": 1,
    "front": true,
    "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.105,
+    0.252,
+    0.42
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/lion_shin_fr_fur.obj",
+     "color": [
+      200,
+      156,
+      90
+     ]
+    }
+   ],
+   "side": 1,
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -200,6 +244,28 @@
    "axis": "x"
   },
   {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.105,
+    0.336,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/lion_shin_bl_fur.obj",
+     "color": [
+      200,
+      156,
+      90
+     ]
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
    "name": "leg_br",
    "role": "leg",
    "parent": "body",
@@ -222,6 +288,28 @@
    "side": 1,
    "front": false,
    "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.105,
+    0.336,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/lion_shin_br_fur.obj",
+     "color": [
+      200,
+      156,
+      90
+     ]
+    }
+   ],
+   "side": 1,
+   "front": false
   }
  ],
  "far": [

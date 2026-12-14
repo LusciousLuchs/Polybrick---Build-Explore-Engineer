@@ -464,8 +464,8 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 - **Species are data** (`data/life/species.json`): size, health, speeds, senses, temperament (skittish, wary,
   defensive, territorial, predator, hostile), schedule (day, night, twilight, always), diet, traits (herd, pack,
   sentinel, freeze, zig-zag, pounce, charge, rear, stalk, burrow, ambush, venom, ...), what each fears and hunts,
-  drops, and density per biome. Twelve species: rabbit, fox, deer, boar, wolf, bear, zebra, giraffe, elephant, lion,
-  giant scorpion, giant spider.
+  drops, and density per biome. Thirteen species: rabbit, fox, deer, boar, wolf, bear, zebra, horse (0.10.3),
+  giraffe, elephant, lion, giant scorpion, giant spider.
 - **Behaviour** is a mode machine per animal (graze, browse, rest, sleep, alert, freeze, flee, warn, stalk, chase,
   charge, attack, ambush, ...). Each animal decides four times a second (once a second when far), and moves every frame.
   Herds follow a leader, packs hunt together, mothers guard young, prey tires when chased.
@@ -491,9 +491,22 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   heals it. They're saved in the world's `life.tame` list.
 - **The world provides a `Habitat`** (ground height, water, biome, obstacles, food), so `pb_life` doesn't depend on
   survival rules. `SurvivalWorld` owns the ecosystem and turns its hit events into damage, venom and death.
+- **Attack styles (0.10.3):** `Attack::style` says how a blow is dealt: bite, swipe, kick, gore or sting (from the
+  file, or from the damage type: claw swipes, pierce gores, a blunt kicker kicks). A kicker (zebra, horse, giraffe)
+  turns its back on its target before the windup starts, so you can see it coming and step away. The elephant now
+  charges and gores (pierce). `Attack::knock` and `toss` (metres per second) throw the victim back and up: each player
+  hit carries a `HitEvent::knock`, which a raised shield cuts to a quarter or so (armour doesn't) and which the client
+  adds to the walker's velocity. `Creature::struck` (seconds since the last blow) and `strikes` (a swiper alternates
+  paws) let the renderer follow through.
 - **Drawing:** `CreatureRenderer` poses each animal's Blender-made parts (`art/creatures`) from its mode: walk, hop and
-  scuttle cycles, grazing, rearing, trumpeting, stinging, lying dead. Past 45 m one stand-in mesh per colour is drawn.
-  `HitEffects` plays the effects below.
+  scuttle cycles, grazing, rearing, trumpeting, stinging, lying dead. Quadrupeds' legs have knees (0.10.3): an upper
+  leg (`leg`) and a lower one (`shin`, its child) that bends forward at the knee in front and back at the hock behind,
+  so feet lift as they swing, legs fold under a resting animal, and a running one gallops (front pair, then hind pair)
+  with longer strides rather than quicker legs; animals step round when they turn on the spot. Each attack style has
+  a windup and a blow: a lion rears and rakes a paw down and across, a kicker drops its head and lashes out behind with
+  both hind legs, a gorer dips its tusks and throws its head up, a biter draws back and snaps. Past 45 m one stand-in
+  mesh per colour is drawn. `HitEffects` plays the effects below. Scripted runs can hold animals side on at a point of
+  their attack (`--pose 0.55`, `--pose 1`) or lying down (`--pose rest`) to check the poses.
 
 The design this grows into:
 

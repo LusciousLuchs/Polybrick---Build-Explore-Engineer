@@ -159,6 +159,36 @@
    "axis": "x"
   },
   {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.105,
+    0.336,
+    0.21
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_shin_fl_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_shin_fl_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
    "name": "leg_fr",
    "role": "leg",
    "parent": "body",
@@ -189,6 +219,36 @@
    "side": 1,
    "front": true,
    "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.105,
+    0.336,
+    0.21
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_shin_fr_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_shin_fr_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "side": 1,
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -223,6 +283,36 @@
    "axis": "x"
   },
   {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.105,
+    0.42,
+    -1.26
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_shin_bl_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_shin_bl_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
    "name": "leg_br",
    "role": "leg",
    "parent": "body",
@@ -253,6 +343,36 @@
    "side": 1,
    "front": false,
    "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.105,
+    0.42,
+    -1.26
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/zebra_shin_br_white.obj",
+     "color": [
+      236,
+      235,
+      230
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/zebra_shin_br_stripes.obj",
+     "color": [
+      28,
+      26,
+      26
+     ]
+    }
+   ],
+   "side": 1,
+   "front": false
   }
  ],
  "far": [

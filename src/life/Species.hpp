@@ -52,6 +52,13 @@ enum class DamageType : std::uint8_t { Blunt, Cut, Pierce, Bite, Claw, Sting };
 const char* damageTypeId(DamageType t);
 bool damageTypeFromId(const std::string& id, DamageType& out);
 
+// How the blow is dealt: what the animal does with its body (and the renderer shows). A kicker turns its back on you
+// first and lashes out with its hind legs; a swiper rears and rakes a paw across; a gorer dips its tusks and throws its
+// head up.
+enum class AttackStyle : std::uint8_t { Bite, Swipe, Kick, Gore, Sting };
+const char* attackStyleId(AttackStyle s);
+bool attackStyleFromId(const std::string& id, AttackStyle& out);
+
 // Behaviours a species switches on. Each is code in Ecosystem.cpp.
 enum Trait : std::uint32_t {
   kHerd = 1u << 0,       // lives in a group that follows a leader and flees together
@@ -84,7 +91,10 @@ struct Attack {
   float cooldown = 1.5f;      // seconds between attacks
   float windup = 0.35f;       // seconds from the start of a swing to the hit (you can step back)
   DamageType type = DamageType::Bite;
+  AttackStyle style = AttackStyle::Bite;
   float venom = 0;            // extra damage dealt over the next few seconds
+  float knock = 0;            // metres per second the blow throws the victim back (the player: before armour and shield)
+  float toss = 0;             // ... and up
 };
 
 struct SpeciesDrop {

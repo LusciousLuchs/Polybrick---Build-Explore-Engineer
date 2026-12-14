@@ -1203,6 +1203,8 @@ void Ecosystem::strike(Creature& c, const Observer& player, const Clock& clock) 
     e.attacker = c.id;
     e.victim = kPlayer;
     e.venom = d.has(kVenom) ? d.attack.venom : 0;
+    const double k = d.attack.knock * std::clamp(c.scale, 0.7f, 1.3f) * (c.young ? 0.4 : 1.0);
+    e.knock = {e.dir.x * k, d.attack.toss * (c.young ? 0.4 : 1.0), e.dir.z * k};
     hits_.push_back(e);
     return;
   }
@@ -1411,9 +1413,18 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
         break;
       }
       const double g = gap(tp);
-      // Keep up with a target that's running, and lunge into the blow.
-      if (g > reach * 0.5) steer(c, dt, h, tp, std::min(d.run, float(g / std::max(0.1f, d.attack.windup)) + 1.0f));
-      else {
+      // A kicker turns its back on you and lashes out behind; the rest keep up with a target that's running and
+      // lunge into the blow.
+      const bool kick = d.attack.style == AttackStyle::Kick;
+      float off = std::abs(wrap(yawTo(c.pos, tp) - c.yaw));
+      if (kick) {
+        stop();
+        const DVec3 away{2 * c.pos.x - tp.x, c.pos.y, 2 * c.pos.z - tp.z};
+        if (c.windup < 0) face(away);
+        off = std::abs(wrap(yawTo(c.pos, tp) + float(kPi) - c.yaw));
+      } else if (g > reach * 0.5) {
+        steer(c, dt, h, tp, std::min(d.run, float(g / std::max(0.1f, d.attack.windup)) + 1.0f));
+      } else {
         stop();
         face(tp);
       }
@@ -1422,6 +1433,8 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
         if (c.windup >= d.attack.windup) {
           if (gap(tp) <= reach + 0.6) strike(c, player, clock);
           c.windup = -1;
+          c.struck = 0;
+          ++c.strikes;
           c.cooldown = d.attack.cooldown;
           // Chargers break off after a hit and come round again.
           if (d.has(kCharge) && c.target == kPlayer) {
@@ -1431,7 +1444,7 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
         }
       } else if (g > reach + 1.5) {
         setMode(c, Mode::Chase);
-      } else if (c.cooldown <= 0 && std::abs(wrap(yawTo(c.pos, tp) - c.yaw)) < 0.7f) {
+      } else if (c.cooldown <= 0 && off < 0.7f) {
         c.windup = 0;
       }
       break;
@@ -1468,6 +1481,7 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     c.modeTime += dt;
     c.hurt = std::max(0.0f, c.hurt - dt);
     c.cooldown = std::max(0.0f, c.cooldown - dt);
+    c.struck = std::min(99.0f, c.struck + dt);
     c.warned += dt;
     if (!c.alive()) {
       c.deadTime += dt;
@@ -1485,8 +1499,8 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     c.think -= dt;
     if (c.think <= 0) think(c, h, player, clock);
     act(c, dt, h, player, clock);
-    // Walk cycle: one stride per body length or so.
-    const float stride = std::max(0.25f, d.length * c.scale * 0.9f);
+    // Walk cycle: about a body length a stride at a walk, longer strides (not just quicker legs) when it runs.
+    const float stride = std::max(0.25f, d.length * c.scale * 0.9f) * (1 + 0.3f * std::max(0.0f, c.speed - d.walk));
     c.gait = std::fmod(c.gait + c.speed * dt / stride * float(2 * kPi), float(2 * kPi));
   }
   // Keep apart from each other.

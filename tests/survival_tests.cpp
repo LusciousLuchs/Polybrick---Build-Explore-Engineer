@@ -1393,14 +1393,20 @@ static void testGear() {
     tickFine(bare, 5.0f);
     tickFine(w, 5.0f);
     float rawHit = 0, armHit = 0, armTook = 0;
+    double rawKnock = 0, armKnock = 0;
     for (const auto& h : bare.takeHits())
-      if (h.victim == life::kPlayer && h.attacker == b1) rawHit = h.damage;
+      if (h.victim == life::kPlayer && h.attacker == b1) {
+        rawHit = h.damage;
+        rawKnock = std::hypot(h.knock.x, h.knock.z);
+      }
     for (const auto& h : w.takeHits())
       if (h.victim == life::kPlayer && h.attacker == b2) {
         armHit = h.damage;
         armTook = h.armour;
+        armKnock = std::hypot(h.knock.x, h.knock.z);
       }
     CHECK(rawHit > 20 && armHit > 0);
+    CHECK(rawKnock > 3 && armKnock > 3);  // a bear's paw shoves you back, armour or not
     CHECK(armHit < rawHit * 0.5f);
     CHECK(std::abs(armTook / (armHit + armTook) - w.protection(life::DamageType::Claw)) < 0.01f);
     CHECK(w.worn(WornSlot::Body).durability < A("pb:steel_plate").durability);
@@ -1423,6 +1429,7 @@ static void testGear() {
   CHECK(!w.canStrike(b3, eyeOf(w), aimAt(w, b3)).ok);  // not behind a raised shield
   w.takeHits();
   float blockedHit = -1, rawAgain = 0;
+  double blockedKnock = -1;
   bool stunned = false;
   for (int k = 0; k < 120 && blockedHit < 0; ++k) {
     w.setBlocking(true, {0, 0, 1});
@@ -1431,12 +1438,14 @@ static void testGear() {
       if (h.victim == life::kPlayer && h.attacker == b3) {
         CHECK(h.blocked);
         blockedHit = h.damage;
+        blockedKnock = std::hypot(h.knock.x, h.knock.z);
         rawAgain = h.damage + h.armour;
         stunned = w.life()->find(b3)->stunned > 0;
       }
   }
   CHECK(blockedHit >= 0 && blockedHit < 3);  // a steel shield and plate: barely a scratch
   CHECK(stunned);                             // shoved back
+  CHECK(blockedKnock >= 0 && blockedKnock < 2);  // and you stand your ground
   CHECK(pl.needs.stamina < 100);
   CHECK(w.worn(WornSlot::Shield).durability < S("pb:steel_shield").durability);
   (void)rawAgain;

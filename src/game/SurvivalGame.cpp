@@ -882,6 +882,12 @@ void SurvivalGame::updateLife(float dt) {
   const HitEffects::Blood blood = HitEffects::bloodFrom(settings_.bloodEffects);
   for (const life::HitEvent& h : world_->takeHits()) {
     if (h.victim == life::kPlayer) {
+      // Thrown back (and up: an elephant's tusks, a horse's hooves).
+      if (!world_->player().dead && !walk_.flying) {
+        walk_.vel.x += h.knock.x;
+        walk_.vel.z += h.knock.z;
+        if (h.knock.y > 0) walk_.vel.y = std::max(walk_.vel.y, h.knock.y);
+      }
       if (h.blocked) shieldJolt_ = 1;
       if (h.blocked && h.damage < 0.5f) continue;  // all of it on the shield: no flash
       hurtFlash_ = 0.6f;

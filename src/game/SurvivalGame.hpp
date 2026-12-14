@@ -54,6 +54,7 @@ class SurvivalGame {
   void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
   void setScriptBlock(bool on) { scriptBlock_ = on; }                                  // hold Block
   void setScriptGod(bool on) { scriptGod_ = on; }                                      // can't be hurt
+  void setPoseOverride(float attack) { creatures_.poseOverride = attack; }              // animals held mid-attack
   void openInventory() { showInventory_ = true; }
   void openStation(std::uint32_t id) { stationWindow_ = id; }
   bool loading() const { return loading_; }

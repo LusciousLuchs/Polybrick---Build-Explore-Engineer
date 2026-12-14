@@ -131,9 +131,25 @@
       110,
       44
      ]
-    },
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.0675,
+    0.108,
+    0.405
+   ],
+   "meshes": [
     {
-     "mesh": "art/creatures/models/fox_leg_fl_dark.obj",
+     "mesh": "art/creatures/models/fox_shin_fl_dark.obj",
      "color": [
       42,
       34,
@@ -141,10 +157,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": -1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_fr",
@@ -163,9 +177,25 @@
       110,
       44
      ]
-    },
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.0675,
+    0.108,
+    0.405
+   ],
+   "meshes": [
     {
-     "mesh": "art/creatures/models/fox_leg_fr_dark.obj",
+     "mesh": "art/creatures/models/fox_shin_fr_dark.obj",
      "color": [
       42,
       34,
@@ -173,10 +203,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": 1,
-   "front": true,
-   "axis": "x"
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -195,9 +223,25 @@
       110,
       44
      ]
-    },
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.0675,
+    0.108,
+    -0.27
+   ],
+   "meshes": [
     {
-     "mesh": "art/creatures/models/fox_leg_bl_dark.obj",
+     "mesh": "art/creatures/models/fox_shin_bl_dark.obj",
      "color": [
       42,
       34,
@@ -205,10 +249,8 @@
      ]
     }
    ],
-   "phase": 0.5,
    "side": -1,
-   "front": false,
-   "axis": "x"
+   "front": false
   },
   {
    "name": "leg_br",
@@ -227,9 +269,25 @@
       110,
       44
      ]
-    },
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.0675,
+    0.108,
+    -0.27
+   ],
+   "meshes": [
     {
-     "mesh": "art/creatures/models/fox_leg_br_dark.obj",
+     "mesh": "art/creatures/models/fox_shin_br_dark.obj",
      "color": [
       42,
       34,
@@ -237,10 +295,8 @@
      ]
     }
    ],
-   "phase": 0.0,
    "side": 1,
-   "front": false,
-   "axis": "x"
+   "front": false
   }
  ],
  "far": [

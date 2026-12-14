@@ -63,6 +63,8 @@ struct Creature {
   DVec3 goal;                      // where it's heading
   float cooldown = 0;              // until it can attack again
   float windup = -1;               // >= 0: an attack is swinging, this many seconds in
+  float struck = 99;               // seconds since its last blow landed (or missed); the renderer follows through
+  std::uint8_t strikes = 0;        // blows so far (a swiper alternates paws)
   float anger = 0;                 // seconds it stays after whoever hurt it
   std::uint32_t angerAt = 0;       // who hurt it
   float hunger = 0;                // 0 fed .. 1 starving (predators)
@@ -125,6 +127,8 @@ struct HitEvent {
   bool killed = false;
   bool blocked = false;           // the player took it on a shield
   float armour = 0;               // damage the player's armour took away
+  DVec3 knock;                    // metres per second the blow throws the victim (the player: what's left after the
+                                  // shield and armour); y is up
 };
 
 struct Notice {

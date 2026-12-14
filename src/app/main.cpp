@@ -15,6 +15,8 @@
 //   --quality low|medium|high|ultra   graphics preset for this run
 //   --bench N           time the last N frames and print where the time went
 //   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
+//   --pose A            hold the animals still, side on, at point A of their attack (0..1 windup, 1..2 after);
+//                       --pose rest: lying down
 //   --god               scripted runs: you can't be hurt
 //   --slot N            hold hotbar slot N (survival, 1..9)    --hand ITEM  put that item from the pack in your hand
 //   --wear ITEM         put on armour or a shield (repeat)     --block      hold the shield up
@@ -93,7 +95,8 @@ void fatal(const std::string& msg) {
 // in front of the player.
 // Scripted runs (--animals pb:deer,pb:wolf@3!): puts animals in a row in front of you, 7 to 12 metres off (or as far as
 // given after @); a ! at the end makes that one yours (tame).
-void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw) {
+void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw,
+                  bool sideOn = false, bool resting = false) {
   pb::life::Ecosystem* eco = w.life();
   if (!eco) return;
   w.safeRadius = 0;  // they're put right in front of you to be looked at: no safe area
@@ -122,13 +125,18 @@ void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary
   const pb::DVec3 p = w.player().pos;
   const double fx = std::sin(double(yaw)), fz = std::cos(double(yaw));
   for (std::size_t i = 0; i < ids.size(); ++i) {
-    const double across = (double(i) - double(ids.size() - 1) / 2) * 3.2;
+    const double across = (double(i) - double(ids.size() - 1) / 2) * (sideOn ? 5.0 : 3.2);
     const double ahead = dist[i] > 0 ? dist[i] : 7 + 1.5 * double(i % 2) + 0.5 * double(ids.size());
     const double x = p.x + fx * ahead + fz * across, z = p.z + fz * ahead - fx * across;
     const double y = double(w.terrain().surfaceY(std::int64_t(std::floor(x / pb::world::kCellM)),
                                                  std::int64_t(std::floor(z / pb::world::kCellM)))) * pb::kPlateM;
     const std::uint32_t id = eco->spawn(ids[i], {x, y, z});
     if (tame[i]) eco->makeTame(id, w.time());
+    if (pb::life::Creature* c = eco->findMut(id); c && sideOn) {  // facing left across the view, to see its shape
+      c->yaw = yaw - 3.14159265f / 2;
+      c->scale = 1;
+      if (resting) c->mode = pb::life::Mode::Rest;
+    }
   }
 }
 
@@ -207,6 +215,8 @@ int main(int argc, char** argv) {
   std::string handItem;
   std::vector<std::string> wearItems;
   bool scriptBlock = false, god = false;
+  float pose = -1;
+  bool poseRest = false;
   int slot = -1;
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
@@ -239,6 +249,11 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--wear")) wearItems.push_back(next());
     else if (!std::strcmp(argv[i], "--block")) scriptBlock = true;
     else if (!std::strcmp(argv[i], "--god")) god = true;
+    else if (!std::strcmp(argv[i], "--pose")) {
+      const char* a = next();
+      poseRest = !std::strcmp(a, "rest");
+      pose = poseRest ? 9.0f : float(std::atof(a));  // past the follow-through: no attack showing
+    }
     else if (!std::strcmp(argv[i], "--diet")) hasDiet = std::sscanf(next(), "%f,%f,%f,%f", &diet[0], &diet[1], &diet[2], &diet[3]) == 4;
     else if (!std::strcmp(argv[i], "--eat")) {
       const std::string a = next();
@@ -441,7 +456,12 @@ int main(int argc, char** argv) {
     game = std::make_unique<pb::SurvivalGame>(rules, features, renderer, settings, updater, sp, std::move(w));
     if (scripted) game->setNoInput(true);
     if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
-    if (!animals.empty() && haveSpecies) placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0);
+    if (!animals.empty() && haveSpecies)
+      placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0, pose >= 0, poseRest);
+    if (pose >= 0) {
+      game->world().freezeLife = true;
+      game->setPoseOverride(pose);
+    }
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (slot >= 0 && slot < 9) game->world().player().hotbar = slot;
     for (const std::string& id : wearItems) {

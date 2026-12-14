@@ -139,6 +139,28 @@
    "axis": "x"
   },
   {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.0825,
+    0.198,
+    0.165
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/wolf_shin_fl_fur.obj",
+     "color": [
+      126,
+      124,
+      120
+     ]
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
    "name": "leg_fr",
    "role": "leg",
    "parent": "body",
@@ -161,6 +183,28 @@
    "side": 1,
    "front": true,
    "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.0825,
+    0.198,
+    0.165
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/wolf_shin_fr_fur.obj",
+     "color": [
+      126,
+      124,
+      120
+     ]
+    }
+   ],
+   "side": 1,
+   "front": true
   },
   {
    "name": "leg_bl",
@@ -187,6 +231,28 @@
    "axis": "x"
   },
   {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.0825,
+    0.264,
+    -0.66
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/wolf_shin_bl_fur.obj",
+     "color": [
+      126,
+      124,
+      120
+     ]
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
    "name": "leg_br",
    "role": "leg",
    "parent": "body",
@@ -209,6 +275,28 @@
    "side": 1,
    "front": false,
    "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.0825,
+    0.264,
+    -0.66
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/wolf_shin_br_fur.obj",
+     "color": [
+      126,
+      124,
+      120
+     ]
+    }
+   ],
+   "side": 1,
+   "front": false
   }
  ],
  "far": [

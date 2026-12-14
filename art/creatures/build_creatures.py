@@ -13,7 +13,9 @@ so you can pose them in Blender), and for the game:
 Every animal is made of lattice cells, like the nature models (art/nature/build_nature.py): a cell is one stud across
 and one plate tall, scaled by the animal's `scale` (a rabbit is built from small bricks, an elephant from full-size
 ones). Cells are (x, y, z): x across (left is negative), y up in plates, z forward (the animal faces +Z), x and z in
-studs. The game animates the parts procedurally: legs swing about their hips, the head and neck nod, tails sway.
+studs. The game animates the parts procedurally: legs swing about their hips and bend at the knee, the head and neck
+nod, tails sway, and each animal fights in its own way (a lion rakes with a paw, a zebra or horse turns and kicks, an
+elephant dips its tusks and throws its head up).
 """
 import bpy, bmesh, json, math, os, random
 
@@ -75,15 +77,30 @@ def paint(groups, group, cells):
     groups[group] |= moved
 
 
-def leg_set(xs, zs, height, width, front_z, groups_fn, phases, axis="x"):
-    """Four legs: xs = (left x, right x) of each leg's first column, zs = (front z, back z)."""
+def leg_set(xs, zs, height, width, front_z, groups_fn, phases, axis="x", knees=None):
+    """Four legs: xs = (left x, right x) of each leg's first column, zs = (front z, back z).
+
+    Legs four plates tall or more get a joint part way down: the upper leg (role "leg") swings from the hip and the
+    lower leg (role "shin", its child) bends at the knee in front and at the hock behind, so a foot lifts as it swings
+    forward and an animal can fold its legs under it. `knees` = (front, hind) knee heights in plates."""
     parts = []
-    names = [("leg_fl", xs[0], zs[0], True, -1), ("leg_fr", xs[1], zs[0], True, 1),
-             ("leg_bl", xs[0], zs[1], False, -1), ("leg_br", xs[1], zs[1], False, 1)]
-    for (name, x, z, front, side), phase in zip(names, phases):
+    names = [("fl", xs[0], zs[0], True, -1), ("fr", xs[1], zs[0], True, 1),
+             ("bl", xs[0], zs[1], False, -1), ("br", xs[1], zs[1], False, 1)]
+    if knees is None and height >= 4:
+        knees = (max(1, round(height * 0.42)), max(1, round(height * 0.5)))
+    for (tag, x, z, front, side), phase in zip(names, phases):
         cells = box(x, 0, z, width, height, width)
-        parts.append(Part(name, "leg", (x + width / 2, height, z + width / 2), groups_fn(cells),
-                          phase=phase, side=side, front=front, axis=axis))
+        groups = groups_fn(cells)
+        hip = (x + width / 2, height, z + width / 2)
+        if not knees:
+            parts.append(Part("leg_" + tag, "leg", hip, groups, phase=phase, side=side, front=front, axis=axis))
+            continue
+        k = knees[0] if front else knees[1]
+        upper = {g: {c for c in cs if c[1] >= k} for g, cs in groups.items()}
+        lower = {g: {c for c in cs if c[1] < k} for g, cs in groups.items()}
+        parts.append(Part("leg_" + tag, "leg", hip, upper, phase=phase, side=side, front=front, axis=axis))
+        parts.append(Part("shin_" + tag, "shin", (x + width / 2, k, z + width / 2), lower, parent="leg_" + tag,
+                          side=side, front=front))
     return parts
 
 
@@ -248,6 +265,32 @@ def zebra():
     return 0.7, parts, {"white": "#ecebe6", "stripes": "#1c1a1a", "eyes": "#0c0a0a"}, "walk"
 
 
+def horse():
+    LH, BH = 11, 6
+    body = box(-1, LH, -4, 2, BH, 8) | box(-1, LH + BH, 1, 2, 1, 2)          # withers over the shoulders
+    belly = set()
+    neck = box(-1, LH + 3, 4, 2, 6, 2) | box(-1, LH + 8, 5, 2, 3, 1)
+    mane = {(x, y, z) for (x, y, z) in neck if (z == 4 and y >= LH + 6) or (z == 5 and y >= LH + 10)}
+    head = box(-1, LH + 9, 6, 2, 3, 3) | box(-1, LH + 9, 9, 2, 2, 1)
+    eyes = {(-1, LH + 11, 7), (0, LH + 11, 7)}
+    ears = {(-1, LH + 12, 6), (0, LH + 12, 6)}
+    blaze = {(-1, LH + 11, 8), (0, LH + 11, 8), (-1, LH + 10, 9), (0, LH + 10, 9)}
+    muzzle = {(-1, LH + 9, 9), (0, LH + 9, 9)}
+    forelock = {(-1, LH + 12, 7), (0, LH + 12, 7)}
+    tail = box(-1, LH + 1, -5, 2, 5, 1) | box(-1, LH - 2, -6, 2, 4, 1)
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"coat": body - belly}, parent=None),
+        Part("neck", "neck", (0, LH + 4, 4.5), {"coat": neck - mane, "dark": mane}),
+        Part("head", "head", (0, LH + 10, 6.5), {"coat": head - eyes - blaze - muzzle | ears, "white": blaze,
+                                                  "dark": muzzle | forelock, "eyes": eyes}, parent="neck"),
+        Part("tail", "tail", (0, LH + 5, -4), {"dark": tail}),
+    ]
+    # Bay: a brown coat with black legs, mane and tail.
+    parts += leg_set((-1, 0), (3, -4), LH, 1, 3,
+                     lambda c: {"coat": {x for x in c if x[1] >= 4}, "dark": {x for x in c if x[1] < 4}}, TROT)
+    return 0.75, parts, {"coat": "#8a5532", "dark": "#231a16", "white": "#efe9e0", "eyes": "#0c0a0a"}, "walk"
+
+
 def giraffe():
     LH, BH = 16, 7
     body = box(-1, LH, -3, 2, BH, 7) | box(-1, LH + BH, 1, 2, 2, 3)
@@ -364,7 +407,7 @@ def spider():
 
 
 ANIMALS = {"rabbit": rabbit, "fox": fox, "deer": deer, "boar": boar, "wolf": wolf, "bear": bear, "zebra": zebra,
-           "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider}
+           "horse": horse, "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider}
 
 
 # ---------------------------------------------------------------- meshing
