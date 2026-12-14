@@ -1,0 +1,302 @@
+{
+ "format": "polybrick.constellations",
+ "version": 1,
+ "comment": "Written by build_sky.py. dir: the middle of each constellation, in the sky's equatorial axes.",
+ "constellations": [
+  {
+   "name": "Orion",
+   "dir": [
+    0.1052,
+    0.0052,
+    -0.9944
+   ],
+   "stars": [
+    "Betelgeuse",
+    "Rigel",
+    "Bellatrix",
+    "Mintaka",
+    "Alnilam",
+    "Alnitak",
+    "Saiph",
+    "Meissa"
+   ],
+   "brightest": "Rigel"
+  },
+  {
+   "name": "The Plough",
+   "dir": [
+    -0.5487,
+    0.834,
+    0.0576
+   ],
+   "stars": [
+    "Dubhe",
+    "Merak",
+    "Phecda",
+    "Megrez",
+    "Alioth",
+    "Mizar",
+    "Alkaid"
+   ],
+   "brightest": "Dubhe"
+  },
+  {
+   "name": "The Little Bear",
+   "dir": [
+    -0.0957,
+    0.9849,
+    0.1445
+   ],
+   "stars": [
+    "Polaris",
+    "Yildun",
+    "Epsilon",
+    "Zeta",
+    "Kochab",
+    "Pherkad",
+    "Eta"
+   ],
+   "brightest": "Polaris"
+  },
+  {
+   "name": "Cassiopeia",
+   "dir": [
+    0.4779,
+    0.8692,
+    -0.127
+   ],
+   "stars": [
+    "Caph",
+    "Schedar",
+    "Navi",
+    "Ruchbah",
+    "Segin"
+   ],
+   "brightest": "Schedar"
+  },
+  {
+   "name": "The Swan",
+   "dir": [
+    0.4255,
+    0.6263,
+    0.6532
+   ],
+   "stars": [
+    "Deneb",
+    "Sadr",
+    "Gienah",
+    "Fawaris",
+    "Albireo"
+   ],
+   "brightest": "Deneb"
+  },
+  {
+   "name": "The Lyre",
+   "dir": [
+    0.1728,
+    0.5861,
+    0.7916
+   ],
+   "stars": [
+    "Vega",
+    "Sheliak",
+    "Sulafat",
+    "Delta",
+    "Zeta"
+   ],
+   "brightest": "Vega"
+  },
+  {
+   "name": "The Eagle",
+   "dir": [
+    0.4424,
+    0.1361,
+    0.8864
+   ],
+   "stars": [
+    "Altair",
+    "Tarazed",
+    "Alshain",
+    "Okab",
+    "Theta"
+   ],
+   "brightest": "Altair"
+  },
+  {
+   "name": "The Lion",
+   "dir": [
+    -0.8869,
+    0.3182,
+    -0.3349
+   ],
+   "stars": [
+    "Regulus",
+    "Denebola",
+    "Algieba",
+    "Zosma",
+    "Chertan",
+    "Adhafera",
+    "Rasalas",
+    "Eta"
+   ],
+   "brightest": "Regulus"
+  },
+  {
+   "name": "The Scorpion",
+   "dir": [
+    -0.245,
+    -0.5579,
+    0.7929
+   ],
+   "stars": [
+    "Antares",
+    "Dschubba",
+    "Acrab",
+    "Pi",
+    "Sigma",
+    "Tau",
+    "Larawag",
+    "Mu",
+    "Zeta",
+    "Eta",
+    "Sargas",
+    "Iota",
+    "Girtab",
+    "Shaula",
+    "Lesath"
+   ],
+   "brightest": "Antares"
+  },
+  {
+   "name": "The Bull",
+   "dir": [
+    0.3204,
+    0.3241,
+    -0.8901
+   ],
+   "stars": [
+    "Aldebaran",
+    "Elnath",
+    "Tianguan",
+    "Ain",
+    "Prima Hyadum",
+    "Secunda Hyadum",
+    "Lambda"
+   ],
+   "brightest": "Aldebaran"
+  },
+  {
+   "name": "The Seven Sisters",
+   "dir": [
+    0.5009,
+    0.4095,
+    -0.7625
+   ],
+   "stars": [
+    "Alcyone",
+    "Atlas",
+    "Electra",
+    "Maia",
+    "Merope",
+    "Taygeta",
+    "Pleione"
+   ],
+   "brightest": "Alcyone"
+  },
+  {
+   "name": "The Twins",
+   "dir": [
+    -0.2484,
+    0.415,
+    -0.8753
+   ],
+   "stars": [
+    "Castor",
+    "Pollux",
+    "Alhena",
+    "Mebsuta",
+    "Tejat",
+    "Wasat"
+   ],
+   "brightest": "Pollux"
+  },
+  {
+   "name": "The Great Dog",
+   "dir": [
+    -0.2176,
+    -0.4061,
+    -0.8876
+   ],
+   "stars": [
+    "Sirius",
+    "Mirzam",
+    "Wezen",
+    "Adhara",
+    "Aludra"
+   ],
+   "brightest": "Sirius"
+  },
+  {
+   "name": "The Little Dog",
+   "dir": [
+    -0.3933,
+    0.1177,
+    -0.9119
+   ],
+   "stars": [
+    "Procyon",
+    "Gomeisa"
+   ],
+   "brightest": "Procyon"
+  },
+  {
+   "name": "The Herdsman",
+   "dir": [
+    -0.6761,
+    0.4943,
+    0.5465
+   ],
+   "stars": [
+    "Arcturus",
+    "Izar",
+    "Muphrid",
+    "Seginus",
+    "Nekkar",
+    "Delta"
+   ],
+   "brightest": "Arcturus"
+  },
+  {
+   "name": "The Southern Cross",
+   "dir": [
+    -0.5002,
+    -0.8634,
+    0.0662
+   ],
+   "stars": [
+    "Acrux",
+    "Mimosa",
+    "Gacrux",
+    "Imai"
+   ],
+   "brightest": "Acrux"
+  },
+  {
+   "name": "Pegasus",
+   "dir": [
+    0.9243,
+    0.3167,
+    0.2129
+   ],
+   "stars": [
+    "Markab",
+    "Scheat",
+    "Algenib",
+    "Alpheratz",
+    "Enif",
+    "Homam"
+   ],
+   "brightest": "Alpheratz"
+  }
+ ]
+}
