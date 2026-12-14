@@ -27,7 +27,7 @@ const char* const kDamage[] = {"blunt", "cut", "pierce", "bite", "claw", "sting"
 const char* const kStyles[] = {"bite", "swipe", "kick", "gore", "sting"};
 const char* const kTraits[] = {"herd",  "pack",  "sentinel", "freeze", "zigzag", "pounce", "charge",
                                "rear",  "trumpet", "stalk",  "burrow", "ambush", "venom",  "browse_tall",
-                               "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young"};
+                               "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young", "hibernate"};
 
 void rgb(const json::Value& v, std::uint8_t out[3]) {
   if (!v.isArray() || v.size() != 3) return;

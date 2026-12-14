@@ -26,6 +26,7 @@ their release order.
 | World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
+| Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -484,6 +485,8 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   and `safeRadius`) enemies never spawn, can't step in (`canStand`; one already inside may only step outwards), don't
   sense you while you're inside, give up a chase when you get in, and walk out if they find themselves inside.
   Neutrals come and go as usual. Scripted runs that place animals in front of you (`--animals`) turn it off.
+- **Hibernation (0.12.0):** species with the `hibernate` trait (the bear) sleep through the winter
+  (`Clock::season`), and hear a third as well as when sleeping normally.
 - **Night (0.11.0):** schedules follow the real sun (`Clock::sunHeight`, `sunNoon`, filled by `SurvivalWorld::clock`):
   day animals are up from just before sunrise to just after sunset, so winter's long nights keep the night animals out
   longer; twilight animals rest only in the middle of the day. After dark each region near you also gets its night's
@@ -588,6 +591,31 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   it is full and high. Look up at a constellation at night and its lines show and its name appears under the
   crosshair. The HUD reads "Day 5 of Spring, year 1" and, once the sun is down, the moon's phase. Scripted runs can go
   to a day with `--day N`.
+
+**Seasons (built, 0.12.0; `world/Climate`).**
+- Each biome has a seasonal swing (`seasonalSwing`: taiga ±16 °C, tundra 14, arctic 12, temperate forest and
+  grasslands 11, mountains 10, desert, badlands and swamp 8, volcanic 5, ocean 4, savannah 3, jungle and tropical coast
+  2). `seasonCurve` peaks a quarter of a season after the longest day and bottoms out a quarter of a season after the
+  shortest; `SurvivalWorld::airTemperature` adds `seasonalOffset` to the column's yearly mean, so the new world's first
+  days of spring are a little cooler than the year's average.
+- **Snow** is a pure function of a column and the day (`snowChance`, `snowy`): it lies when the day's mean is -2 °C or
+  colder, not at +1 °C or warmer, and in patches in between (rolled on a 4-cell grid). `meshChunk` takes the day
+  (`Calendar::dayFraction`) and turns the top face of each column's uppermost run to `Mat::Snow` where it lies. Each
+  chunk mesh keeps the range of its columns' means and swings (`ChunkClimate`); when the day changes,
+  `TerrainRenderer` re-builds in the background only the chunks where `sameSnow` says the snow could have come or gone,
+  nearest first and after missing and edited chunks.
+- **Leaves and fruit:** a feature's `foliage` is evergreen, deciduous or withers, and its `leaves: true` model is the
+  part that changes. `leafStage` gives today's `LeafStage` from the season and the day's mean where it stands:
+  deciduous leaves bud in a cool spring, turn (each tree its own gold, orange, red or brown, from its id) and fall as
+  autumn cools, and are gone through a cold winter; grass, reeds and bushes wither brown in the cold, and in the
+  savannah's dry autumn and winter. Models and drops with `seasons` only show and drop then (berries in summer and
+  autumn, nuts in autumn, wild grain in summer and autumn, mushrooms in spring and autumn); jungle and tropical coast
+  (`tropical`) have everything all year. `SurvivalWorld::seasonLook` sets `Feature::leaves` and `inSeason` in
+  `standingFeatures` and `findFeature`; the client re-looks its loaded features over a few frames each new day, and
+  `NatureRenderer` colours or hides the models (the merged batches' signature includes the look).
+- **Hibernation:** the `hibernate` trait (bears) keeps an animal asleep all winter (`Clock::season`), hearing a
+  third as well as a sleeping one normally does.
+- Frozen water and ice come with the ice house in 0.13.
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

@@ -101,9 +101,29 @@ bool FeatureLibrary::load(const std::string& path, std::string& errors) {
       ok = false;
       continue;
     }
+    auto seasons = [&](json::Value v, std::uint8_t& out) {
+      if (!v.isArray()) return;
+      out = 0;
+      static const char* const kNames[4] = {"spring", "summer", "autumn", "winter"};
+      for (json::Value n : v.items()) {
+        const std::string name(n.asString());
+        bool known = false;
+        for (int i = 0; i < 4; ++i)
+          if (name == kNames[i]) {
+            out |= std::uint8_t(1 << i);
+            known = true;
+          }
+        if (!known) {
+          errors += path + ": feature " + d.id + " names an unknown season '" + name + "'\n";
+          ok = false;
+        }
+      }
+    };
     for (json::Value m : f.get("models").items()) {
       FeatureModel fm;
       fm.mesh = m.str("mesh");
+      fm.leaves = m.get("leaves").asBool(false);
+      seasons(m.get("seasons"), fm.seasons);
       std::int64_t c[3] = {200, 200, 200};
       m.get("color").ints(c, 3);
       fm.r = std::uint8_t(c[0]);
@@ -116,6 +136,15 @@ bool FeatureLibrary::load(const std::string& path, std::string& errors) {
     d.radius = float(f.number("radius", 0.3));
     d.height = float(f.number("height", 1));
     d.onWater = f.get("onWater").asBool(false);
+    {
+      const std::string fol = f.str("foliage", "evergreen");
+      if (fol == "deciduous") d.foliage = Foliage::Deciduous;
+      else if (fol == "withers") d.foliage = Foliage::Withers;
+      else if (fol != "evergreen") {
+        errors += path + ": feature " + d.id + " has unknown foliage '" + fol + "'\n";
+        ok = false;
+      }
+    }
     json::Value dens = f.get("density");
     for (int b = 0; b < kBiomeCount; ++b) d.density[b] = float(dens.number(kBiomeIds[b], 0));
     for (const std::string& key : dens.keys()) {
@@ -136,6 +165,7 @@ bool FeatureLibrary::load(const std::string& path, std::string& errors) {
       fd.item = dr.str("item");
       fd.min = int(dr.integer("min", 1));
       fd.max = int(dr.integer("max", fd.min));
+      seasons(dr.get("seasons"), fd.seasons);
       d.drops.push_back(fd);
     }
     if (find(d.id) >= 0) {

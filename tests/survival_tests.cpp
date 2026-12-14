@@ -10,6 +10,7 @@
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
 #include "survival/SurvivalWorld.hpp"
+#include "world/Climate.hpp"
 
 using namespace pb;
 using namespace pb::survival;
@@ -1682,6 +1683,69 @@ static void testSkyAndCalendar() {
   CHECK(back.seasonDays == 6 && back.dayMinutes == 20);
 }
 
+// The seasons in a world: warmer summers, colder winters, leaves that turn and fall, berries only in season.
+static void testSeasons() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  const double ds = w.daySeconds();
+  // A temperate spot with a berry bush and a broadleaf tree.
+  world::Feature bush, tree;
+  bool haveBush = false, haveTree = false;
+  const std::int64_t half = std::int64_t(info.gen.sizeKm * 500 / world::kCellM);
+  std::vector<world::Feature> fs;
+  for (std::int64_t z = -half / 2; z < half / 2 && !(haveBush && haveTree); z += 211)
+    for (std::int64_t x = -half / 2; x < half / 2 && !(haveBush && haveTree); x += 173) {
+      const world::Column c = w.terrain().column(x, z);
+      if (c.biome != world::Biome::TemperateForest || c.temperature > 13) continue;
+      fs.clear();
+      w.standingFeatures(floorDiv(x, world::kChunkCells), floorDiv(z, world::kChunkCells), fs);
+      for (const world::Feature& f : fs) {
+        const std::string& id = g_features.def(f.def).id;
+        if (id == "berry_bush" && !haveBush) bush = f, haveBush = true;
+        if (id == "tree_broadleaf" && !haveTree) tree = f, haveTree = true;
+      }
+    }
+  CHECK(haveBush && haveTree);
+  if (!haveBush || !haveTree) return;
+  const DVec3 spot{tree.x, tree.y, tree.z};
+  auto at = [&](double day) { w.setTime(day * ds); };
+  at(15.5);  // midsummer noon (12-day seasons)
+  const float summer = w.airTemperature(spot);
+  world::Feature t = tree;
+  w.seasonLook(t);
+  CHECK(t.leaves == world::LeafStage::Green && t.inSeason == world::kSummerBit);
+  at(39.5);  // midwinter noon
+  const float winter = w.airTemperature(spot);
+  w.seasonLook(t);
+  std::printf("  temperate: %.1f C at midsummer noon, %.1f C at midwinter noon; winter leaves %d\n", summer, winter,
+              int(t.leaves));
+  CHECK(summer - winter > 15);
+  CHECK(t.leaves == world::LeafStage::Bare && t.inSeason == world::kWinterBit);
+  at(30.5);  // autumn
+  w.seasonLook(t);
+  CHECK(t.leaves != world::LeafStage::Green && t.leaves != world::LeafStage::Budding);
+  // The loaded list carries today's look too.
+  fs.clear();
+  w.standingFeatures(floorDiv(std::int64_t(std::floor(tree.x / world::kCellM)), world::kChunkCells),
+                     floorDiv(std::int64_t(std::floor(tree.z / world::kCellM)), world::kChunkCells), fs);
+  for (const world::Feature& f : fs)
+    if (f.id == tree.id) CHECK(f.leaves == t.leaves && f.inSeason == world::kAutumnBit);
+  // No berries in winter; berries in summer.
+  const ItemIndex berries = g_rules.findItem("pb:berries");
+  auto pick = [&](double day) {
+    at(day);
+    w.player().pos = {bush.x + 0.8, bush.y, bush.z};
+    const int before = w.player().inv.count(berries);
+    const Result r = w.harvest(bush.id);
+    CHECK(r.ok);
+    return w.player().inv.count(berries) - before;
+  };
+  CHECK(pick(40.5) == 0);
+  CHECK(pick(50 + 16.5) >= 2);  // the next summer, long after it grew back
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1705,5 +1769,6 @@ int main() {
   testGear();
   testSafeSpawn();
   testSkyAndCalendar();
+  testSeasons();
   return testResult();
 }

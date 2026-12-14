@@ -47,7 +47,11 @@ class NatureRenderer {
   struct Model {
     int mesh = -1;
     foundry::compat::Color color{255, 255, 255, 255};
+    bool leaves = false;                       // changes colour (or falls) with the seasons
+    std::uint8_t seasons = world::kAllSeasons;  // only there in these (berries)
   };
+  // A model's colour on a feature today; false if it isn't there (fallen leaves, berries out of season).
+  bool look(const world::FeatureDef& d, const Model& m, const world::Feature& f, foundry::compat::Color& c) const;
   // One colour group's mesh at each level of detail (0 near, 1 middle, 2 far), on the GPU, and the middle and far
   // versions also on the CPU, for merging.
   struct Lods {
@@ -65,7 +69,7 @@ class NatureRenderer {
   };
   int meshFor(const std::string& rel, const std::string& root, std::string& errors);
   void drawModels(BrickRenderer& r, const std::vector<Model>& ms, foundry::compat::Matrix t, int lod, float alpha,
-                  float tint, foundry::compat::Color tintColor);
+                  float tint, foundry::compat::Color tintColor, const world::Feature* f = nullptr);
   void build(Batch& b, const std::vector<world::Feature>& list, int lod, float chunkDistance, const Ranges& ranges);
   static void freeBatch(Batch& b);
 

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PolyBrick VERSION 0.11.0 LANGUAGES CXX)
+project(PolyBrick VERSION 0.12.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -36,7 +36,8 @@ add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
 target_link_libraries(pb_net PUBLIC pb_core)
 
 # pb_world: world generation and terrain (the ground of survival worlds). No rendering.
-add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Topo.cpp src/world/Terrain.cpp src/world/TerrainMesher.cpp)
+add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Topo.cpp src/world/Terrain.cpp src/world/TerrainMesher.cpp
+  src/world/Climate.cpp)
 target_link_libraries(pb_world PUBLIC pb_core)
 
 # pb_life: wildlife (species, behaviour, spawning, fights). No rendering.

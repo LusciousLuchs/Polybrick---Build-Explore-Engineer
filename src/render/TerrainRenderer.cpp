@@ -127,7 +127,7 @@ void TerrainRenderer::worker() {
       ++busy_;
     }
     world::ChunkMesh m;
-    world::meshChunk(*terrain_, job.cx, job.cz, job.lod, job.edits, m);
+    world::meshChunk(*terrain_, job.cx, job.cz, job.lod, job.edits, m, job.snowYear);
     m.version = job.version;
     {
       std::lock_guard<std::mutex> l(mu_);
@@ -143,6 +143,8 @@ void TerrainRenderer::upload(world::ChunkMesh& m) {
   c.version = m.version;
   c.minY = m.minY;
   c.maxY = m.maxY;
+  c.snowYear = m.snowYear;
+  c.climate = m.climate;
   world::MeshArrays& a = m.mesh;
   if (!a.empty()) {
     Mesh g{};
@@ -181,7 +183,7 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
     }
     const std::uint64_t key = world::chunkKey(m.cx, m.cz);
     auto s = scheduled_.find(key);
-    if (s != scheduled_.end() && s->second == std::make_pair(m.lod, m.version)) scheduled_.erase(s);
+    if (s != scheduled_.end() && s->second == std::make_tuple(m.lod, m.version, m.snowYear)) scheduled_.erase(s);
     upload(m);
     if (std::chrono::steady_clock::now() - t0 > std::chrono::milliseconds(4)) break;
   }
@@ -200,12 +202,25 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
       const std::uint32_t ver = terrain_->chunkVersion(cx, cz);
       const std::uint64_t key = world::chunkKey(cx, cz);
       auto have = chunks_.find(key);
-      if (have != chunks_.end() && have->second.lod == lod && have->second.version == ver) continue;
+      bool snowOnly = false;
+      if (have != chunks_.end() && have->second.lod == lod && have->second.version == ver) {
+        GpuChunk& g = have->second;
+        if (g.snowYear == snowYear_) continue;
+        // A new day: only chunks where the snow could have come or gone are built again.
+        if (g.climate.sameSnow(g.snowYear, snowYear_)) {
+          g.snowYear = snowYear_;
+          continue;
+        }
+        snowOnly = true;
+      }
       auto sch = scheduled_.find(key);
-      if (sch != scheduled_.end() && sch->second == std::make_pair(lod, ver)) continue;
-      // Missing chunks first, then edited ones, then detail changes.
-      const float pri = d + (have == chunks_.end() ? 0.0f : (have->second.version != ver ? 20.0f : 400.0f));
-      want.push_back({cx, cz, lod, ver, pri, {}});
+      if (sch != scheduled_.end() && sch->second == std::make_tuple(lod, ver, snowYear_)) continue;
+      // Missing chunks first, then edited ones, then the day's snow, then detail changes.
+      const float pri = d + (have == chunks_.end() ? 0.0f
+                             : have->second.version != ver ? 20.0f
+                             : snowOnly                    ? 250.0f
+                                                           : 400.0f);
+      want.push_back({cx, cz, lod, ver, pri, {}, snowYear_});
     }
   if (!want.empty()) {
     std::sort(want.begin(), want.end(), [](const Job& a, const Job& b) { return a.priority < b.priority; });
@@ -215,7 +230,7 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
     for (std::size_t i = 0; i < want.size() && i < room; ++i) {
       Job& j = want[i];
       if (j.lod == 0) j.edits = world::snapshotEdits(*terrain_, j.cx, j.cz);
-      scheduled_[world::chunkKey(j.cx, j.cz)] = {j.lod, j.version};
+      scheduled_[world::chunkKey(j.cx, j.cz)] = {j.lod, j.version, j.snowYear};
       jobs_.push_back(std::move(j));
     }
   }

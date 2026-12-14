@@ -146,6 +146,10 @@ class SurvivalWorld {
   SkyState sky() const;                               // sun, moon and stars now
   Calendar calendar() const;                          // year, season and day
   life::Clock clock() const;                          // the time, for pb_life
+  double snowYear() const { return calendar().dayFraction; }  // the day whose snow lies (world/Climate.hpp)
+  // A feature's look today (leaves, fruit) from the season and the climate where it stands.
+  void seasonLook(world::Feature& f) const;
+  void seasonLook(world::Feature& f, const world::Column& col) const;
   float airTemperature(DVec3 posM) const;
   float fireWarmth(DVec3 posM) const;                 // from lit stations nearby
 

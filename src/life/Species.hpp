@@ -81,6 +81,7 @@ enum Trait : std::uint32_t {
   kCurious = 1u << 17,   // follows people at a distance
   kRoar = 1u << 18,      // roars to claim its ground
   kGuardYoung = 1u << 19,// the whole group defends its young
+  kHibernate = 1u << 20, // sleeps through the winter, hard to wake
 };
 bool traitFromId(const std::string& id, Trait& out);
 const char* traitId(Trait t);

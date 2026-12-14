@@ -81,13 +81,24 @@ struct Column {
 
 // ---- Natural features (trees, bushes, rocks, ores) -------------------------------------------------------------------
 
+// Seasons as bits, for what's only there some of the year (fruit, nuts, leaves to gather).
+inline constexpr std::uint8_t kSpringBit = 1, kSummerBit = 2, kAutumnBit = 4, kWinterBit = 8, kAllSeasons = 15;
+// How a plant's leaves change through the year: evergreens don't; deciduous leaves turn and fall; grass and bushes
+// wither brown in the cold.
+enum class Foliage : std::uint8_t { Evergreen, Deciduous, Withers };
+// How a feature's leaves look today. Bare: a deciduous plant has none; a withering one is brown.
+enum class LeafStage : std::uint8_t { Green, Budding, Turning, Autumn, Bare };
+
 struct FeatureModel {
   std::string mesh;               // OBJ, relative to the game root
   std::uint8_t r = 255, g = 255, b = 255;
+  bool leaves = false;            // changes with the seasons (Foliage)
+  std::uint8_t seasons = kAllSeasons;  // only shown in these (berries)
 };
 struct FeatureDrop {
   std::string item;
   int min = 1, max = 1;
+  std::uint8_t seasons = kAllSeasons;  // only given in these
 };
 struct FeatureDef {
   std::string id, name;
@@ -96,6 +107,7 @@ struct FeatureDef {
   float radius = 0.3f;                // metres: the solid trunk or body, for walking into it
   float height = 1.0f;                // metres
   std::array<float, kBiomeCount> density{};  // per 100 square metres, by biome
+  Foliage foliage = Foliage::Evergreen;
   bool onWater = false;               // may stand in shallow water
   bool mineral = false;               // scaled by resource abundance instead of vegetation
   // Harvesting (pb_survival reads the item ids)
@@ -126,6 +138,9 @@ struct Feature {
   double x = 0, y = 0, z = 0;         // metres: where it stands (y = the ground under it)
   float yaw = 0;                      // radians
   float scale = 1;
+  // Today's look, set by the survival world from the season and the climate where it stands.
+  LeafStage leaves = LeafStage::Green;
+  std::uint8_t inSeason = kAllSeasons;  // the season bit now (all of them where there are no seasons)
 };
 
 // ---- The generator ----------------------------------------------------------------------------------------------

@@ -50,7 +50,8 @@ These already exist:
 - **The sun follows the year.** Its height swings ±23° over the year: summer days are longer and the sun stands
   higher, winter days are short, and winter nights (when monsters are out) are long.
   - At the world's 40° N, daylight runs from about 9 to 15 hours of the 24.
-  - The warmest day comes half a season after the longest day, as on Earth.
+  - The warmest day comes a quarter of a season after the longest day, and the coldest a quarter of a season after the
+    shortest, as on Earth.
 - **Climate by biome.** Air temperature becomes the yearly mean, plus a seasonal swing, plus the day-night swing:
 
   | Biome | Seasons | Swing (±°C) | What winter is like |
@@ -459,8 +460,8 @@ something sooner.
 | Version | Contents |
 |---|---|
 | 0.11 Sky and calendar (built) | Sun, moon and stars drawn in the sky; moon phases; constellations; 20-minute days; the calendar on the HUD with a Season length setting; long summer days and long winter nights; more spiders and scorpions out at night |
-| 0.12 Seasons | Seasonal temperature by biome; snow; autumn colours and bare trees; frozen water you can walk on and cut ice from; wild plants by season; bears sleep through winter |
-| 0.13 Spoilage and preserving | Freshness on food; crates, chests, jars, barrels; cellars; ice houses and iceboxes; salt (flats, pans), salting, drying racks and jerky, pemmican, sauerkraut; rot and compost; food poisoning; the spoilage setting |
+| 0.12 Seasons (built) | Seasonal temperature by biome; snow; autumn colours and bare trees; the savannah's dry season; wild plants by season; bears sleep through winter |
+| 0.13 Spoilage and preserving | Frozen water you can walk on and cut ice from; freshness on food; crates, chests, jars, barrels; cellars; ice houses and iceboxes; salt (flats, pans), salting, drying racks and jerky, pemmican, sauerkraut; rot and compost; food poisoning; the spoilage setting |
 | 0.14 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; sickle, threshing, quern, flour, bread oven |
 | 0.15 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
 | 0.16 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
@@ -490,3 +491,6 @@ something sooner.
 4. **Feral livestock:** should cows, pigs, sheep, goats and llamas also live wild, as proposed, or only come from
    villages?
 5. **Crime:** should taking a villager's crops or animals count as theft (guards, reputation)?
+6. **Where new worlds start:** every new world starts on the savannah near the warm middle of the map, where the
+   seasons are only wet and dry. Should new worlds start in temperate land instead, where the four seasons (and
+   winter) are felt from the first year?

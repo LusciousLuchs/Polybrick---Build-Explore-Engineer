@@ -120,6 +120,8 @@ struct Clock {
   // day as if the sun stood overhead at noon on an even day.
   float sunHeight = -2;
   float sunNoon = 0;
+  std::uint8_t season = 255;      // 0 spring .. 3 winter (survival::Season); 255: not known
+  bool winter() const { return season == 3; }
   float sun() const;
   float noon() const { return sunNoon > 0 ? sunNoon : 1.0f; }
   bool daylight() const { return sun() > -0.08f; }  // up and about by day: from just before sunrise to just after sunset

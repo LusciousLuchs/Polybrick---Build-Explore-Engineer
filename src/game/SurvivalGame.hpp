@@ -174,6 +174,8 @@ class SurvivalGame {
   // Features near the player, by chunk
   std::unordered_map<std::uint64_t, std::vector<world::Feature>> featureCache_;
   float featureRefresh_ = 0;
+  int lookDay_ = -1;                       // the day the loaded features' leaves and fruit are for
+  std::vector<std::uint64_t> lookQueue_;   // chunks still to catch up with a new day
 
   // Aim and work
   Target target_;

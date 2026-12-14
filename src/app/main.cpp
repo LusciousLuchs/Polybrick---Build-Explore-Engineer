@@ -6,6 +6,7 @@
 //   --survival NAME     go straight into the survival world NAME (made if it doesn't exist)
 //   --worlds DIR        keep survival worlds here             --seed N, --difficulty relaxed|normal|demanding
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
+//   --at X,Z            (survival) stand on the ground here, in metres
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit and a lit campfire
 //   --station           open the nearest workstation's window
@@ -210,7 +211,7 @@ int main(int argc, char** argv) {
   int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
-  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
+  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, atXZ[2] = {0, 0}, stand[6] = {0, 0, 0, 0, 0, 0};
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem;
@@ -221,6 +222,7 @@ int main(int argc, char** argv) {
   int slot = -1;
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
+  bool hasAt = false;
   std::string settingsPage, controlsSearch;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
@@ -243,6 +245,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--difficulty")) difficulty = next();
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--day")) dayArg = float(std::atof(next()));
+    else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%f,%f", &atXZ[0], &atXZ[1]) == 2;
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
@@ -463,6 +466,12 @@ int main(int argc, char** argv) {
     if (pose >= 0) {
       game->world().freezeLife = true;
       game->setPoseOverride(pose);
+    }
+    if (hasAt) {
+      // Scripted runs: stand on the ground at this spot (metres).
+      pb::survival::Player& pl = game->world().player();
+      const std::int64_t gx = std::int64_t(std::floor(atXZ[0] / pb::world::kCellM)), gz = std::int64_t(std::floor(atXZ[1] / pb::world::kCellM));
+      pl.pos = {atXZ[0], std::max(0, int(game->world().terrain().surfaceY(gx, gz))) * pb::kPlateM, atXZ[1]};
     }
     if (dayArg >= 1) game->world().setTime((std::floor(dayArg) - 1 + game->world().timeOfDay()) * game->world().daySeconds());
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);

@@ -27,6 +27,7 @@ struct Calendar {
   int dayOfSeason = 1;       // 1..seasonDays
   int seasonDays = 12;
   double yearFraction = 0;   // 0 at the spring equinox, 0.25 at midsummer, ...
+  double dayFraction = 0;    // the same at the middle of today: steady all day, for what changes daily (snow)
 };
 
 struct SkyState {

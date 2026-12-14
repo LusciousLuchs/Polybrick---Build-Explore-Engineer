@@ -24,12 +24,24 @@ struct MeshArrays {
   std::size_t triangles() const { return pos.size() / 9; }
 };
 
+// The range of a chunk's yearly mean temperatures and seasonal swings, so the renderer can tell whether another day's
+// snow could look different there.
+struct ChunkClimate {
+  float tMin = 0, tMax = 0, swingMin = 0, swingMax = 0;
+  bool snowPossible(double yearFraction) const;    // could snow lie anywhere in it that day?
+  bool snowEverywhere(double yearFraction) const;  // does it lie on every dry column that day?
+  // Would the chunk look the same with the snow of day a as of day b (fractions of the year; -1 for no snow)?
+  bool sameSnow(double a, double b) const;
+};
+
 struct ChunkMesh {
   std::int64_t cx = 0, cz = 0;
   int lod = 0;
   std::uint32_t version = 0;
   MeshArrays mesh;
   float minY = 0, maxY = 0;           // metres, for culling
+  double snowYear = -1;                // the fraction of the year its snow is for (-1: none)
+  ChunkClimate climate;
   std::size_t triangles() const;
 };
 
@@ -40,6 +52,8 @@ struct EditSnapshot {
 };
 EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz);
 
-void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out);
+// snowYear: the fraction of the year to lay snow for (world/Climate.hpp); -1 for none.
+void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out,
+               double snowYear = -1);
 
 }  // namespace pb::world

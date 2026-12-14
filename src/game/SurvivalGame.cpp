@@ -319,6 +319,27 @@ void SurvivalGame::updateFeatures() {
     if (std::llabs(cx - ccx) > R + 2 || std::llabs(cz - ccz) > R + 2) it = featureCache_.erase(it);
     else ++it;
   }
+  // A new day: the leaves and fruit of what's already loaded catch up, a few chunks a frame, nearest last (so the
+  // ones about you change first: the queue is taken from the back).
+  const int today = world_->calendar().day;
+  if (today != lookDay_) {
+    lookDay_ = today;
+    lookQueue_.clear();
+    for (auto& [key, list] : featureCache_) lookQueue_.push_back(key);
+    std::sort(lookQueue_.begin(), lookQueue_.end(), [&](std::uint64_t a, std::uint64_t b) {
+      auto d = [&](std::uint64_t k) {
+        const std::int64_t cx = std::int32_t(std::uint32_t(k >> 32)), cz = std::int32_t(std::uint32_t(k));
+        return std::max(std::llabs(cx - ccx), std::llabs(cz - ccz));
+      };
+      return d(a) > d(b);
+    });
+  }
+  for (int n = 0; n < 16 && !lookQueue_.empty(); ++n) {
+    auto it = featureCache_.find(lookQueue_.back());
+    lookQueue_.pop_back();
+    if (it != featureCache_.end())
+      for (world::Feature& f : it->second) world_->seasonLook(f);
+  }
 }
 
 // ---- Aim ---------------------------------------------------------------------------------------------------------------
@@ -758,6 +779,7 @@ void SurvivalGame::update(float dt) {
   while (!messages_.empty() && messages_.front().age > settings_.messageSeconds) messages_.pop_front();
 
   const Camera3D cam = camera();
+  terrain_.setSnowYear(world_->snowYear());
   terrain_.update(cam.position, settings_.terrainDistance);
   // Keep only the generated ground within the render distance (or where animals still roam, if that's further) in
   // memory, so exploring a big world doesn't keep every chunk you've passed.

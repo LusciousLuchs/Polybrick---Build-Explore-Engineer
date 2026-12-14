@@ -1,15 +1,16 @@
 {
-  "comment": "Natural features scattered by world generation. density: expected count per 100 square metres, per biome id. Meshes come from art/nature (build_nature.py); each model is one colour group of the feature. harvest.tool: hand, axe, pick or shovel; tier 0 stone age, 1 copper, 2 bronze. Drops name items in data/survival/items.json.",
+  "comment": "Natural features scattered by world generation. density: expected count per 100 square metres, per biome id. Meshes come from art/nature (build_nature.py); each model is one colour group of the feature. harvest.tool: hand, axe, pick or shovel; tier 0 stone age, 1 copper, 2 bronze. Drops name items in data/survival/items.json. foliage: evergreen (the default), deciduous (leaves bud, turn and fall with the seasons) or withers (browns in the cold); a model with leaves: true is the part that changes. seasons on a model or a drop: it's only there in those seasons (spring, summer, autumn, winter), except in the tropics, where everything is in season all year.",
   "features": [
     {
-      "id": "tree_broadleaf", "name": "Broadleaf tree",
+      "id": "tree_broadleaf", "name": "Broadleaf tree", "foliage": "deciduous",
       "models": [{"mesh": "art/nature/models/tree_broadleaf_trunk.obj", "color": [112, 78, 52]},
-                 {"mesh": "art/nature/models/tree_broadleaf_leaves.obj", "color": [74, 132, 58]}],
+                 {"mesh": "art/nature/models/tree_broadleaf_leaves.obj", "color": [74, 132, 58], "leaves": true}],
       "scaleMin": 0.8, "scaleMax": 1.25, "radius": 0.3, "height": 5.5,
       "density": {"temperate_forest": 3.0, "grasslands": 0.35, "swamp": 1.2, "tropical_coast": 0.2},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 6,
                   "drops": [{"item": "pb:log", "min": 3, "max": 5}, {"item": "pb:stick", "min": 1, "max": 3},
-                            {"item": "pb:leaves", "min": 2, "max": 4}, {"item": "pb:nuts", "min": 1, "max": 3}]}
+                            {"item": "pb:leaves", "min": 2, "max": 4, "seasons": ["spring", "summer", "autumn"]},
+                            {"item": "pb:nuts", "min": 1, "max": 3, "seasons": ["autumn"]}]}
     },
     {
       "id": "tree_conifer", "name": "Conifer",
@@ -19,7 +20,8 @@
       "density": {"taiga": 3.5, "mountains": 0.9, "tundra": 0.15, "temperate_forest": 0.8},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 8,
                   "drops": [{"item": "pb:log", "min": 3, "max": 6}, {"item": "pb:stick", "min": 1, "max": 2},
-                            {"item": "pb:resin", "min": 0, "max": 2}, {"item": "pb:nuts", "min": 0, "max": 2}]}
+                            {"item": "pb:resin", "min": 0, "max": 2},
+                            {"item": "pb:nuts", "min": 0, "max": 2, "seasons": ["autumn", "winter"]}]}
     },
     {
       "id": "tree_jungle", "name": "Jungle tree",
@@ -59,35 +61,38 @@
                   "drops": [{"item": "pb:log", "min": 1, "max": 2}, {"item": "pb:stick", "min": 2, "max": 4}]}
     },
     {
-      "id": "berry_bush", "name": "Berry bush",
-      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [62, 118, 56]},
-                 {"mesh": "art/nature/models/bush_berries.obj", "color": [176, 40, 62]}],
+      "id": "berry_bush", "name": "Berry bush", "foliage": "withers",
+      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [62, 118, 56], "leaves": true},
+                 {"mesh": "art/nature/models/bush_berries.obj", "color": [176, 40, 62], "seasons": ["summer", "autumn"]}],
       "scaleMin": 0.85, "scaleMax": 1.15, "radius": 0.45, "height": 0.9,
       "density": {"temperate_forest": 1.2, "grasslands": 0.6, "taiga": 0.8, "tundra": 0.3, "jungle": 0.6},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 3,
-                  "drops": [{"item": "pb:berries", "min": 2, "max": 4}, {"item": "pb:stick", "min": 0, "max": 1}]}
+                  "drops": [{"item": "pb:berries", "min": 2, "max": 4, "seasons": ["summer", "autumn"]},
+                            {"item": "pb:stick", "min": 0, "max": 1}]}
     },
     {
-      "id": "shrub", "name": "Shrub",
-      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [84, 128, 64]}],
+      "id": "shrub", "name": "Shrub", "foliage": "withers",
+      "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [84, 128, 64], "leaves": true}],
       "scaleMin": 0.7, "scaleMax": 1.1, "radius": 0.4, "height": 0.8,
       "density": {"grasslands": 1.0, "temperate_forest": 1.5, "savannah": 0.6, "jungle": 3.0, "swamp": 1.0,
                   "tropical_coast": 0.6, "taiga": 0.6, "mountains": 0.3},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 2,
-                  "drops": [{"item": "pb:fiber", "min": 1, "max": 3}, {"item": "pb:stick", "min": 1, "max": 2}, {"item": "pb:wild_greens", "min": 0, "max": 2}]}
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 3}, {"item": "pb:stick", "min": 1, "max": 2},
+                            {"item": "pb:wild_greens", "min": 0, "max": 2, "seasons": ["spring", "summer", "autumn"]}]}
     },
     {
-      "id": "grass_tuft", "name": "Tall grass",
-      "models": [{"mesh": "art/nature/models/grass_tuft.obj", "color": [116, 164, 72]}],
+      "id": "grass_tuft", "name": "Tall grass", "foliage": "withers",
+      "models": [{"mesh": "art/nature/models/grass_tuft.obj", "color": [116, 164, 72], "leaves": true}],
       "scaleMin": 0.8, "scaleMax": 1.3, "radius": 0, "height": 0.5,
       "density": {"grasslands": 6.0, "savannah": 5.0, "temperate_forest": 1.0, "tundra": 1.0, "swamp": 2.0,
                   "tropical_coast": 1.0, "mountains": 0.5, "taiga": 0.5},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 1,
-                  "drops": [{"item": "pb:fiber", "min": 1, "max": 2}, {"item": "pb:wild_grain", "min": 0, "max": 2}]}
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 2},
+                            {"item": "pb:wild_grain", "min": 0, "max": 2, "seasons": ["summer", "autumn"]}]}
     },
     {
-      "id": "reeds", "name": "Reeds",
-      "models": [{"mesh": "art/nature/models/reeds.obj", "color": [138, 150, 82]}],
+      "id": "reeds", "name": "Reeds", "foliage": "withers",
+      "models": [{"mesh": "art/nature/models/reeds.obj", "color": [138, 150, 82], "leaves": true}],
       "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 1.4, "onWater": true,
       "density": {"swamp": 5.0, "tropical_coast": 0.5, "grasslands": 0.2},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 2,
@@ -108,7 +113,8 @@
       "density": {"temperate_forest": 1.2, "taiga": 1.0, "jungle": 0.8, "grasslands": 0.3, "savannah": 0.3,
                   "swamp": 0.5, "tropical_coast": 0.6, "mountains": 0.2},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 2,
-                  "drops": [{"item": "pb:stick", "min": 2, "max": 4}, {"item": "pb:mushroom", "min": 0, "max": 1}]}
+                  "drops": [{"item": "pb:stick", "min": 2, "max": 4},
+                            {"item": "pb:mushroom", "min": 0, "max": 1, "seasons": ["spring", "autumn"]}]}
     },
     {
       "id": "loose_stones", "name": "Loose stones",

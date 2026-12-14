@@ -130,6 +130,7 @@ float Clock::sun() const {
 }
 
 bool Ecosystem::active(const SpeciesDef& d, const Clock& clock) const {
+  if (d.has(kHibernate) && clock.winter()) return false;  // asleep till spring
   // By the sun, so winter nights (long) bring the night animals out sooner and keep them out later.
   const bool day = clock.daylight();
   switch (d.schedule) {
@@ -411,6 +412,7 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   float sight = d.sight * (sentinel ? 1.5f : 1.0f) * (d.schedule == Schedule::Day && !on ? 0.6f : 1.0f);
   if (asleep) sight = 0;
   float hearing = d.hearing * (player.sprinting ? 2.0f : player.sneaking ? 0.5f : 1.0f) * (asleep ? 0.5f : 1.0f);
+  if (asleep && d.has(kHibernate) && clock.winter()) hearing *= 0.3f;  // deep in its winter sleep
   const bool playerSafe = d.enemy() && player.present && inSafe(player.pos);
   const bool sensesPlayer =
       player.present && !playerSafe && std::abs(player.pos.y - c.pos.y) < 12 && pd < std::max(sight, hearing);

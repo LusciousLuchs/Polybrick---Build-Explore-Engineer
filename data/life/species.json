@@ -87,7 +87,7 @@
       "senses": {"sight": 22, "hearing": 16}, "personalSpace": 7,
       "kind": "enemy",
       "temperament": "territorial", "schedule": "day", "diet": "omnivore",
-      "traits": ["rear", "forage_bushes"],
+      "traits": ["rear", "forage_bushes", "hibernate"],
       "attack": {"damage": 28, "reach": 0.7, "cooldown": 1.8, "windup": 0.45, "type": "claw", "style": "swipe", "knock": 4, "toss": 1},
       "drops": [{"item": "pb:raw_meat", "min": 6, "max": 8}, {"item": "pb:hide", "min": 3, "max": 3},
                 {"item": "pb:bone", "min": 2, "max": 3}],

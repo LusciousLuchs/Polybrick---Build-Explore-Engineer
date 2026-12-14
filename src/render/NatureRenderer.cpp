@@ -7,6 +7,7 @@
 
 #include "core/util/Utf8Path.hpp"
 #include "scene/Obj.hpp"
+#include "world/Noise.hpp"
 
 using namespace foundry::compat;
 
@@ -92,7 +93,8 @@ bool NatureRenderer::init(const world::FeatureLibrary& features, const survival:
   defs_ = &features;
   for (const world::FeatureDef& d : features.defs()) {
     std::vector<Model> ms;
-    for (const world::FeatureModel& fm : d.models) ms.push_back({meshFor(fm.mesh, root, errors), Color{fm.r, fm.g, fm.b, 255}});
+    for (const world::FeatureModel& fm : d.models)
+      ms.push_back({meshFor(fm.mesh, root, errors), Color{fm.r, fm.g, fm.b, 255}, fm.leaves, fm.seasons});
     features_.push_back(std::move(ms));
   }
   for (const survival::StationDef& d : rules.stations()) {
@@ -128,14 +130,35 @@ void NatureRenderer::shutdown() {
   ready_ = false;
 }
 
+bool NatureRenderer::look(const world::FeatureDef& d, const Model& m, const world::Feature& f, Color& c) const {
+  c = m.color;
+  if (!(m.seasons & f.inSeason)) return false;
+  if (!m.leaves || f.leaves == world::LeafStage::Green) return true;
+  // Each tree its own autumn colour, from its id.
+  const std::uint64_t h = noise::mix64(f.id * 0x9e3779b97f4a7c15ull + 7);
+  static const Color kAutumn[4] = {{214, 168, 50, 255}, {210, 112, 38, 255}, {176, 54, 38, 255}, {168, 128, 62, 255}};
+  const Color fall = kAutumn[h % 4];
+  const Color straw{172, 150, 92, 255};
+  const bool withers = d.foliage == world::Foliage::Withers;
+  switch (f.leaves) {
+    case world::LeafStage::Budding: c = mix(m.color, Color{168, 204, 96, 255}, 0.55f); return true;
+    case world::LeafStage::Turning: c = withers ? mix(m.color, straw, 0.5f) : mix(m.color, fall, (h >> 8) % 3 == 0 ? 0.15f : 0.6f); return true;
+    case world::LeafStage::Autumn: c = withers ? mix(m.color, straw, 0.75f) : fall; return true;
+    case world::LeafStage::Bare: c = straw; return withers;  // deciduous leaves have fallen
+    default: return true;
+  }
+}
+
 void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, Matrix t, int lod, float alpha,
-                                float tint, Color tintColor) {
+                                float tint, Color tintColor, const world::Feature* f) {
   for (const Model& m : ms) {
     if (m.mesh < 0) continue;
     const Lods& l = meshes_[std::size_t(m.mesh)];
     const int k = l.has[lod] ? lod : l.has[0] ? 0 : l.has[1] ? 1 : -1;
     if (k < 0) continue;
-    Color c = tint > 0 ? mix(m.color, tintColor, tint) : m.color;
+    Color base = m.color;
+    if (f && !look(defs_->def(f->def), m, *f, base)) continue;
+    Color c = tint > 0 ? mix(base, tintColor, tint) : base;
     c.a = (unsigned char)std::lround(255 * std::clamp(alpha, 0.0f, 1.0f));
     r.drawMesh(l.gpu[k], t, c, 0.12f);
   }
@@ -156,6 +179,8 @@ void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, in
       // A group with nothing at this level (berries, crystals far away) just isn't there.
       const int k = l.has[lod] ? lod : lod == 1 && l.has[2] ? 2 : -1;
       if (k < 0) continue;
+      Color mc;
+      if (!look(def, m, f, mc)) continue;
       const std::vector<float>& P = l.pos[k];
       const std::vector<float>& N = l.nrm[k];
       for (std::size_t i = 0; i + 2 < P.size(); i += 3) {
@@ -163,7 +188,7 @@ void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, in
         const Vector3 n = Vector3Transform({N[i], N[i + 1], N[i + 2]}, rot);
         pos.insert(pos.end(), {p.x, p.y, p.z});
         nrm.insert(nrm.end(), {n.x, n.y, n.z});
-        col.insert(col.end(), {m.color.r, m.color.g, m.color.b, 255});
+        col.insert(col.end(), {mc.r, mc.g, mc.b, 255});
       }
     }
   }
@@ -214,7 +239,7 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
       if (def.height * f.scale < 1.0f && fd > ranges.small) continue;
       const float h = def.height * f.scale, rad = std::max(def.radius * 3.0f, h * 0.6f) * f.scale + 0.5f;
       if (!r.inView({float(f.x), float(f.y) + h * 0.5f, float(f.z)}, rad + h * 0.5f)) continue;
-      drawModels(r, features_[f.def], featureMatrix(f), fd < ranges.near ? 0 : 1, 1, 0, WHITE);
+      drawModels(r, features_[f.def], featureMatrix(f), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
     }
     return;
   }
@@ -228,7 +253,7 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
     sig *= 0x100000001b3ull;
   };
   mixIn(std::uint64_t(lod) | (small ? 16u : 0u));
-  for (const world::Feature& f : list) mixIn(f.id * 31 + f.def);
+  for (const world::Feature& f : list) mixIn((f.id * 31 + f.def) ^ (std::uint64_t(f.leaves) << 56) ^ (std::uint64_t(f.inSeason) << 60));
   Batch& b = batches_[key];
   b.lastFrame = frame_;
   if (b.signature != sig && (b.lod < 0 || buildMs_ < kBuildBudgetMs)) {

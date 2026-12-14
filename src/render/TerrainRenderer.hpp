@@ -8,6 +8,7 @@
 #include <memory>
 #include <mutex>
 #include <thread>
+#include <tuple>
 #include <unordered_map>
 #include <vector>
 
@@ -30,6 +31,9 @@ class TerrainRenderer {
   void update(foundry::compat::Vector3 cam, float distance);
   void draw(BrickRenderer& r, foundry::compat::Vector3 cam, foundry::compat::Vector3 forward, float distance);
   void drawWater(BrickRenderer& r, foundry::compat::Vector3 cam, float distance, foundry::compat::Color tint);
+  // The day whose snow to show (a fraction of the year, world/Climate.hpp; -1 for none). When it changes, chunks the
+  // snow could look different on are re-built in the background, nearest first.
+  void setSnowYear(double yearFraction) { snowYear_ = yearFraction; }
 
   // Are the chunks around a point built (at any detail)? Used to hold the loading screen.
   bool readyAround(foundry::compat::Vector3 p, int radiusChunks) const;
@@ -45,6 +49,8 @@ class TerrainRenderer {
     float minY = 0, maxY = 0;
     foundry::compat::Mesh mesh{};  // every material, one draw
     bool has = false;
+    double snowYear = -1;
+    world::ChunkClimate climate;
   };
   struct Job {
     std::int64_t cx, cz;
@@ -52,6 +58,7 @@ class TerrainRenderer {
     std::uint32_t version;
     float priority;
     world::EditSnapshot edits;
+    double snowYear = -1;
   };
 
   void worker();
@@ -63,7 +70,8 @@ class TerrainRenderer {
   foundry::compat::Texture2D tiles_{};  // stud | plate side
   foundry::compat::Mesh water_{};
   std::unordered_map<std::uint64_t, GpuChunk> chunks_;
-  std::unordered_map<std::uint64_t, std::pair<int, std::uint32_t>> scheduled_;  // what's queued or being built
+  std::unordered_map<std::uint64_t, std::tuple<int, std::uint32_t, double>> scheduled_;  // what's queued or being built
+  double snowYear_ = -1;
 
   mutable std::mutex mu_;
   std::condition_variable cv_;

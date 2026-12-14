@@ -6,6 +6,8 @@
 #include <cmath>
 #include <map>
 
+#include "world/Climate.hpp"
+
 namespace pb::world {
 
 namespace {
@@ -179,6 +181,35 @@ struct Builder {
 
 std::size_t ChunkMesh::triangles() const { return mesh.triangles(); }
 
+namespace {
+// The coldest and warmest daily mean any column of the chunk could have on that day.
+void meanRange(const ChunkClimate& m, double yf, float& lo, float& hi) {
+  const float c = seasonCurve(yf);
+  const float a = m.swingMin * c, b = m.swingMax * c;
+  lo = m.tMin + std::min(a, b) - 1;
+  hi = m.tMax + std::max(a, b) - 1;
+}
+}  // namespace
+
+bool ChunkClimate::snowPossible(double yf) const {
+  if (yf < 0) return false;
+  float lo, hi;
+  meanRange(*this, yf, lo, hi);
+  return lo < 1.0f;  // snowChance is 0 at +1 C and warmer
+}
+
+bool ChunkClimate::snowEverywhere(double yf) const {
+  if (yf < 0) return false;
+  float lo, hi;
+  meanRange(*this, yf, lo, hi);
+  return hi <= -2.0f;  // snowChance is 1 at -2 C and colder (water aside, which never changes)
+}
+
+bool ChunkClimate::sameSnow(double a, double b) const {
+  if (a == b) return true;
+  return (!snowPossible(a) && !snowPossible(b)) || (snowEverywhere(a) && snowEverywhere(b));
+}
+
 EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
   EditSnapshot s;
   for (std::int64_t dx = -1; dx <= 1; ++dx)
@@ -193,7 +224,8 @@ EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
   return s;
 }
 
-void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out) {
+void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out,
+               double snowYear) {
   lod = std::clamp(lod, 0, 2);
   const int S = 1 << lod;               // cells per block
   const int N = kChunkCells / S;        // blocks per chunk side
@@ -224,14 +256,35 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
     }
   auto at = [&](int bx, int bz) -> const ColumnRuns& { return cols[std::size_t((bz + 1) * W + (bx + 1))]; };
 
-  // Tops, merged into rectangles of the same height and material.
+  // The chunk's climate, for deciding later whether a new day's snow could change it.
+  out.snowYear = snowYear;
+  ChunkClimate& cl = out.climate;
+  cl.tMin = cl.swingMin = 1e9f;
+  cl.tMax = cl.swingMax = -1e9f;
+  for (int bz = 0; bz < N; ++bz)
+    for (int bx = 0; bx < N; ++bx) {
+      const Column& col = at(bx, bz).col;
+      cl.tMin = std::min(cl.tMin, col.temperature);
+      cl.tMax = std::max(cl.tMax, col.temperature);
+      const float sw = seasonalSwing(col.biome);
+      cl.swingMin = std::min(cl.swingMin, sw);
+      cl.swingMax = std::max(cl.swingMax, sw);
+    }
+
+  // Tops, merged into rectangles of the same height and material. Snow lies on the uppermost one in a cold season.
   std::map<std::pair<std::int32_t, int>, std::bitset<kChunkCells * kChunkCells>> tops;
   for (int bz = 0; bz < N; ++bz)
     for (int bx = 0; bx < N; ++bx) {
       const ColumnRuns& c = at(bx, bz);
       for (int i = 0; i < c.n; ++i) {
         const std::int32_t y = c.runs[std::size_t(i)].second;
-        tops[{y, int(c.mat(y - 1))}].set(std::size_t(bz * N + bx));
+        Mat m = c.mat(y - 1);
+        if (i == c.n - 1 && snowYear >= 0 && m != Mat::Snow && m != Mat::Ice) {
+          const std::int64_t x = cx * kChunkCells + std::int64_t(bx) * S + S / 2;
+          const std::int64_t z = cz * kChunkCells + std::int64_t(bz) * S + S / 2;
+          if (y > 0 && snowy(x, z, c.col, snowYear)) m = Mat::Snow;
+        }
+        tops[{y, int(m)}].set(std::size_t(bz * N + bx));
       }
     }
   const double ox = double(cx * kChunkCells), oz = double(cz * kChunkCells);

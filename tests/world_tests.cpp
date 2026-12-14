@@ -6,6 +6,7 @@
 
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
+#include "world/Climate.hpp"
 #include "world/Terrain.hpp"
 #include "world/TerrainMesher.hpp"
 #include "world/WorldGen.hpp"
@@ -392,6 +393,100 @@ static void testRealHills() {
   }
 }
 
+// Seasons by biome, where snow lies, how leaves change, and snow on meshed tops.
+static void testClimate() {
+  CHECK(std::abs(seasonCurve(0.3125) - 1) < 1e-5f && std::abs(seasonCurve(0.8125) + 1) < 1e-5f);
+  CHECK(seasonCurve(0.0) < 0 && seasonCurve(0.5) > 0);
+  CHECK(seasonalSwing(Biome::Taiga) > seasonalSwing(Biome::TemperateForest));
+  CHECK(seasonalSwing(Biome::TemperateForest) > seasonalSwing(Biome::Savannah));
+  CHECK(tropical(Biome::Jungle) && tropical(Biome::TropicalCoast) && !tropical(Biome::Savannah) && !tropical(Biome::Taiga));
+  // The savannah's dry season browns its grass however warm it is.
+  CHECK(leafStage(Foliage::Withers, Biome::Savannah, 26, 3) == LeafStage::Bare);
+  CHECK(leafStage(Foliage::Withers, Biome::Savannah, 26, 1) == LeafStage::Green);
+  Column taiga;
+  taiga.biome = Biome::Taiga;
+  taiga.temperature = 3;
+  taiga.height = 40;
+  CHECK(snowChance(taiga, 0.8125) == 1 && snowChance(taiga, 0.3125) == 0);
+  CHECK(snowy(5, 9, taiga, 0.8125) && !snowy(5, 9, taiga, 0.3125));
+  Column desert = taiga;
+  desert.biome = Biome::Desert;
+  desert.temperature = 28;
+  CHECK(snowChance(desert, 0.8125) == 0);
+  Column sea = taiga;
+  sea.height = 0;
+  CHECK(snowChance(sea, 0.8125) == 0);
+  // A thaw leaves patches: about as many snowy columns as the chance says.
+  Column thaw = taiga;
+  thaw.temperature = 15 + 0.5f;  // mean 15.5 - 16 - 1 = -1.5 in midwinter: chance 0.83
+  const float p = snowChance(thaw, 0.8125);
+  int n = 0;
+  for (int x = 0; x < 400; x += 4)
+    for (int z = 0; z < 400; z += 4) n += snowy(x, z, thaw, 0.8125);
+  std::printf("  thaw: chance %.2f, %d of 10000 snowy\n", p, n);
+  CHECK(p > 0.5f && p < 1 && n > 10000 * (p - 0.1f) && n < 10000 * (p + 0.1f));
+
+  CHECK(leafStage(Foliage::Deciduous, Biome::TemperateForest, 10, 2) == LeafStage::Turning);
+  CHECK(leafStage(Foliage::Deciduous, Biome::TemperateForest, 6, 2) == LeafStage::Autumn);
+  CHECK(leafStage(Foliage::Deciduous, Biome::TemperateForest, 0, 3) == LeafStage::Bare);
+  CHECK(leafStage(Foliage::Deciduous, Biome::TemperateForest, 6, 0) == LeafStage::Budding);
+  CHECK(leafStage(Foliage::Deciduous, Biome::TemperateForest, 18, 1) == LeafStage::Green);
+  CHECK(leafStage(Foliage::Deciduous, Biome::Jungle, 0, 3) == LeafStage::Green);
+  CHECK(leafStage(Foliage::Evergreen, Biome::Taiga, -20, 3) == LeafStage::Green);
+  CHECK(leafStage(Foliage::Withers, Biome::Grasslands, 1, 3) == LeafStage::Bare);
+  CHECK(leafStage(Foliage::Withers, Biome::Grasslands, 15, 1) == LeafStage::Green);
+  // The data: broadleaf trees drop their leaves; berries and nuts only come in their seasons.
+  const FeatureDef& oak = g_features.def(std::uint16_t(g_features.find("tree_broadleaf")));
+  CHECK(oak.foliage == Foliage::Deciduous && oak.models.size() == 2 && oak.models[1].leaves);
+  for (const FeatureDrop& d : oak.drops)
+    if (d.item == "pb:nuts") CHECK(d.seasons == kAutumnBit);
+  const FeatureDef& bush = g_features.def(std::uint16_t(g_features.find("berry_bush")));
+  CHECK(bush.foliage == Foliage::Withers && bush.models[1].seasons == (kSummerBit | kAutumnBit));
+  CHECK(g_features.def(std::uint16_t(g_features.find("tree_conifer"))).foliage == Foliage::Evergreen);
+
+  // Snow on the tops of a cold chunk in winter, and none in summer.
+  WorldSettings s;
+  s.seed = 4;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  std::int64_t cx = 0, cz = 0;
+  bool found = false;
+  const std::int64_t half = std::int64_t(s.sizeKm * 500 / kCellM);
+  for (std::int64_t z = half - 200; z > 0 && !found; z -= 97)
+    for (std::int64_t x = -half / 2; x < half / 2 && !found; x += 131) {
+      const Column c = g.column(x, z);
+      if (c.biome == Biome::Taiga && c.height > 4) {
+        cx = floorDiv(x, kChunkCells);
+        cz = floorDiv(z, kChunkCells);
+        found = true;
+      }
+    }
+  CHECK(found);
+  const MatInfo& snow = matInfo(Mat::Snow);
+  auto snowTops = [&](const ChunkMesh& m) {
+    int n = 0;
+    for (std::size_t v = 0; v * 3 < m.mesh.pos.size(); ++v)
+      if (m.mesh.nrm[v * 3 + 1] > 0.9f && m.mesh.col[v * 4] == snow.r && m.mesh.col[v * 4 + 1] == snow.g &&
+          m.mesh.col[v * 4 + 2] == snow.b)
+        ++n;
+    return n;
+  };
+  ChunkMesh none, summer, winter;
+  meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), none);
+  meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), summer, 0.3125);
+  meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), winter, 0.8125);
+  std::printf("  taiga chunk %lld,%lld: snowy top vertices %d none, %d summer, %d winter\n", (long long)cx, (long long)cz,
+              snowTops(none), snowTops(summer), snowTops(winter));
+  CHECK(snowTops(summer) == snowTops(none));
+  CHECK(snowTops(winter) > snowTops(none) + 100);
+  CHECK(winter.snowYear == 0.8125 && none.snowYear < 0);
+  CHECK(winter.climate.swingMin >= seasonalSwing(Biome::Taiga) - 6 && winter.climate.tMax < 15);
+  // The renderer re-meshes only when a new day's snow could differ.
+  CHECK(winter.climate.sameSnow(0.3125, 0.30));
+  CHECK(!winter.climate.sameSnow(0.3125, 0.8125));
+  CHECK(winter.climate.sameSnow(-1, 0.3125));
+}
+
 int main() {
   std::string errors;
   if (!g_lib.loadPack("data", errors) || !g_features.load("data/world/features.json", errors)) {
@@ -407,5 +502,6 @@ int main() {
   testBuildingOnTerrain();
   testMesher();
   testRealHills();
+  testClimate();
   return testResult();
 }

@@ -40,6 +40,7 @@ Calendar calendarAt(double time, double daySeconds, int seasonDays) {
   c.season = Season(dayOfYear / c.seasonDays);
   c.dayOfSeason = dayOfYear % c.seasonDays + 1;
   c.yearFraction = std::fmod(days, double(yearDays)) / yearDays;
+  c.dayFraction = (dayOfYear + 0.5) / yearDays;
   return c;
 }
 

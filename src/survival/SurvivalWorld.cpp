@@ -7,6 +7,7 @@
 #include <fstream>
 #include <sstream>
 
+#include "world/Climate.hpp"
 #include "core/blueprint/Blueprint.hpp"
 #include "core/util/Json.hpp"
 #include "core/util/Utf8Path.hpp"
@@ -187,7 +188,20 @@ life::Clock SurvivalWorld::clock() const {
   life::Clock c{time_, daySeconds(), timeOfDay()};
   c.sunHeight = sunHeight();
   c.sunNoon = noonSunHeight();
+  c.season = std::uint8_t(calendar().season);
   return c;
+}
+
+void SurvivalWorld::seasonLook(Feature& f) const {
+  seasonLook(f, terrain_.column(std::int64_t(std::floor(f.x / kCellM)), std::int64_t(std::floor(f.z / kCellM))));
+}
+
+void SurvivalWorld::seasonLook(Feature& f, const world::Column& col) const {
+  const Calendar cal = calendar();
+  const int season = int(cal.season);
+  f.inSeason = world::tropical(col.biome) ? world::kAllSeasons : std::uint8_t(1 << season);
+  const FeatureDef& d = features_.def(f.def);
+  f.leaves = world::leafStage(d.foliage, col.biome, world::dailyMeanTemperature(col, cal.dayFraction), season);
 }
 
 float SurvivalWorld::airTemperature(DVec3 p) const {
@@ -196,7 +210,9 @@ float SurvivalWorld::airTemperature(DVec3 p) const {
   // or nights are longer), and a little cooler higher up (6.5 C per km).
   const double above = std::max(0.0, p.y - std::max(0, c.height) * kPlateM);
   const float sun = std::clamp(sunHeight() / float(std::cos(kLatitudeDeg * kPi / 180)), -1.3f, 1.3f);
-  return c.temperature + 6.0f * sun - 1.0f - float(above * 0.0065);
+  // The season: summer warmer and winter colder, by how wide the biome's seasons swing.
+  const float season = world::seasonalOffset(c.biome, calendar().yearFraction);
+  return c.temperature + season + 6.0f * sun - 1.0f - float(above * 0.0065);
 }
 
 float SurvivalWorld::fireWarmth(DVec3 p) const {
@@ -396,7 +412,8 @@ void SurvivalWorld::standingFeatures(std::int64_t cx, std::int64_t cz, std::vect
     const CellPos c = cellAt({f.x, f.y - 0.01, f.z});
     const world::Column col = terrain_.column(c.x, c.z);
     if (col.height > 0 && !terrain_.solid(c.x, c.y, c.z)) continue;
-    out[w++] = f;
+    out[w] = f;
+    seasonLook(out[w++], col);
   }
   out.resize(w);
 }
@@ -406,6 +423,7 @@ bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
   for (std::size_t i = 0; i < foundCount_; ++i)
     if (foundFeatures_[i].id == id) {
       out = foundFeatures_[i];
+      seasonLook(out);
       return true;
     }
   const std::int64_t gx = std::int32_t(std::uint32_t(id >> 32)), gz = std::int32_t(std::uint32_t(id));
@@ -418,6 +436,7 @@ bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
       for (const Feature& f : fs)
         if (f.id == id) {
           out = f;
+          seasonLook(out);
           foundFeatures_[foundNext_] = f;
           foundNext_ = (foundNext_ + 1) % foundFeatures_.size();
           foundCount_ = std::max(foundCount_, foundNext_ == 0 ? foundFeatures_.size() : foundNext_);
@@ -469,6 +488,8 @@ Result SurvivalWorld::harvest(std::uint64_t id) {
     const world::FeatureDrop& dr = d.drops[i];
     const ItemIndex item = rules_.findItem(dr.item);
     if (item == kNoItem) continue;
+    if (!(dr.seasons & f.inSeason)) continue;  // out of season (berries in winter)
+    if (f.leaves == world::LeafStage::Bare && d.foliage == world::Foliage::Deciduous && dr.item == "pb:leaves") continue;
     const std::uint64_t h = rollSeed(id ^ (std::uint64_t(i) << 56), rolls_);
     int n = dr.min + int(pb::noise::unit(h) * double(dr.max - dr.min + 1));
     n = std::clamp(n, dr.min, dr.max);

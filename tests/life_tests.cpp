@@ -803,6 +803,41 @@ void testNight() {
   CHECK(countOf(plain, spider) == byDay);
 }
 
+// Bears sleep through the winter: a sleeping bear stays asleep when you walk past at a distance it would hear in summer.
+void testHibernation() {
+  Field f;
+  f.b = world::Biome::Taiga;
+  CHECK(g_lib.def(sp("pb:bear")).has(kHibernate));
+  CHECK(!g_lib.def(sp("pb:wolf")).has(kHibernate));
+  Clock winter = noon(), summer = noon();
+  winter.season = 3;
+  summer.season = 1;
+  CHECK(winter.winter() && !summer.winter());
+  // Far from anyone, at noon: up and about in summer, asleep in winter.
+  {
+    Ecosystem e = quiet();
+    const std::uint32_t a = e.spawn(sp("pb:bear"), {0, 0, 0});
+    Run r;
+    r.go(e, f, at(300, 300), summer, 3.0f);
+    CHECK(e.find(a)->mode != Mode::Sleep);
+  }
+  Ecosystem e = quiet();
+  const std::uint32_t b = e.spawn(sp("pb:bear"), {0, 0, 0});
+  Run r;
+  r.go(e, f, at(300, 300), winter, 3.0f);
+  CHECK(e.find(b)->mode == Mode::Sleep);
+  // Walk by at 14 m: it sleeps on.
+  r.go(e, f, at(0, -14), winter, 3.0f);
+  CHECK(e.find(b)->mode == Mode::Sleep);
+  CHECK(r.playerHits() == 0);
+  // Other animals keep their days.
+  Ecosystem e2 = quiet();
+  const std::uint32_t w = e2.spawn(sp("pb:deer"), {0, 0, 0});
+  Run r2;
+  r2.go(e2, f, at(300, 300), winter, 3.0f);
+  CHECK(e2.find(w)->mode != Mode::Sleep);
+}
+
 int main() {
   std::string err;
   if (!g_lib.load("data/life/species.json", err)) {
@@ -827,5 +862,6 @@ int main() {
   testTaming();
   testTameWolf();
   testNight();
+  testHibernation();
   return testResult();
 }
