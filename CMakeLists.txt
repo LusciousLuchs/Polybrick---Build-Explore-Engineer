@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PolyBrick VERSION 0.5.0 LANGUAGES CXX)
+project(PolyBrick VERSION 0.6.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -49,7 +49,7 @@ add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp
 target_link_libraries(pb_survival PUBLIC pb_world pb_life)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.
-add_library(pb_editor STATIC src/editor/Placer.cpp src/app/Settings.cpp src/app/Paths.cpp src/app/Updater.cpp)
+add_library(pb_editor STATIC src/editor/Placer.cpp src/game/Walker.cpp src/app/Settings.cpp src/app/Controls.cpp src/app/Paths.cpp src/app/Updater.cpp)
 target_link_libraries(pb_editor PUBLIC pb_net)
 if(WIN32)
   target_link_libraries(pb_editor PUBLIC shell32 winhttp bcrypt)
@@ -67,6 +67,7 @@ if(WIN32 AND TARGET foundry_imgui)
     src/render/CreatureRenderer.cpp
     src/render/HitEffects.cpp
     src/app/SettingsWindow.cpp
+    src/app/ControlsInput.cpp
     src/game/SurvivalGame.cpp
     src/game/MainMenu.cpp
     packaging/polybrick.rc)
