@@ -19,6 +19,8 @@ bool fromId(const char* const (&ids)[N], const std::string& id, E& out) {
 }
 
 const char* const kTemperaments[] = {"skittish", "wary", "defensive", "territorial", "predator", "hostile"};
+const char* const kKinds[] = {"neutral", "enemy"};
+const char* const kKindNames[] = {"Neutral", "Enemy"};
 const char* const kSchedules[] = {"day", "night", "twilight", "always"};
 const char* const kDiets[] = {"grazer", "browser", "omnivore", "carnivore"};
 const char* const kDamage[] = {"blunt", "cut", "pierce", "bite", "claw", "sting"};
@@ -41,6 +43,18 @@ std::vector<std::string> strings(const json::Value& v) {
 
 const char* temperamentId(Temperament t) { return kTemperaments[int(t)]; }
 bool temperamentFromId(const std::string& id, Temperament& out) { return fromId(kTemperaments, id, out); }
+const char* kindId(Kind k) { return kKinds[int(k)]; }
+const char* kindName(Kind k) { return kKindNames[int(k)]; }
+bool kindFromId(const std::string& id, Kind& out) { return fromId(kKinds, id, out); }
+Kind defaultKind(Temperament t) {
+  return t == Temperament::Predator || t == Temperament::Hostile || t == Temperament::Territorial ? Kind::Enemy
+                                                                                                   : Kind::Neutral;
+}
+
+bool SpeciesDef::eats(const std::string& item) const {
+  return std::find(tameFoods.begin(), tameFoods.end(), item) != tameFoods.end();
+}
+
 const char* scheduleId(Schedule s) { return kSchedules[int(s)]; }
 bool scheduleFromId(const std::string& id, Schedule& out) { return fromId(kSchedules, id, out); }
 const char* dietId(Diet d) { return kDiets[int(d)]; }
@@ -190,6 +204,18 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
     rgb(v.get("blood"), d.blood);
     rgb(v.get("color"), d.color);
     d.warning = v.str("warning");
+    d.kind = defaultKind(d.temperament);
+    if (const std::string k = v.str("kind"); !k.empty() && !kindFromId(k, d.kind)) bad(d, "unknown kind '" + k + "' (enemy or neutral)");
+    if (const json::Value t = v.get("tame"); t.isObject()) {
+      d.tameFoods = strings(t.get("foods"));
+      if (const json::Value f = t.get("feeds"); f.isArray() && f.size() == 2) {
+        d.tameMin = int(std::max<std::int64_t>(1, f.at(0).asInt(1)));
+        d.tameMax = int(std::max<std::int64_t>(d.tameMin, f.at(1).asInt(1)));
+      } else {
+        d.tameMin = d.tameMax = 3;
+      }
+      if (d.tameFoods.empty()) bad(d, "tame needs at least one food");
+    }
     if (d.health <= 0) bad(d, "health must be above 0");
     if (d.run < d.walk) bad(d, "runs slower than it walks");
     add(std::move(d));

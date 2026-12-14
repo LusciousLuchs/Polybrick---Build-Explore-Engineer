@@ -997,7 +997,7 @@ void Editor::drawStatusBar() {
 void Editor::drawHelp() {
   // Creative uses the same keys as survival; survival's own (workstations, the hotbar) aren't listed.
   auto creative = [](Act a) {
-    return !(a == Act::UseItem || a == Act::Interact || a == Act::BuildMode || a == Act::TurnStation || a == Act::NextItem ||
+    return !(a == Act::UseItem || a == Act::Interact || a == Act::CallPets || a == Act::BuildMode || a == Act::TurnStation || a == Act::NextItem ||
              a == Act::PrevItem || (a >= Act::Slot1 && a <= Act::Slot9));
   };
   if (drawControlsHelp(settings_, &showHelp_,

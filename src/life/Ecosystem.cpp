@@ -29,6 +29,12 @@ bool calm(Mode m) {
          m == Mode::Forage || m == Mode::Rest || m == Mode::Sleep;
 }
 
+// Names for tame animals, picked by the animal's own dice.
+const char* const kPetNames[] = {"Ash",    "Biscuit", "Bramble", "Clover", "Dusty",  "Ember",  "Fern",   "Hazel",
+                                 "Juniper", "Kit",    "Maple",   "Moss",   "Nutmeg", "Oak",    "Pebble", "Pepper",
+                                 "Rowan",  "Rusty",   "Sage",    "Scout",  "Shadow", "Sorrel", "Sparrow", "Thistle",
+                                 "Tumble", "Willow",  "Wren",    "Ziggy",  "Bolt",   "Cinder", "Flint",  "Pippin"};
+
 const char* const kModeNames[] = {"idle",  "wander", "follow", "graze",  "browse", "forage", "rest",
                                   "sleep", "alert",  "freeze", "flee",   "warn",   "stalk",  "chase",
                                   "charge", "attack", "retreat", "eat",  "burrowed", "ambush", "dead"};
@@ -86,7 +92,7 @@ std::uint32_t Ecosystem::spawn(SpeciesIndex s, DVec3 pos, std::uint32_t group, b
   c.home = home ? home : regionAt(pos.x, pos.z);
   c.rng = noise::mix64(seed_ ^ noise::mix64(c.id * 0x9E37ull + s));
   c.scale = (d.scaleMin + (d.scaleMax - d.scaleMin) * rand(c)) * (young ? 0.6f : 1.0f);
-  c.maxHealth = c.health = d.health * (young ? 0.5f : 1.0f);
+  c.maxHealth = c.health = d.health * (young ? 0.5f : 1.0f) * std::max(0.1f, healthScale);
   c.yaw = float(rand(c) * 2 * kPi);
   c.hunger = rand(c) * 0.5f;
   c.think = rand(c) * 0.5f;
@@ -160,10 +166,21 @@ void Ecosystem::setMode(Creature& c, Mode m) {
   c.windup = -1;
 }
 
-void Ecosystem::notice(Creature& c, const std::string& text) {
-  if (text.empty() || c.warned < 20) return;
-  c.warned = 0;
-  notices_.push_back({c.id, text});
+void Ecosystem::notice(Creature& c, const std::string& text, bool always) {
+  if (text.empty() || (c.warned < 20 && !always)) return;
+  if (!always) c.warned = 0;
+  notices_.push_back({c.id, text, always});
+}
+
+void Ecosystem::leaveGroup(Creature& c) {
+  if (c.leader && c.group)
+    for (Creature& o : creatures_)
+      if (o.id != c.id && o.group == c.group && o.alive() && !o.young) {
+        o.leader = true;
+        break;
+      }
+  c.group = 0;
+  c.leader = false;
 }
 
 // ---- Regions -----------------------------------------------------------------------------------------------------------
@@ -208,7 +225,7 @@ void Ecosystem::spawnRegions(const Habitat& h, const Observer& player, const Clo
     if (dist(rx, rz) > despawnRadius) {
       const std::uint64_t key = it->first;
       for (std::size_t i = creatures_.size(); i-- > 0;)
-        if (creatures_[i].home == key) remove(creatures_[i].id);
+        if (creatures_[i].home == key && !creatures_[i].tame) remove(creatures_[i].id);
       it = active_.erase(it);
     } else {
       ++it;
@@ -253,7 +270,7 @@ void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer&
     dens /= 5;
     if (dens <= 0) continue;
     const double avgGroup = (d.groupMin + d.groupMax) * 0.5;
-    const double groupsF = dens * areaKm2 / avgGroup;
+    const double groupsF = dens * areaKm2 / avgGroup * (d.enemy() ? std::max(0.0f, enemySpawnScale) : 1.0f);
     int groups = int(std::floor(groupsF));
     if (noise::unit(noise::hash(seed_, kSpawnSalt + s, rx, rz)) < groupsF - groups) ++groups;
     if (groups == 0) continue;
@@ -331,6 +348,12 @@ void Ecosystem::alarmGroup(const Creature& c, DVec3 threat, std::uint32_t threat
 
 void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, const Clock& clock) {
   const SpeciesDef& d = lib_.def(c.species);
+  c.lured = false;
+  if (c.tame) {
+    if (c.mode == Mode::Dead || c.windup >= 0) return;
+    thinkTame(c, h, player);
+    return;
+  }
   const bool on = active(d, clock);
   const double pd = player.present ? hdist(c.pos, player.pos) : 1e9;
   c.think = (pd > 80 ? 1.0f : 0.25f) + rand(c) * 0.1f;
@@ -435,6 +458,15 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
     c.goal = threat->pos;
     if (c.mode != Mode::Flee) alarmGroup(c, threat->pos, threat->id, false);
     setMode(c, Mode::Flee);
+    return;
+  }
+
+  // Food in the player's hand: it comes to take it.
+  if (sensesPlayer && !asleep && c.anger <= 0 && lured(c, player)) {
+    c.lured = true;
+    c.target = kPlayer;
+    c.hold = 0;
+    setMode(c, Mode::Follow);
     return;
   }
 
@@ -742,6 +774,262 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   }
 }
 
+// ---- Tame animals ------------------------------------------------------------------------------------------------------
+
+bool Ecosystem::lured(const Creature& c, const Observer& p) const {
+  const SpeciesDef& d = lib_.def(c.species);
+  if (c.tame || !c.alive() || !d.tameable() || !p.present || p.held.empty() || p.sprinting) return false;
+  if (!d.eats(p.held)) return false;
+  return !d.enemy() || p.sneaking;  // an enemy only trusts someone who comes slowly, crouched
+}
+
+void Ecosystem::thinkTame(Creature& c, const Habitat& h, const Observer& player) {
+  const SpeciesDef& d = lib_.def(c.species);
+  c.think = 0.25f + rand(c) * 0.1f;
+  c.hunger = 0;
+  auto foe = [&](std::uint32_t id) -> const Creature* {
+    if (id == 0 || id == kPlayer) return nullptr;
+    const Creature* o = find(id);
+    return o && o->alive() && !o->tame ? o : nullptr;
+  };
+  // A tame animal never holds a grudge against you.
+  if (c.angerAt == kPlayer) c.anger = 0;
+  if (c.mode == Mode::Eat && c.modeTime < 6) return;  // a quick bite of what it caught
+  // Something hurt it: fighters fight back, the rest run.
+  if (c.anger > 0) {
+    if (const Creature* o = foe(c.angerAt)) {
+      c.target = o->id;
+      if (d.fighter()) {
+        if (!hunting(c.mode)) setMode(c, Mode::Chase);
+      } else {
+        c.goal = o->pos;
+        setMode(c, Mode::Flee);
+      }
+      return;
+    }
+    c.anger = 0;
+  }
+  // Already fighting for you: keep at it while the foe lives and is near.
+  if (hunting(c.mode)) {
+    if (const Creature* o = foe(c.target); o && hdist(o->pos, c.pos) < 30 && c.modeTime < 30) return;
+    c.target = 0;
+    setMode(c, Mode::Idle);
+  }
+  // Fighters go for whatever is coming for you.
+  if (d.fighter() && player.present && !c.stay) {
+    const Creature* best = nullptr;
+    double bestD = 20;
+    for (const Creature& o : creatures_) {
+      if (!o.alive() || o.tame || o.target != kPlayer || !(hunting(o.mode) || o.mode == Mode::Warn)) continue;
+      const double od = hdist(o.pos, player.pos);
+      if (od < bestD) {
+        bestD = od;
+        best = &o;
+      }
+    }
+    if (best) {
+      c.target = best->id;
+      setMode(c, Mode::Chase);
+      return;
+    }
+  }
+  // The timid ones still run from wild animals that eat them.
+  if (!d.fighter() && !d.fears.empty()) {
+    const Creature* threat = nullptr;
+    double threatD = 1e9;
+    for (const Creature& o : creatures_) {
+      if (!o.alive() || o.tame || o.mode == Mode::Burrowed) continue;
+      if (std::find(d.fears.begin(), d.fears.end(), o.species) == d.fears.end()) continue;
+      const double od = hdist(o.pos, c.pos);
+      if (od < (hunting(o.mode) ? d.sight * 0.8 : d.sight * 0.35) && od < threatD) {
+        threat = &o;
+        threatD = od;
+      }
+    }
+    if (threat) {
+      c.target = threat->id;
+      c.goal = threat->pos;
+      setMode(c, Mode::Flee);
+      return;
+    }
+  }
+  if (c.mode == Mode::Flee || c.mode == Mode::Retreat || c.mode == Mode::Eat) setMode(c, Mode::Idle);
+
+  // Something calm to do for a while, where it is.
+  auto pastime = [&](float scale) {
+    const float roll = rand(c);
+    if ((d.diet == Diet::Grazer || d.diet == Diet::Browser) && roll < 0.5f) setMode(c, Mode::Graze);
+    else if (roll < 0.8f) setMode(c, Mode::Idle);
+    else setMode(c, Mode::Rest);
+    c.hold = (3 + rand(c) * 6) * scale;
+  };
+  if (c.stay || !player.present) {
+    if (!c.stay) c.stayAt = c.pos;
+    if (hdist(c.pos, c.stayAt) > 4) {
+      c.goal = c.stayAt;
+      c.target = 0;
+      setMode(c, Mode::Wander);
+      c.hold = 10;
+      return;
+    }
+    if (c.mode == Mode::Wander || c.mode == Mode::Follow) setMode(c, Mode::Idle);
+    if (c.hold > 0) return;
+    pastime(2);
+    return;
+  }
+  const double pd = hdist(c.pos, player.pos);
+  if (pd > tameLeash || std::abs(player.pos.y - c.pos.y) > 16) {
+    // Lost you: it turns up beside you, on dry ground you can see.
+    for (int t = 0; t < 12; ++t) {
+      const double a = rand(c) * 2 * kPi, r = 2.5 + rand(c) * 2;
+      const double x = player.pos.x + std::sin(a) * r, z = player.pos.z + std::cos(a) * r;
+      if (h.water(x, z)) continue;
+      const double y = h.groundY(x, z);
+      if (std::abs(y - player.pos.y) > 2.5) continue;
+      const double half = d.width * c.scale * 0.5;
+      if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + std::max(0.3, double(d.height) * c.scale), z + half}))
+        continue;
+      c.pos = {x, y, z};
+      c.speed = 0;
+      c.yaw = yawTo(c.pos, player.pos);
+      setMode(c, Mode::Idle);
+      c.hold = 1;
+      return;
+    }
+  }
+  if (pd > 4.5) {
+    c.target = kPlayer;
+    setMode(c, Mode::Follow);
+    return;
+  }
+  if (c.mode == Mode::Follow || c.mode == Mode::Wander) {
+    setMode(c, Mode::Idle);
+    c.hold = 1 + rand(c) * 2;
+  }
+  if (c.hold > 0) return;
+  pastime(1);
+}
+
+FeedResult Ecosystem::feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock) {
+  FeedResult r;
+  Creature* c = findMut(id);
+  if (!c || !c->alive() || c->mode == Mode::Burrowed) return r;
+  const SpeciesDef& d = lib_.def(c->species);
+  r.fed = c->fed;
+  r.needed = c->feedsNeeded;
+  if (!d.tameable()) {
+    r.what = Feed::CantTame;
+    return r;
+  }
+  if (!d.eats(item)) {
+    r.what = Feed::WrongFood;
+    return r;
+  }
+  if (c->tame) {
+    if (c->health >= c->maxHealth - 0.01f) {
+      r.what = Feed::Full;
+      return r;
+    }
+    c->health = std::min(c->maxHealth, c->health + c->maxHealth * 0.3f);
+    r.what = Feed::Healed;
+    return r;
+  }
+  if (c->anger > 0 && c->angerAt == kPlayer) {
+    r.what = Feed::Angry;
+    return r;
+  }
+  if (c->mode == Mode::Flee && c->target == kPlayer) {
+    r.what = Feed::Scared;
+    return r;
+  }
+  if (c->feedsNeeded <= 0)
+    c->feedsNeeded = std::clamp(d.tameMin + int(rand(*c) * float(d.tameMax - d.tameMin + 1)), d.tameMin, d.tameMax);
+  ++c->fed;
+  r.fed = c->fed;
+  r.needed = c->feedsNeeded;
+  // It stops to eat, facing you.
+  c->target = kPlayer;
+  c->yaw = yawTo(c->pos, player.pos);
+  c->speed = 0;
+  setMode(*c, Mode::Idle);
+  c->hold = 2;
+  c->think = 1.5f;
+  if (c->fed < c->feedsNeeded) {
+    r.what = Feed::Fed;
+    return r;
+  }
+  makeTame(id, clock.time);
+  r.what = Feed::Tamed;
+  return r;
+}
+
+void Ecosystem::makeTame(std::uint32_t id, double time) {
+  Creature* c = findMut(id);
+  if (!c || !c->alive() || c->tame) return;
+  // Yours now. Its home region gets another in its place, in time.
+  recordKill(c->home, c->species, time);
+  leaveGroup(*c);
+  c->tame = true;
+  c->stay = false;
+  c->lured = false;
+  c->anger = 0;
+  c->hunger = 0;
+  c->name = kPetNames[std::size_t(rand(*c) * float(std::size(kPetNames))) % std::size(kPetNames)];
+  c->target = kPlayer;
+  setMode(*c, Mode::Follow);
+}
+
+void Ecosystem::setStay(std::uint32_t id, bool stay) {
+  Creature* c = findMut(id);
+  if (!c || !c->tame) return;
+  c->stay = stay;
+  c->stayAt = c->pos;
+  c->hold = 0;
+  c->think = 0;
+  if (stay) setMode(*c, Mode::Idle);
+}
+
+void Ecosystem::rename(std::uint32_t id, const std::string& name) {
+  Creature* c = findMut(id);
+  if (!c || !c->tame) return;
+  std::string n = name.substr(0, 24);
+  while (!n.empty() && n.back() == ' ') n.pop_back();
+  while (!n.empty() && n.front() == ' ') n.erase(n.begin());
+  if (!n.empty()) c->name = n;
+}
+
+void Ecosystem::release(std::uint32_t id) {
+  Creature* c = findMut(id);
+  if (!c || !c->tame) return;
+  c->tame = c->stay = false;
+  c->fed = c->feedsNeeded = 0;
+  c->name.clear();
+  c->home = regionAt(c->pos.x, c->pos.z);
+  c->target = 0;
+  c->hold = 0;
+  c->think = 0;
+  setMode(*c, Mode::Idle);
+}
+
+int Ecosystem::callTame(DVec3 to, double radius) {
+  int n = 0;
+  for (Creature& c : creatures_) {
+    if (!c.tame || !c.alive() || hdist(c.pos, to) > radius) continue;
+    c.stay = false;
+    c.target = kPlayer;
+    c.hold = 0;
+    if (!hunting(c.mode)) setMode(c, Mode::Follow);
+    ++n;
+  }
+  return n;
+}
+
+int Ecosystem::tameCount() const {
+  int n = 0;
+  for (const Creature& c : creatures_) n += c.tame && c.alive() ? 1 : 0;
+  return n;
+}
+
 // ---- Movement ----------------------------------------------------------------------------------------------------------
 
 bool Ecosystem::canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* yOut) const {
@@ -834,7 +1122,8 @@ void Ecosystem::damage(Creature& v, float amount, DamageType type, DVec3 point, 
     v.deadTime = 0;
     v.speed = 0;
     v.windup = -1;
-    recordKill(v.home, v.species, clock.time);
+    if (v.tame) notice(v, (v.name.empty() ? "Your " + d.name : v.name) + " died.", true);
+    else recordKill(v.home, v.species, clock.time);
     // The group gets a new leader.
     if (v.leader && v.group) {
       v.leader = false;
@@ -899,6 +1188,14 @@ bool Ecosystem::hit(std::uint32_t id, float amount, DamageType type, DVec3 point
   Creature* c = findMut(id);
   if (!c || !c->alive() || c->mode == Mode::Burrowed) return false;
   damage(*c, amount, type, point, dir, kPlayer, clock);
+  // Your animals that fight join in.
+  if (c->alive() && !c->tame)
+    for (Creature& o : creatures_)
+      if (o.tame && !o.stay && o.alive() && lib_.def(o.species).fighter() && hdist(o.pos, c->pos) < 30) {
+        o.target = c->id;
+        o.anger = 0;
+        setMode(o, Mode::Chase);
+      }
   return true;
 }
 
@@ -971,7 +1268,14 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
         break;
       }
       const double td = hdist(c.pos, tp);
-      if (c.target == kPlayer) {  // curious: watch from a distance
+      if (c.target == kPlayer && (c.tame || c.lured)) {  // close: to take the food, or to keep up with you
+        const double close = c.tame ? 2.4 : 1.7;
+        if (td > close + 0.5) steer(c, dt, h, tp, td > 7 ? std::min(d.run, 7.5f) : std::min(d.run, std::max(d.walk * 1.4f, 2.6f)));
+        else {
+          stop();
+          face(tp);
+        }
+      } else if (c.target == kPlayer) {  // curious: watch from a distance
         if (td > 18) steer(c, dt, h, tp, d.walk);
         else if (td < 11) steer(c, dt, h, tp, d.walk, true);
         else {
@@ -1132,7 +1436,7 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     }
     c.anger = std::max(0.0f, c.anger - dt);
     c.hold = std::max(0.0f, c.hold - dt);
-    if (d.hungerHours > 0) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
+    if (d.hungerHours > 0 && !c.tame) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
     c.think -= dt;
     if (c.think <= 0) think(c, h, player, clock);
     act(c, dt, h, player, clock);
@@ -1220,6 +1524,19 @@ void Ecosystem::write(json::Writer& w) const {
   for (auto& [region, list] : kills_)
     for (const Kill& k : list)
       w.beginArray().value(std::to_string(region)).value(lib_.def(k.species).id).value(k.time).endArray();
+  w.endArray();
+  w.key("tame").beginArray();
+  for (const Creature& c : creatures_) {
+    if (!c.tame || !c.alive()) continue;
+    w.beginObject();
+    w.key("species").value(lib_.def(c.species).id).key("name").value(c.name);
+    w.key("pos").beginArray().value(c.pos.x).value(c.pos.y).value(c.pos.z).endArray();
+    w.key("yaw").value(double(c.yaw)).key("scale").value(double(c.scale));
+    w.key("health").value(double(c.health)).key("maxHealth").value(double(c.maxHealth));
+    w.key("young").value(c.young).key("stay").value(c.stay);
+    w.key("stayAt").beginArray().value(c.stayAt.x).value(c.stayAt.y).value(c.stayAt.z).endArray();
+    w.endObject();
+  }
   w.endArray().endObject();
 }
 
@@ -1232,6 +1549,33 @@ void Ecosystem::read(const json::Value& v, std::string& warnings) {
       continue;
     }
     recordKill(std::strtoull(std::string(k.at(0).asString()).c_str(), nullptr, 10), s, k.at(2).asNumber());
+  }
+  for (std::size_t i = creatures_.size(); i-- > 0;)
+    if (creatures_[i].tame) remove(creatures_[i].id);
+  auto vec = [](const json::Value& a, DVec3 def) {
+    if (!a.isArray() || a.size() != 3) return def;
+    return DVec3{a.at(0).asNumber(def.x), a.at(1).asNumber(def.y), a.at(2).asNumber(def.z)};
+  };
+  for (json::Value t : v.get("tame").items()) {
+    const std::string sid = t.str("species");
+    const SpeciesIndex s = lib_.find(sid);
+    if (s == kNoSpecies) {
+      warnings += "a tame animal of unknown species " + sid + " was dropped\n";
+      continue;
+    }
+    const DVec3 pos = vec(t.get("pos"), {});
+    const std::uint32_t id = spawn(s, pos, 0, false, t.get("young").asBool(false));
+    Creature& c = *findMut(id);
+    c.tame = true;
+    c.name = t.str("name", lib_.def(s).name);
+    c.yaw = float(t.number("yaw", 0));
+    c.scale = std::clamp(float(t.number("scale", c.scale)), 0.2f, 5.0f);
+    c.maxHealth = std::max(0.1f, float(t.number("maxHealth", c.maxHealth)));
+    c.health = std::clamp(float(t.number("health", c.maxHealth)), 0.1f, c.maxHealth);
+    c.stay = t.get("stay").asBool(false);
+    c.stayAt = vec(t.get("stayAt"), pos);
+    c.hunger = 0;
+    c.mode = Mode::Idle;
   }
 }
 

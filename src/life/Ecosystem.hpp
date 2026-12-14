@@ -10,6 +10,11 @@
 // flee, stalk, warn, charge, ...) from its species' temperament, schedule and traits, and steers over the ground the
 // Habitat describes. Animals far from the player think less often (docs/ARCHITECTURE.md section 10).
 //
+// Taming: an animal whose species has a "tame" entry comes up to a player holding one of its foods (enemies only if
+// the player crouches), and takes it from their hand. After a few feeds it's the player's: it follows them, rests
+// where they tell it to stay, fights for them if it fights at all, is never put away with its region, and is saved
+// with the world. Its home region gets a replacement after the species' regrowDays, as if it had been hunted.
+//
 // No rendering and no input. Units are metres; yaw 0 faces +Z, and forward is (sin yaw, 0, cos yaw).
 #pragma once
 
@@ -68,6 +73,13 @@ struct Creature {
   float zig = 0;                   // zig-zag phase
   int avoid = 1;                   // which way it turns round obstacles
   std::uint64_t rng = 0;
+  // Taming
+  bool tame = false;               // the player's
+  bool stay = false;               // tame: told to stay at stayAt
+  bool lured = false;              // wild: coming for the food in the player's hand
+  int fed = 0, feedsNeeded = 0;    // wild: feeds so far, and how many it takes (0: not rolled yet)
+  std::string name;                // tame: what the player calls it
+  DVec3 stayAt;
 
   bool alive() const { return mode != Mode::Dead; }
 };
@@ -92,6 +104,7 @@ struct Observer {
   bool present = false;           // alive and in the world
   bool sprinting = false;         // louder
   bool sneaking = false;          // quieter (crouched)
+  std::string held;               // item id in their hand: animals that eat it come closer
 };
 
 struct Clock {
@@ -114,6 +127,24 @@ struct HitEvent {
 struct Notice {
   std::uint32_t creature = 0;
   std::string text;
+  bool always = false;            // show it however far away (your animal died)
+};
+
+// What feeding an animal from your hand did.
+enum class Feed : std::uint8_t {
+  Nothing,    // nothing alive there
+  CantTame,   // it doesn't take food from people
+  WrongFood,  // it doesn't eat that
+  Scared,     // it's running from you
+  Angry,      // it's after you
+  Fed,        // one step closer to tame
+  Tamed,      // it's yours
+  Healed,     // your own animal, hurt: it gets better
+  Full,       // your own animal, not hurt
+};
+struct FeedResult {
+  Feed what = Feed::Nothing;
+  int fed = 0, needed = 0;
 };
 
 class Ecosystem {
@@ -130,6 +161,9 @@ class Ecosystem {
   bool autoSpawn = true;          // tests turn it off and place animals themselves
   std::size_t maxCreatures = 140;
   float carcassSeconds = 600;     // a carcass lasts this long (real seconds) unless butchered first
+  float healthScale = 1;          // wild animals spawn with this much more health (difficulty)
+  float enemySpawnScale = 1;      // regions hold this many times the enemies (difficulty)
+  float tameLeash = 48;           // metres: a following animal further than this catches up at once
 
   void update(float dt, const Habitat& h, const Observer& player, const Clock& clock);
 
@@ -145,6 +179,19 @@ class Ecosystem {
 
   // The player strikes an animal. Returns false if there is nothing alive there.
   bool hit(std::uint32_t id, float damage, DamageType type, DVec3 point, DVec3 dir, const Clock& clock);
+  // ---- Taming ----
+  // Would this animal come for the food in the player's hand?
+  bool lured(const Creature& c, const Observer& player) const;
+  // The player feeds an animal `item` from their hand (the caller takes the item away if it ate).
+  FeedResult feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock);
+  // Makes it the player's at once (feed() calls this on the last feed; tests and scripted runs call it directly).
+  void makeTame(std::uint32_t id, double time);
+  void setStay(std::uint32_t id, bool stay);
+  void rename(std::uint32_t id, const std::string& name);
+  void release(std::uint32_t id);                 // wild again
+  int callTame(DVec3 to, double radius);          // tame animals in range stop staying and come; returns how many
+  int tameCount() const;
+
   // Nearest animal along a ray (dead ones too if `dead`), within maxT metres.
   bool raycast(DVec3 origin, DVec3 dir, double maxT, bool dead, std::uint32_t& id, double& t) const;
   // The point at the middle of an animal's body.
@@ -162,7 +209,7 @@ class Ecosystem {
   void recordKill(std::uint64_t region, SpeciesIndex s, double time);
   bool regionActive(std::uint64_t region) const { return active_.count(region) != 0; }
 
-  // Saving: the kills (with times) and nothing else.
+  // Saving: the kills (with times) and the tame animals; wild ones are put back by the regions.
   void write(json::Writer& w) const;
   void read(const json::Value& v, std::string& warnings);
 
@@ -175,6 +222,8 @@ class Ecosystem {
   void spawnRegions(const Habitat& h, const Observer& player, const Clock& clock);
   void activate(std::uint64_t region, const Habitat& h, const Observer& player, const Clock& clock);
   void think(Creature& c, const Habitat& h, const Observer& player, const Clock& clock);
+  void thinkTame(Creature& c, const Habitat& h, const Observer& player);
+  void leaveGroup(Creature& c);
   void act(Creature& c, float dt, const Habitat& h, const Observer& player, const Clock& clock);
   void steer(Creature& c, float dt, const Habitat& h, DVec3 goal, float speed, bool away = false);
   bool canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* y = nullptr) const;
@@ -183,7 +232,7 @@ class Ecosystem {
   void strike(Creature& c, const Observer& player, const Clock& clock);
   void damage(Creature& victim, float amount, DamageType type, DVec3 point, DVec3 dir, std::uint32_t attacker,
               const Clock& clock);
-  void notice(Creature& c, const std::string& text);
+  void notice(Creature& c, const std::string& text, bool always = false);
   bool active(const SpeciesDef& d, const Clock& clock) const;
   float rand(Creature& c);
   const Creature* leaderOf(const Creature& c) const;

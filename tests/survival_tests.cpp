@@ -682,6 +682,80 @@ static void testWildlife() {
                              g_species.find("pb:deer"), w2.time(), w2.daySeconds()) == 1);
 }
 
+
+static void testTamingInWorld() {
+  // Every food an animal can be tamed with exists.
+  for (const auto& d : g_species.defs())
+    for (const auto& f : d.tameFoods) CHECK(g_rules.findItem(f) != kNoItem && g_rules.item(g_rules.findItem(f)).isFood);
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  Player& pl = w.player();
+  pl.inv.clear();
+  CHECK(!w.callPets().ok);
+  const std::uint32_t rabbit = placeAnimal(w, "pb:rabbit", 2.4);
+  // Nothing in hand, or the wrong food: no feeding (the right mouse button eats it yourself instead).
+  CHECK(!w.canFeed(rabbit).ok);
+  pl.inv.add(item("pb:raw_meat"), 1);
+  pl.hotbar = slotOf(w, item("pb:raw_meat"));
+  CHECK(!w.canFeed(rabbit).ok && w.canFeed(rabbit).message.find("doesn't eat") != std::string::npos);
+  pl.inv.add(item("pb:berries"), 5);
+  pl.hotbar = slotOf(w, item("pb:berries"));
+  CHECK(w.canFeed(rabbit).ok);
+  Result r;
+  int used = 0;
+  do {
+    r = w.feed(rabbit);
+    ++used;
+  } while (r.ok && !w.isPet(rabbit) && used < 5);
+  CHECK(w.isPet(rabbit));
+  CHECK(r.message.find("tame") != std::string::npos);
+  CHECK(pl.inv.count(item("pb:berries")) == 5 - used);
+  // You can't strike your own animal.
+  const Result s = w.canStrike(rabbit, eyeOf(w), aimAt(w, rabbit));
+  CHECK(!s.ok && s.message.find("your rabbit") != std::string::npos);
+  CHECK(w.renamePet(rabbit, "Clover").ok);
+  CHECK(w.setPetStay(rabbit, true).ok && w.life()->find(rabbit)->stay);
+  CHECK(w.callPets().ok && !w.life()->find(rabbit)->stay);
+  // It follows you about the world.
+  tickFine(w, 1.0f);
+  CHECK(w.life()->find(rabbit) != nullptr);
+
+  // Saved with the world.
+  const std::string dir = "build/test_world_pets";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo info2;
+  double t2 = 0;
+  CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+  SurvivalWorld w2(g_rules, g_features, info2, &g_species);
+  CHECK(w2.load(dir, errors));
+  int pets = 0;
+  for (const auto& c : w2.life()->creatures())
+    if (c.tame) {
+      ++pets;
+      CHECK(c.name == "Clover" && c.species == g_species.find("pb:rabbit"));
+    }
+  CHECK(pets == 1);
+  CHECK(w2.releasePet(w2.life()->creatures()[0].id).ok || pets != 1);
+  std::filesystem::remove_all(dir);
+
+  // Demanding: wild animals are tougher, and there are more enemies.
+  WorldInfo di = info;
+  di.difficulty = Difficulty::Demanding;
+  SurvivalWorld dw(g_rules, g_features, di, &g_species);
+  dw.startNew();
+  tickFine(dw, 0.1f);
+  CHECK(dw.life()->enemySpawnScale == 2.0f && dw.life()->healthScale == 1.5f);
+  const std::uint32_t deer = placeAnimal(dw, "pb:deer", 6);
+  CHECK(std::abs(dw.life()->find(deer)->maxHealth - g_species.def(g_species.find("pb:deer")).health * 1.5f) < 0.01f);
+  CHECK(w.life()->healthScale == 1.0f);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -698,5 +772,6 @@ int main() {
   testPlayThrough();
   testDemandingDeath();
   testWildlife();
+  testTamingInWorld();
   return testResult();
 }

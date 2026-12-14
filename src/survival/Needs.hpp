@@ -21,6 +21,8 @@ struct DifficultyRules {
   bool keepInventory;     // on death
   float coldRate;         // how fast warmth falls per degree below comfortable, per minute
   float creatureDamage;   // multiplies what animals' attacks do to you
+  float creatureHealth;   // multiplies every wild animal's health
+  float enemySpawns;      // multiplies how many enemies live in a region
 };
 const DifficultyRules& difficultyRules(Difficulty d);
 

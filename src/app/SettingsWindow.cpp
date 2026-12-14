@@ -53,7 +53,10 @@ bool pageGameplay(Settings& s) {
   ImGui::SeparatorText("Survival");
   ch |= ImGui::Checkbox("Pause when the game isn't the active window", &s.pauseWhenUnfocused);
   ch |= ImGui::Checkbox("Show what you aim at", &s.showAimText);
-  tip("The name of the tree, rock, animal or part under the crosshair, and why you can't work it.");
+  tip("The name of the tree, rock, animal or part under the crosshair, and why you can't work it. Animals say whether "
+      "they're enemies or neutral, and how to tame them.");
+  ch |= ImGui::Checkbox("Show your animals' names", &s.showAnimalNames);
+  tip("A name over each animal you've tamed, so you can find them.");
   ch |= ImGui::SliderFloat("Messages stay for", &s.messageSeconds, 2.0f, 20.0f, "%.0f s");
   {
     const char* blood[] = {"off", "stylized", "full"};
@@ -403,6 +406,7 @@ void resetPage(Settings& s, SettingsPage p) {
       s.sneakToggle = d.sneakToggle;
       s.pauseWhenUnfocused = d.pauseWhenUnfocused;
       s.showAimText = d.showAimText;
+      s.showAnimalNames = d.showAnimalNames;
       s.messageSeconds = d.messageSeconds;
       s.bloodEffects = d.bloodEffects;
       s.autosaveMinutes = d.autosaveMinutes;

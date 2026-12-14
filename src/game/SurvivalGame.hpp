@@ -7,6 +7,7 @@
 #include "game/Walker.hpp"
 
 #include <deque>
+#include <functional>
 #include <memory>
 #include <string>
 #include <unordered_map>
@@ -104,6 +105,12 @@ class SurvivalGame {
   void drawMessages();
   void drawInventory();
   void drawStationWindow();
+  void drawPetWindow();
+  void drawAnimalNames();
+  std::string foodList(const life::SpeciesDef& d) const;
+  // The animal you mean: the one under the crosshair, else the nearest one close in front of you that `want` accepts
+  // (small animals are hard to aim at). 0 if none.
+  std::uint32_t animalInFront(const std::function<bool(const life::Creature&)>& want) const;  // "berries or roasted berries"
   void drawPause();
   void drawDeath();
   void drawLoading();
@@ -144,7 +151,8 @@ class SurvivalGame {
   Target target_;
   float work_ = 0, workNeeded_ = 0;
   std::string workKey_;
-  std::string targetText_, targetWhy_;
+  std::string targetText_, targetWhy_, targetHint_;
+  unsigned targetColour_ = 0xEBFFFFFFu;  // ImU32 of the aim text
 
   // Building mode
   bool buildMode_ = false;
@@ -160,6 +168,9 @@ class SurvivalGame {
   bool showInventory_ = false, showHelp_ = false, showStats_ = false, paused_ = false, showSettings_ = false,
        settingsChanged_ = false;
   std::uint32_t stationWindow_ = 0;
+  std::uint32_t petWindow_ = 0;       // the card of one of your animals
+  char petName_[32] = "";
+  bool petRelease_ = false;           // asking: set it free?
   int heldSlot_ = -1;                 // inventory slot picked up for moving
   int partMaterialTab_ = 0;
   char partSearch_[48] = "";

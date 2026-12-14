@@ -418,6 +418,198 @@ void testGiraffeBrowses() {
   CHECK(browsed);
 }
 
+
+void testKinds() {
+  for (const char* id : {"pb:wolf", "pb:bear", "pb:lion", "pb:giant_scorpion", "pb:giant_spider"}) CHECK(g_lib.def(sp(id)).enemy());
+  for (const char* id : {"pb:rabbit", "pb:fox", "pb:deer", "pb:boar", "pb:zebra", "pb:giraffe", "pb:elephant"})
+    CHECK(!g_lib.def(sp(id)).enemy());
+  for (const char* id : {"pb:rabbit", "pb:fox", "pb:deer", "pb:boar", "pb:wolf", "pb:elephant"}) CHECK(g_lib.def(sp(id)).tameable());
+  for (const char* id : {"pb:bear", "pb:lion", "pb:giant_spider", "pb:giant_scorpion", "pb:zebra", "pb:giraffe"})
+    CHECK(!g_lib.def(sp(id)).tameable());
+  CHECK(g_lib.def(sp("pb:wolf")).eats("pb:raw_meat") && !g_lib.def(sp("pb:wolf")).eats("pb:berries"));
+  CHECK(g_lib.def(sp("pb:wolf")).fighter() && !g_lib.def(sp("pb:rabbit")).fighter() && !g_lib.def(sp("pb:fox")).fighter());
+  for (const SpeciesDef& d : g_lib.defs()) CHECK(d.tameMin <= d.tameMax);
+  // The default follows the temperament; the file can say otherwise; nonsense is refused.
+  CHECK(defaultKind(Temperament::Hostile) == Kind::Enemy && defaultKind(Temperament::Defensive) == Kind::Neutral);
+  Kind k;
+  CHECK(kindFromId("enemy", k) && k == Kind::Enemy && !kindFromId("friend", k));
+  CHECK(std::string(kindName(Kind::Neutral)) == "Neutral");
+}
+
+// Demanding: more enemies, tougher animals.
+void testDifficulty() {
+  Field forest;
+  forest.b = world::Biome::Taiga;
+  auto census = [&](float enemies, float health, int& enemyCount, int& neutralCount, float& wolfHealth) {
+    Ecosystem e(g_lib);
+    e.setSeed(5);
+    e.maxCreatures = 5000;
+    e.spawnRadius = 1500;
+    e.despawnRadius = 1700;
+    e.enemySpawnScale = enemies;
+    e.healthScale = health;
+    Run r;
+    r.go(e, forest, at(0, 0), noon(), 0.1f);
+    enemyCount = neutralCount = 0;
+    wolfHealth = 0;
+    for (const Creature& c : e.creatures()) {
+      (g_lib.def(c.species).enemy() ? enemyCount : neutralCount) += 1;
+      if (c.species == sp("pb:wolf") && !c.young) wolfHealth = std::max(wolfHealth, c.maxHealth);
+    }
+  };
+  int en, nn, ed, nd;
+  float wn, wd;
+  census(1, 1, en, nn, wn);
+  census(2, 1.5f, ed, nd, wd);
+  std::printf("  enemies: normal %d, demanding %d; neutrals %d / %d; wolf health %.0f / %.0f\n", en, ed, nn, nd, wn, wd);
+  CHECK(en > 5);
+  CHECK(ed > en * 1.6 && ed < en * 2.4);
+  CHECK(nd == nn);
+  CHECK(std::abs(wd - wn * 1.5f) < 0.01f);
+}
+
+void testTaming() {
+  Field f;
+  Clock c = noon();
+  c.timeOfDay = 0.3f;  // rabbits are about
+  const SpeciesIndex rabbit = sp("pb:rabbit");
+  Ecosystem e = quiet();
+  const std::uint32_t id = e.spawn(rabbit, {9, 0, 0});
+  const std::uint64_t home = e.find(id)->home;
+  Observer me = at(0, 0);
+  me.held = "pb:berries";
+  Run r;
+  // Holding berries and walking: it comes to you instead of freezing.
+  r.go(e, f, me, c, 4.0f);
+  CHECK(e.find(id)->lured);
+  CHECK(dist(*e.find(id), me) < 3);
+  // The wrong food: it doesn't eat that, and nothing is used up.
+  CHECK(e.feed(id, "pb:raw_meat", me, c).what == Feed::WrongFood);
+  // Feed it until it's yours (1 or 2 feeds).
+  FeedResult fr;
+  int feeds = 0;
+  do {
+    fr = e.feed(id, "pb:berries", me, c);
+    ++feeds;
+  } while (fr.what == Feed::Fed && feeds < 10);
+  CHECK(fr.what == Feed::Tamed);
+  CHECK(feeds >= 1 && feeds <= 2);
+  const Creature* t = e.find(id);
+  CHECK(t->tame && !t->name.empty() && t->group == 0);
+  CHECK(e.tameCount() == 1);
+  CHECK(e.depletion(home, rabbit, c.time, c.daySeconds) == 1);  // its home gets another, in time
+  // It follows you.
+  Observer away = me;
+  away.pos = {25, 0, 0};
+  r.go(e, f, away, c, 8.0f);
+  CHECK(dist(*e.find(id), away) < 5);
+  // Too far: it catches up at once.
+  away.pos = {300, 0, 0};
+  r.go(e, f, away, c, 1.0f);
+  CHECK(dist(*e.find(id), away) < 6);
+  // Told to stay, it stays.
+  e.setStay(id, true);
+  const DVec3 spot = e.find(id)->pos;
+  away.pos = {340, 0, 0};
+  r.go(e, f, away, c, 6.0f);
+  CHECK(std::hypot(e.find(id)->pos.x - spot.x, e.find(id)->pos.z - spot.z) < 5);
+  // Fed when not hurt: not hungry. Hurt: it heals.
+  CHECK(e.feed(id, "pb:berries", away, c).what == Feed::Full);
+  e.findMut(id)->health = 1;
+  CHECK(e.feed(id, "pb:berries", away, c).what == Feed::Healed && e.find(id)->health > 1);
+  // Called, it comes.
+  CHECK(e.callTame(away.pos, 80) == 1);
+  CHECK(!e.find(id)->stay);
+  r.go(e, f, away, c, 10.0f);
+  CHECK(dist(*e.find(id), away) < 5);
+  e.rename(id, "  Flopsy  ");
+  CHECK(e.find(id)->name == "Flopsy");
+
+  // Saved with the world; nothing else alive is.
+  e.setStay(id, true);
+  e.spawn(rabbit, {50, 0, 50});
+  json::Writer w;
+  e.write(w);
+  json::Document doc;
+  std::string err;
+  CHECK(doc.parse(w.text(), "life", err));
+  Ecosystem e2 = quiet();
+  e2.read(doc.root(), err);
+  CHECK(err.empty());
+  CHECK(e2.creatures().size() == 1);
+  if (!e2.creatures().empty()) {
+    const Creature& back = e2.creatures()[0];
+    CHECK(back.tame && back.stay && back.name == "Flopsy" && back.species == rabbit);
+    CHECK(std::hypot(back.pos.x - e.find(id)->pos.x, back.pos.z - e.find(id)->pos.z) < 0.01);
+  }
+
+  // Tame animals are never put away with their region.
+  Ecosystem roam(g_lib);
+  roam.setSeed(3);
+  const std::uint32_t pet = roam.spawn(rabbit, {0, 0, 0});
+  roam.findMut(pet)->tame = true;
+  roam.findMut(pet)->stay = true;
+  roam.findMut(pet)->stayAt = {0, 0, 0};
+  Run rr;
+  rr.go(roam, f, at(0, 0), c, 1.1f);
+  rr.go(roam, f, at(5000, 0), c, 1.1f);
+  CHECK(roam.find(pet) != nullptr);
+
+  // Set free, it's wild again.
+  e.release(id);
+  CHECK(!e.find(id)->tame && e.find(id)->name.empty());
+  CHECK(e.tameCount() == 0);
+
+  // A rabbit you've just hit won't eat from your hand.
+  Ecosystem h = quiet();
+  const std::uint32_t hurt = h.spawn(rabbit, {2, 0, 0});
+  CHECK(h.hit(hurt, 1, DamageType::Blunt, h.center(*h.find(hurt)), {1, 0, 0}, c));
+  CHECK(h.feed(hurt, "pb:berries", me, c).what == Feed::Angry);
+  // Animals with no "tame" entry can't be tamed.
+  const std::uint32_t bear = h.spawn(sp("pb:bear"), {0, 0, 30});
+  CHECK(h.feed(bear, "pb:raw_meat", me, c).what == Feed::CantTame);
+}
+
+void testTameWolf() {
+  Field f;
+  const SpeciesIndex wolf = sp("pb:wolf");
+  Ecosystem e = quiet();
+  const std::uint32_t id = e.spawn(wolf, {6, 0, 0});
+  Observer me = at(0, 0);
+  me.held = "pb:raw_meat";
+  // An enemy only comes for food if you crouch.
+  CHECK(!e.lured(*e.find(id), me));
+  me.sneaking = true;
+  CHECK(e.lured(*e.find(id), me));
+  me.sprinting = true;
+  CHECK(!e.lured(*e.find(id), me));
+  me.sprinting = false;
+  Clock c = noon();
+  FeedResult fr;
+  for (int i = 0; i < 10 && fr.what != Feed::Tamed; ++i) fr = e.feed(id, "pb:raw_meat", me, c);
+  CHECK(fr.what == Feed::Tamed);
+  CHECK(fr.needed >= 3 && fr.needed <= 5);
+
+  // A spider comes for you at night: your wolf goes for it.
+  const std::uint32_t spider = e.spawn(sp("pb:giant_spider"), {0, 0, 14});
+  Run r;
+  r.go(e, f, at(0, 0), night(), 12.0f);
+  int bites = 0;
+  for (auto& h : r.hits) bites += h.attacker == id && h.victim == spider;
+  CHECK(bites > 0);
+  // It never turns on you.
+  for (auto& h : r.hits) CHECK(!(h.attacker == id && h.victim == kPlayer));
+
+  // You strike a deer: your wolf joins in.
+  Ecosystem d = quiet();
+  const std::uint32_t w2 = d.spawn(wolf, {0, 0, 2});
+  d.findMut(w2)->tame = true;
+  const std::uint32_t deer = d.spawn(sp("pb:deer"), {0, 0, 6});
+  CHECK(d.hit(deer, 1, DamageType::Pierce, d.center(*d.find(deer)), {0, 0, 1}, noon()));
+  CHECK(d.find(w2)->target == deer);
+  CHECK(d.find(w2)->mode == Mode::Chase);
+}
+
 }  // namespace
 
 int main() {
@@ -438,5 +630,9 @@ int main() {
   testObstacles();
   testRaycastAndCarcass();
   testGiraffeBrowses();
+  testKinds();
+  testDifficulty();
+  testTaming();
+  testTameWolf();
   return testResult();
 }

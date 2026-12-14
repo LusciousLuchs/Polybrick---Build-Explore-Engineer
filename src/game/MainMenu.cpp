@@ -219,9 +219,10 @@ void MainMenu::drawNewWorld(Action& a) {
   const char* diffs[] = {"Relaxed", "Normal", "Demanding"};
   ImGui::Combo("Difficulty", &diff, diffs, 3);
   in.difficulty = survival::Difficulty(diff);
-  ImGui::TextDisabled(diff == 0 ? "Hunger and thirst come slowly. Keep everything when you die."
+  ImGui::TextDisabled(diff == 0 ? "Hunger and thirst come slowly; animals bite softly. Keep everything when you die."
                       : diff == 1 ? "The intended pace. Keep everything when you die."
-                                  : "Needs bite hard, tools wear fast. Lose what you carry when you die.");
+                                  : "Needs bite hard, tools wear fast. Twice the enemies, and tougher animals.\n"
+                                    "Lose what you carry when you die.");
   if (ImGui::CollapsingHeader("World")) {
     int size = 1;
     for (int i = 0; i < 4; ++i)

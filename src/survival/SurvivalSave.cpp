@@ -265,7 +265,7 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   rolls_ = std::strtoull(r.str("rolls", "0").c_str(), nullptr, 10);
 
   const json::Value p = r.get("player");
-  player_ = Player{};
+  player_ = Player();
   player_.inv.setRules(&rules_);
   player_.pos = readVec(p.get("pos"));
   player_.spawn = readVec(p.get("spawn"), player_.pos);

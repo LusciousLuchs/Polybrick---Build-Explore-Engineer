@@ -6,10 +6,11 @@ namespace pb::survival {
 
 namespace {
 const DifficultyRules kRules[3] = {
-    // hunger thirst starve cold  regen wear keep  coldRate creatureDamage
-    {150, 100, 2.0f, 1.5f, 6.0f, 0.5f, true, 0.8f, 0.5f},     // Relaxed: needs are a gentle nudge; animals bite softly
-    {80, 55, 5.0f, 4.0f, 3.0f, 1.0f, true, 1.5f, 1.0f},       // Normal
-    {45, 30, 10.0f, 8.0f, 1.5f, 1.5f, false, 2.5f, 1.0f},     // Demanding: lose your pack on death
+    // hunger thirst starve cold  regen wear keep  coldRate creatureDamage creatureHealth enemySpawns
+    {150, 100, 2.0f, 1.5f, 6.0f, 0.5f, true, 0.8f, 0.5f, 1.0f, 1.0f},    // Relaxed: needs are a gentle nudge; animals bite softly
+    {80, 55, 5.0f, 4.0f, 3.0f, 1.0f, true, 1.5f, 1.0f, 1.0f, 1.0f},      // Normal
+    // Demanding: lose your pack on death; animals take half again as many blows, and twice the enemies roam.
+    {45, 30, 10.0f, 8.0f, 1.5f, 1.5f, false, 2.5f, 1.0f, 1.5f, 2.0f},
 };
 const char* kNames[3] = {"Relaxed", "Normal", "Demanding"};
 const char* kIds[3] = {"relaxed", "normal", "demanding"};

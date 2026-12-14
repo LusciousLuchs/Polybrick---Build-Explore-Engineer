@@ -61,9 +61,14 @@ std::vector<ActionInfo> makeTable() {
     w.held = w.staysOn = true;
   }
   add(Act::UseItem, "foot.use", G::OnFoot, "Doing", "Use what's in your hand",
-      "Eat, drink, fill a pot, or place a workstation or a block of ground.", mouseR);
-  add(Act::Interact, "foot.interact", G::OnFoot, "Doing", "Open / drink", "Opens the workstation you aim at; drinks from water.", L('E'))
+      "Eat, drink, fill a pot, or place a workstation or a block of ground. Aimed at an animal that eats what you hold: feed "
+      "it (to tame it, or to heal your own).", mouseR);
+  add(Act::Interact, "foot.interact", G::OnFoot, "Doing", "Open / drink / your animal",
+      "Opens the workstation you aim at; drinks from water; aimed at one of your animals, opens its card (name, follow or "
+      "stay, set free).", L('E'))
       .staysOn = true;
+  add(Act::CallPets, "foot.call_pets", G::OnFoot, "Doing", "Call your animals",
+      "Survival: every animal you've tamed within 80 m stops staying put and comes to you.", L('X'));
   add(Act::Inventory, "foot.inventory", G::OnFoot, "Doing", "Inventory / part browser",
       "Survival: your things, and making them. Creative: frees the mouse for the part browser and colours.", L('I'), key(k::Tab));
   add(Act::BuildMode, "foot.build", G::OnFoot, "Doing", "Building mode on/off",

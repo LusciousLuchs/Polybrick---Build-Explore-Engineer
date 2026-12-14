@@ -57,7 +57,7 @@ enum class Act : std::uint16_t {
   // General
   Pause, Help, HideHud, Stats, Fullscreen, Screenshot,
   // On foot
-  Forward, Back, Left, Right, Jump, Sprint, Sneak, Fly, Work, UseItem, Interact, Inventory, BuildMode, TurnStation,
+  Forward, Back, Left, Right, Jump, Sprint, Sneak, Fly, Work, UseItem, Interact, CallPets, Inventory, BuildMode, TurnStation,
   NextItem, PrevItem, Slot1, Slot2, Slot3, Slot4, Slot5, Slot6, Slot7, Slot8, Slot9,
   // Building
   PlacePart, TurnPart, TurnPartBack, TipPart, TipPartSide, NextStud,

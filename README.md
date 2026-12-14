@@ -22,7 +22,7 @@ Download the newest build from the [Releases page](https://github.com/LusciousLu
 The game updates itself: it checks the latest release at start-up and installs a newer one when you restart.
 
 The title screen offers **survival** (a generated world: gather, craft at workstations up to bronze, build with the parts
-you make, hunt or avoid the wildlife, stay fed, watered and warm) and **creative building**, where you walk or fly around your build (or switch to an orbit camera). The controls are the same
+you make, hunt, avoid or tame the wildlife, stay fed, watered and warm) and **creative building**, where you walk or fly around your build (or switch to an orbit camera). The controls are the same
 in both, and every key can be changed in Settings > Controls, which has a search box. Press F1 in either to see the keys. Survival worlds are
 kept in `Documents\PolyBrick\Worlds`, one folder per world.
 

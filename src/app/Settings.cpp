@@ -82,6 +82,7 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   b("pauseWhenUnfocused", out.pauseWhenUnfocused);
   f("messageSeconds", out.messageSeconds);
   b("showAimText", out.showAimText);
+  b("showAnimalNames", out.showAnimalNames);
   b("showCrosshair", out.showCrosshair);
   f("crosshairSize", out.crosshairSize);
   i("crosshairColour", out.crosshairColour);
@@ -141,6 +142,7 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("pauseWhenUnfocused", s.pauseWhenUnfocused);
   kv("messageSeconds", double(s.messageSeconds));
   kv("showAimText", s.showAimText);
+  kv("showAnimalNames", s.showAnimalNames);
   kv("showCrosshair", s.showCrosshair);
   kv("crosshairSize", double(s.crosshairSize));
   kv("crosshairColour", s.crosshairColour);

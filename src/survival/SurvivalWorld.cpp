@@ -131,7 +131,7 @@ void SurvivalWorld::startNew() {
   std::int64_t x, z;
   gen_.findSpawn(x, z);
   const std::int64_t y = terrain_.surfaceY(x, z);
-  player_ = Player{};
+  player_ = Player();
   player_.inv.setRules(&rules_);
   player_.pos = {(x + 0.5) * kCellM, y * kPlateM, (z + 0.5) * kCellM};
   player_.spawn = player_.pos;
@@ -279,6 +279,10 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     o.present = !player_.dead;
     o.sprinting = act.sprinting;
     o.sneaking = act.sneaking;
+    if (const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)]; !hand.empty()) o.held = rules_.item(hand.item).id;
+    const DifficultyRules& dr = difficultyRules(info_.difficulty);
+    life_->healthScale = dr.creatureHealth;
+    life_->enemySpawnScale = dr.enemySpawns;
     life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
     for (life::HitEvent& h : life_->takeHits()) {
       if (h.victim == life::kPlayer) {
@@ -982,6 +986,7 @@ Result SurvivalWorld::canStrike(std::uint32_t id, DVec3 eye, DVec3 dir) const {
   if (player_.dead || !life_) return Result::no("");
   const life::Creature* c = life_->find(id);
   if (!c || !c->alive()) return Result::no("Nothing there");
+  if (c->tame) return Result::no("That's " + c->name + ", your " + lowerName(life_->species().def(c->species).name));
   const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
   const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
   std::uint32_t got = 0;
@@ -1062,6 +1067,84 @@ Result SurvivalWorld::butcher(std::uint32_t id) {
   life_->remove(id);
   r.message += got.empty() ? "Nothing useful" : "+ " + got;
   return r;
+}
+
+Result SurvivalWorld::canFeed(std::uint32_t id) const {
+  if (player_.dead || !life_) return Result::no("");
+  const life::Creature* c = life_->find(id);
+  if (!c || !c->alive()) return Result::no("");
+  const life::SpeciesDef& sd = life_->species().def(c->species);
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty() || !sd.tameable()) return Result::no("");
+  const ItemDef& food = rules_.item(hand.item);
+  const std::string who = c->tame ? c->name : "The " + lowerName(sd.name);
+  if (!sd.eats(food.id)) return Result::no(who + " doesn't eat " + lowerName(food.name));
+  const DVec3 m = life_->center(*c);
+  if (std::hypot(m.x - player_.pos.x, m.z - player_.pos.z) > kFeedReach || std::abs(m.y - player_.pos.y) > 2.5)
+    return Result::no(c->tame ? "Come closer to feed " + c->name : "Let it come closer to take the " + lowerName(food.name));
+  if (c->tame && c->health >= c->maxHealth - 0.01f) return Result::no(c->name + " isn't hungry");
+  return Result::yes(c->tame ? "Feed " + c->name : "Feed the " + lowerName(sd.name));
+}
+
+Result SurvivalWorld::feed(std::uint32_t id) {
+  Result r = canFeed(id);
+  if (!r.ok) return r;
+  ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  const std::string foodId = rules_.item(hand.item).id, foodName = lowerName(rules_.item(hand.item).name);
+  life::Observer o;
+  o.pos = player_.pos;
+  o.present = true;
+  const life::FeedResult f = life_->feed(id, foodId, o, {time_, daySeconds(), timeOfDay()});
+  const life::Creature* c = life_->find(id);
+  const std::string species = c ? lowerName(life_->species().def(c->species).name) : "animal";
+  switch (f.what) {
+    case life::Feed::Fed:
+      r = Result::yes("The " + species + " takes the " + foodName + " from your hand (" + std::to_string(f.fed) + " of " +
+                      std::to_string(f.needed) + ")");
+      break;
+    case life::Feed::Tamed: r = Result::yes("The " + species + " is tame! You call it " + c->name + "."); break;
+    case life::Feed::Healed: r = Result::yes(c->name + " eats the " + foodName + " and looks better"); break;
+    case life::Feed::Full: return Result::no(c->name + " isn't hungry");
+    case life::Feed::Scared: return Result::no("It's too frightened: come slowly, holding its food");
+    case life::Feed::Angry: return Result::no("It's too angry to eat from your hand");
+    case life::Feed::WrongFood: return Result::no("It doesn't eat " + foodName);
+    default: return Result::no("It won't take food from you");
+  }
+  if (--hand.count <= 0) hand = {};
+  return r;
+}
+
+bool SurvivalWorld::isPet(std::uint32_t id) const {
+  const life::Creature* c = life_ ? life_->find(id) : nullptr;
+  return c && c->tame && c->alive();
+}
+
+Result SurvivalWorld::setPetStay(std::uint32_t id, bool stay) {
+  if (!isPet(id)) return Result::no("");
+  life_->setStay(id, stay);
+  const life::Creature& c = *life_->find(id);
+  return Result::yes(c.name + (stay ? " stays here" : " follows you"));
+}
+
+Result SurvivalWorld::renamePet(std::uint32_t id, const std::string& name) {
+  if (!isPet(id)) return Result::no("");
+  life_->rename(id, name);
+  return Result::yes();
+}
+
+Result SurvivalWorld::releasePet(std::uint32_t id) {
+  if (!isPet(id)) return Result::no("");
+  const std::string name = life_->find(id)->name;
+  life_->release(id);
+  return Result::yes(name + " is free and wild again");
+}
+
+Result SurvivalWorld::callPets() {
+  if (player_.dead || !life_) return Result::no("");
+  if (life_->tameCount() == 0) return Result::no("You haven't tamed any animals yet");
+  const int n = life_->callTame(player_.pos, 80);
+  if (n == 0) return Result::no("None of your animals is near enough to hear you");
+  return Result::yes(n == 1 ? "You call your animal" : "You call your " + std::to_string(n) + " animals");
 }
 
 std::vector<life::HitEvent> SurvivalWorld::takeHits() {

@@ -34,7 +34,6 @@ static_assert(Walker::kHalfWidth * 2 - SurvivalWorld::kPlayerWidth < 1e-6 && Sur
               Walker::kHeight - SurvivalWorld::kPlayerHeight < 1e-6 && SurvivalWorld::kPlayerHeight - Walker::kHeight < 1e-6);
 constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
 
-ImU32 col(Color c, float a = 1) { return IM_COL32(c.r, c.g, c.b, int(255 * a)); }
 ImVec4 col4(std::uint8_t r, std::uint8_t g, std::uint8_t b, float a = 1) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, a); }
 
 float smooth(float a, float b, float x) {
@@ -249,7 +248,7 @@ void SurvivalGame::updateLook(float) {
 void SurvivalGame::updateMovement(float dt) {
   survival::Player& pl = world_->player();
   DVec3& p = pl.pos;
-  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !bindingInProgress();
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !bindingInProgress();
   if (buildMode_) pc_.setGroups({ActionGroup::OnFoot, ActionGroup::Building});
   else pc_.setGroups({ActionGroup::OnFoot});
   WalkInput in;
@@ -418,9 +417,12 @@ bool SurvivalGame::stationGhost(CellPos& cell) const {
 
 void SurvivalGame::updateActions(float dt) {
   survival::Player& pl = world_->player();
-  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !pl.dead && !bindingInProgress();
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !pl.dead &&
+                     !bindingInProgress();
   targetText_.clear();
   targetWhy_.clear();
+  targetHint_.clear();
+  targetColour_ = IM_COL32(255, 255, 255, 235);
 
   // Hotbar.
   if (input) {
@@ -485,10 +487,37 @@ void SurvivalGame::updateActions(float dt) {
     case TargetKind::Water: targetText_ = "Water  [E] drink"; break;
     case TargetKind::Creature:
       if (const life::Creature* c = world_->life()->find(target_.creature)) {
-        const std::string& name = world_->life()->species().def(c->species).name;
-        targetText_ = c->young ? "Young " + lowerFirst(name) : name;
-        const Result s = world_->canStrike(target_.creature, eye(), forward());
-        if (!s.ok && !s.message.empty()) targetWhy_ = s.message;
+        const life::SpeciesDef& sd = world_->life()->species().def(c->species);
+        const std::string kind = c->young ? "young " + lowerFirst(sd.name) : lowerFirst(sd.name);
+        const Bindings& b = settings_.controls;
+        const Result f = world_->canFeed(target_.creature);
+        if (c->tame) {
+          targetText_ = c->name + " (your " + kind + (c->stay ? ", staying)" : ", following)");
+          targetColour_ = IM_COL32(170, 225, 255, 245);
+          targetHint_ = actionKeys(b, Act::Interact) + ": its card";
+          if (f.ok) targetHint_ += "    " + actionKeys(b, Act::UseItem) + ": feed it (heals)";
+          if (c->health < c->maxHealth - 0.01f) {
+            char hp[32];
+            std::snprintf(hp, sizeof hp, "    health %.0f%%", 100.0 * c->health / c->maxHealth);
+            targetHint_ += hp;
+          }
+        } else {
+          targetText_ = (c->young ? "Young " + lowerFirst(sd.name) : sd.name) + (sd.enemy() ? "  -  enemy" : "  -  neutral");
+          if (sd.enemy()) targetColour_ = IM_COL32(255, 150, 130, 245);
+          const Result s = world_->canStrike(target_.creature, eye(), forward());
+          if (!s.ok && !s.message.empty()) targetWhy_ = s.message;
+          if (sd.tameable()) {
+            const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
+            if (f.ok) {
+              targetHint_ = actionKeys(b, Act::UseItem) + ": feed it to tame it";
+              if (c->fed > 0) targetHint_ += " (" + std::to_string(c->fed) + " of " + std::to_string(c->feedsNeeded) + ")";
+            } else if (!h.empty() && sd.eats(rules_.item(h.item).id) && !f.message.empty()) {
+              targetHint_ = f.message;
+            } else {
+              targetHint_ = "Tame it with " + foodList(sd) + (sd.enemy() ? ": crouch and come slowly" : ": come slowly");
+            }
+          }
+        }
       }
       break;
     case TargetKind::Carcass:
@@ -501,6 +530,21 @@ void SurvivalGame::updateActions(float dt) {
     default: break;
   }
   if (!can.ok && !can.message.empty()) targetWhy_ = can.message;
+  // Not aiming at it, but an animal close in front would take the food in your hand, or is yours.
+  const survival::ItemStack& handNow = pl.inv.slots[std::size_t(pl.hotbar)];
+  const std::string handId = handNow.empty() ? std::string() : rules_.item(handNow.item).id;
+  const std::uint32_t nearAnimal =
+      target_.kind == TargetKind::Creature ? 0 : animalInFront([&](const life::Creature& c) {
+        return c.tame || (world_->life()->species().def(c.species).eats(handId) && world_->canFeed(c.id).ok);
+      });
+  if (nearAnimal && targetHint_.empty()) {
+    const life::Creature& c = *world_->life()->find(nearAnimal);
+    const std::string who = c.tame ? c.name : "the " + lowerFirst(world_->life()->species().def(c.species).name);
+    if (world_->canFeed(nearAnimal).ok)
+      targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": feed " + who + (c.tame ? "" : " to tame it");
+    if (c.tame)
+      targetHint_ += (targetHint_.empty() ? "" : "    ") + actionKeys(settings_.controls, Act::Interact) + ": " + who + "'s card";
+  }
 
   // Hold the left button to work.
   const bool workKey = ((input && pc_.down(Act::Work)) || (scriptWork_ && !pl.dead)) && !buildMode_;
@@ -559,8 +603,18 @@ void SurvivalGame::updateActions(float dt) {
   const survival::ItemStack& hand = pl.inv.slots[std::size_t(pl.hotbar)];
   const survival::ItemDef* handDef = hand.empty() ? nullptr : &rules_.item(hand.item);
 
+  if (pc_.pressed(Act::CallPets)) {
+    const Result r = world_->callPets();
+    say(r.message, !r.ok);
+  }
   if (pc_.pressed(Act::Interact)) {
-    if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
+    const std::uint32_t pet = animalInFront([](const life::Creature& c) { return c.tame; });
+    if (pet && (target_.kind == TargetKind::Creature || target_.kind == TargetKind::None ||
+                target_.kind == TargetKind::Terrain || target_.kind == TargetKind::Feature)) {
+      petWindow_ = pet;
+      petRelease_ = false;
+      std::snprintf(petName_, sizeof petName_, "%s", world_->life()->find(petWindow_)->name.c_str());
+    } else if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
     else if (target_.kind == TargetKind::Water || walk_.swimming) {
       const Result r = world_->drinkWater();
       say(r.message, !r.ok);
@@ -592,6 +646,18 @@ void SurvivalGame::updateActions(float dt) {
       } else {
         r = Result::no("Aim at the ground");
       }
+    } else if (const std::uint32_t eater = !handDef || !handDef->isFood || !world_->life()
+                                               ? 0
+                                               : animalInFront([&](const life::Creature& c) {
+                                                   // Only one that would eat it now: a full pet leaves your food to you.
+                                                   return world_->life()->species().def(c.species).eats(handDef->id) &&
+                                                          world_->canFeed(c.id).ok;
+                                                 })) {
+      // An animal that eats this, aimed at or close in front: feed it, to tame it or heal it.
+      r = world_->feed(eater);
+      if (r.ok && r.message.find("is tame") != std::string::npos)
+        r.message += " " + actionKeys(settings_.controls, Act::Interact) + " on it: its card. " +
+                     actionKeys(settings_.controls, Act::CallPets) + ": call your animals.";
     } else if (handDef && handDef->isFood) {
       r = world_->consume(pl.hotbar);
     } else if (handDef && handDef->id == "pb:fired_pot") {
@@ -641,7 +707,7 @@ void SurvivalGame::update(float dt) {
   }
 
   survival::Player& pl = world_->player();
-  const bool uiOpen = paused_ || showInventory_ || stationWindow_ != 0 || pl.dead || showSettings_;
+  const bool uiOpen = paused_ || showInventory_ || stationWindow_ != 0 || petWindow_ != 0 || pl.dead || showSettings_;
   if (!noInput_) {
     if (uiOpen && IsCursorHidden()) EnableCursor();
     if (!uiOpen && !IsCursorHidden() && IsWindowFocused()) DisableCursor();
@@ -655,6 +721,7 @@ void SurvivalGame::update(float dt) {
     if (keys && pc_.pressed(Act::Pause)) {
       if (showSettings_) showSettings_ = false;
       else if (stationWindow_ != 0) stationWindow_ = 0;
+      else if (petWindow_ != 0) petWindow_ = 0;
       else if (showInventory_) showInventory_ = false;
       else if (buildMode_) buildMode_ = false;
       else paused_ = !paused_;
@@ -662,6 +729,7 @@ void SurvivalGame::update(float dt) {
     if (keys && !paused_ && !pl.dead && pc_.pressed(Act::Inventory)) {
       showInventory_ = !showInventory_;
       stationWindow_ = 0;
+      petWindow_ = 0;
     }
     if (keys && pc_.pressed(Act::Help)) showHelp_ = !showHelp_;
     if (keys && pc_.pressed(Act::Stats)) showStats_ = !showStats_;
@@ -751,7 +819,7 @@ void SurvivalGame::updateLife(float dt) {
   }
   for (const life::Notice& n : world_->takeNotices()) {
     const life::Creature* c = eco->find(n.creature);
-    if (!c || near(c->pos, 50)) say(n.text, true);
+    if (!c || near(c->pos, 50) || n.always) say(n.text, true);
   }
   const world::Terrain& terrain = world_->terrain();
   effects_.update(dt, [&terrain](double x, double z) {
@@ -988,6 +1056,7 @@ void SurvivalGame::draw() {
   drawFpsCorner(settings_);
   if (showInventory_) drawInventory();
   if (stationWindow_ != 0) drawStationWindow();
+  if (petWindow_ != 0) drawPetWindow();
   if (showHelp_) drawHelp();
   if (showStats_) drawStats();
   if (world_->player().dead) drawDeath();
@@ -1042,6 +1111,7 @@ void SurvivalGame::drawHud() {
   const float s = settings_.uiScale;
   const survival::Player& pl = world_->player();
   const ImVec2 c(W * 0.5f, H * 0.5f);
+  if (!pl.dead && !paused_) drawAnimalNames();
   // Hurt: a red edge, strongest on the side the blow came from.
   if (hurtFlash_ > 0 && !pl.dead && settings_.hurtFlash > 0) {
     const float a = std::min(1.0f, hurtFlash_ / 0.6f) * settings_.hurtFlash;
@@ -1096,10 +1166,11 @@ void SurvivalGame::drawHud() {
     dl->AddRectFilled(ImVec2(c.x - sz.x / 2 - 6, y - 3), ImVec2(c.x + sz.x / 2 + 6, y + sz.y + 3), IM_COL32(0, 0, 0, 120), 4);
     dl->AddText(ImVec2(c.x - sz.x / 2, y), colr, t.c_str());
   };
-  if (!showInventory_ && stationWindow_ == 0 && !paused_) {
+  if (!showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !paused_) {
     if (settings_.showAimText) {
-      centred(c.y + 24 * s, targetText_, IM_COL32(255, 255, 255, 235));
+      centred(c.y + 24 * s, targetText_, targetColour_);
       centred(c.y + 46 * s, targetWhy_, IM_COL32(255, 140, 120, 235));
+      centred(c.y + (targetWhy_.empty() ? 46 : 68) * s, targetHint_, IM_COL32(200, 240, 190, 235));
     }
     if (work_ > 0 && workNeeded_ > 0) {
       const float w = 160 * s, y = c.y + 70 * s;
@@ -1559,10 +1630,142 @@ void SurvivalGame::drawLoading() {
 
 void SurvivalGame::drawHelp() {
   auto survivalOnly = [](Act a) { return a != Act::Fly; };
+  // The animals, from the species file: enemies, neutrals, and what tames which.
+  static std::string footer;
+  footer = "Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone axe and "
+           "pick, then a workbench. Keep fed, watered and warm.";
+  if (const life::Ecosystem* eco = world_->life()) {
+    std::string enemies, neutrals, tame;
+    for (const life::SpeciesDef& d : eco->species().defs()) {
+      std::string& list = d.enemy() ? enemies : neutrals;
+      list += (list.empty() ? "" : ", ") + d.name;
+      if (d.tameable()) tame += "\n  " + d.name + ": " + foodList(d) + (d.enemy() ? " (crouch as you come)" : "");
+    }
+    footer += "\n\nEnemies come for you, or for anyone who comes too close: " + enemies + ".\nNeutral animals leave you "
+              "alone unless you hurt them or their young: " + neutrals + ".";
+    if (!tame.empty())
+      footer += "\n\nTaming: hold an animal's food and come slowly; when it comes close, feed it with " +
+                actionKeys(settings_.controls, Act::UseItem) + " until it's yours. Your animals follow you; " +
+                actionKeys(settings_.controls, Act::Interact) + " on one opens its card (name, follow or stay, set free), and " +
+                actionKeys(settings_.controls, Act::CallPets) + " calls them all. The ones that fight defend you." + tame;
+  }
   if (drawControlsHelp(settings_, &showHelp_, {ActionGroup::General, ActionGroup::OnFoot, ActionGroup::Building}, survivalOnly,
-                       "Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone "
-                       "axe and pick, then a workbench. Keep fed, watered and warm."))
+                       footer.c_str()))
     showSettings_ = true;
+}
+
+std::string SurvivalGame::foodList(const life::SpeciesDef& d) const {
+  std::string out;
+  for (std::size_t i = 0; i < d.tameFoods.size(); ++i) {
+    const survival::ItemIndex it = rules_.findItem(d.tameFoods[i]);
+    const std::string name = it == survival::kNoItem ? d.tameFoods[i] : lowerFirst(rules_.item(it).name);
+    out += (i == 0 ? "" : i + 1 == d.tameFoods.size() ? " or " : ", ") + name;
+  }
+  return out;
+}
+
+std::uint32_t SurvivalGame::animalInFront(const std::function<bool(const life::Creature&)>& want) const {
+  const life::Ecosystem* eco = world_->life();
+  if (!eco) return 0;
+  if (target_.kind == TargetKind::Creature)
+    if (const life::Creature* c = eco->find(target_.creature); c && c->alive() && want(*c)) return c->id;
+  const DVec3 p = world_->player().pos, f = forward();
+  const double fl = std::hypot(f.x, f.z);
+  if (fl < 1e-6) return 0;
+  std::uint32_t best = 0;
+  double bestD = survival::SurvivalWorld::kFeedReach;
+  for (const life::Creature& c : eco->creatures()) {
+    if (!c.alive() || c.mode == life::Mode::Burrowed) continue;
+    const DVec3 m = eco->center(c);
+    const double dx = m.x - p.x, dz = m.z - p.z, d = std::hypot(dx, dz);
+    if (d > bestD || std::abs(m.y - p.y) > 2.5) continue;
+    // Within about 60 degrees of where you look (anything right at your feet counts).
+    if (d > 0.6 && (dx * f.x + dz * f.z) / (d * fl) < 0.5) continue;
+    if (!want(c)) continue;
+    best = c.id;
+    bestD = d;
+  }
+  return best;
+}
+
+void SurvivalGame::drawPetWindow() {
+  life::Ecosystem* eco = world_->life();
+  const life::Creature* c = eco ? eco->find(petWindow_) : nullptr;
+  if (!c || !c->tame || !c->alive()) {
+    petWindow_ = 0;
+    return;
+  }
+  const std::uint32_t id = c->id;
+  const life::SpeciesDef& sd = eco->species().def(c->species);
+  const float s = settings_.uiScale;
+  bool open = true;
+  ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
+  ImGui::SetNextWindowSizeConstraints(ImVec2(400 * s, 0), ImVec2(520 * s, 1e6f));
+  if (ImGui::Begin("Your animal###pet", &open, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_AlwaysAutoResize)) {
+    ImGui::TextDisabled("%s%s", c->young ? "Young " : "", c->young ? lowerFirst(sd.name).c_str() : sd.name.c_str());
+    ImGui::SetNextItemWidth(240 * s);
+    ImGui::InputText("Name", petName_, sizeof petName_);
+    if (ImGui::IsItemDeactivatedAfterEdit()) world_->renamePet(id, petName_);
+    char hp[48];
+    std::snprintf(hp, sizeof hp, "Health %.0f / %.0f", c->health, c->maxHealth);
+    ImGui::ProgressBar(c->maxHealth > 0 ? c->health / c->maxHealth : 0, ImVec2(-1, 0), hp);
+    ImGui::Spacing();
+    if (ImGui::RadioButton("Follow me", !c->stay)) say(world_->setPetStay(id, false).message);
+    ImGui::SameLine();
+    if (ImGui::RadioButton("Stay here", c->stay)) say(world_->setPetStay(id, true).message);
+    ImGui::Spacing();
+    ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 400 * s);
+    ImGui::TextWrapped("%s", sd.fighter() ? "Fights for you: it goes for whatever comes at you, and joins in when you strike."
+                                          : "Doesn't fight: it runs from danger and comes back to you.");
+    ImGui::TextWrapped("Feed it %s to heal it. Far behind, it catches up with you; %s calls every animal of yours nearby.",
+                       foodList(sd).c_str(), actionKeys(settings_.controls, Act::CallPets).c_str());
+    ImGui::PopTextWrapPos();
+    ImGui::Separator();
+    if (!petRelease_) {
+      if (ImGui::Button("Set free...")) petRelease_ = true;
+      ImGui::SameLine();
+      if (ImGui::Button("Close")) open = false;
+    } else {
+      ImGui::TextWrapped("Set %s free? It goes back to the wild.", c->name.c_str());
+      if (ImGui::Button("Set free")) {
+        say(world_->releasePet(id).message);
+        petWindow_ = 0;
+      }
+      ImGui::SameLine();
+      if (ImGui::Button("Keep")) petRelease_ = false;
+    }
+  }
+  ImGui::End();
+  if (!open) {
+    world_->renamePet(id, petName_);
+    petWindow_ = 0;
+  }
+}
+
+void SurvivalGame::drawAnimalNames() {
+  const life::Ecosystem* eco = world_->life();
+  if (!eco || !settings_.showAnimalNames) return;
+  const Camera3D cam = camera();
+  const DVec3 e = eye(), f = forward();
+  ImDrawList* dl = ImGui::GetBackgroundDrawList();
+  for (const life::Creature& c : eco->creatures()) {
+    if (!c.tame || !c.alive()) continue;
+    const life::SpeciesDef& sd = eco->species().def(c.species);
+    const DVec3 top{c.pos.x, c.pos.y + sd.height * c.scale + 0.35, c.pos.z};
+    const double dx = top.x - e.x, dy = top.y - e.y, dz = top.z - e.z, d = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > 45 || d < 0.5 || dx * f.x + dy * f.y + dz * f.z < d * 0.2) continue;  // far, or behind you
+    const Vector2 p = GetWorldToScreen({float(top.x), float(top.y), float(top.z)}, cam);
+    const std::string t = c.stay ? c.name + " (staying)" : c.name;
+    const ImVec2 sz = ImGui::CalcTextSize(t.c_str());
+    const int a = int(235 * std::clamp((45 - d) / 10, 0.0, 1.0));
+    dl->AddRectFilled(ImVec2(p.x - sz.x / 2 - 5, p.y - sz.y - 4), ImVec2(p.x + sz.x / 2 + 5, p.y + 2), IM_COL32(0, 0, 0, a / 2), 4);
+    dl->AddText(ImVec2(p.x - sz.x / 2, p.y - sz.y - 2), IM_COL32(170, 225, 255, a), t.c_str());
+    if (c.health < c.maxHealth - 0.01f) {
+      const float w = std::max(40.0f, sz.x), frac = c.health / c.maxHealth;
+      dl->AddRectFilled(ImVec2(p.x - w / 2, p.y + 4), ImVec2(p.x + w / 2, p.y + 8), IM_COL32(0, 0, 0, a / 2), 2);
+      dl->AddRectFilled(ImVec2(p.x - w / 2, p.y + 4), ImVec2(p.x - w / 2 + w * frac, p.y + 8), IM_COL32(120, 220, 110, a), 2);
+    }
+  }
 }
 
 void SurvivalGame::drawStats() {
@@ -1588,8 +1791,19 @@ void SurvivalGame::drawStats() {
   if (const life::Ecosystem* eco = world_->life()) {
     std::size_t alive = 0;
     for (const life::Creature& c : eco->creatures()) alive += c.alive() ? 1 : 0;
-    ImGui::Text("animals %zu (%zu dead), effects %zu bits %zu splats", alive, eco->creatures().size() - alive, effects_.bits(),
-                effects_.splats());
+    ImGui::Text("animals %zu (%zu dead, %d tame), effects %zu bits %zu splats", alive, eco->creatures().size() - alive,
+                eco->tameCount(), effects_.bits(), effects_.splats());
+    // The nearest few, and what they're doing.
+    const DVec3 p = world_->player().pos;
+    std::vector<std::pair<double, const life::Creature*>> nearest;
+    for (const life::Creature& c : eco->creatures())
+      if (c.alive()) nearest.push_back({std::hypot(c.pos.x - p.x, c.pos.z - p.z), &c});
+    std::sort(nearest.begin(), nearest.end(), [](auto& a, auto& b) { return a.first < b.first; });
+    for (std::size_t i = 0; i < std::min<std::size_t>(4, nearest.size()); ++i) {
+      const life::Creature& c = *nearest[i].second;
+      ImGui::Text("  %s %.1f m: %s%s%s", eco->species().def(c.species).name.c_str(), nearest[i].first, life::modeName(c.mode),
+                  c.lured ? ", lured" : "", c.tame ? ", tame" : "");
+    }
   }
   ImGui::End();
 }

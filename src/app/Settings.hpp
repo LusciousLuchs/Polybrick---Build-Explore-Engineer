@@ -24,6 +24,7 @@ struct Settings {
   bool pauseWhenUnfocused = true;  // survival pauses when you switch to another window
   float messageSeconds = 6.0f;   // how long messages stay on screen
   bool showAimText = true;       // the name of what you aim at, under the crosshair
+  bool showAnimalNames = true;   // names over the animals you've tamed
 
   // Interface
   bool showCrosshair = true;

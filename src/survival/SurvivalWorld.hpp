@@ -183,6 +183,16 @@ class SurvivalWorld {
   // Butcher a carcass (needs a knife) for meat, hide and bone.
   Result canButcher(std::uint32_t creature, float* seconds = nullptr) const;
   Result butcher(std::uint32_t creature);
+  // Feed the animal you aim at from your hand: to tame it, or to heal one of yours. Uses one of what you hold.
+  static constexpr float kFeedReach = 3.5f;   // metres from you to its middle
+  Result canFeed(std::uint32_t creature) const;
+  Result feed(std::uint32_t creature);
+  // Your animals.
+  bool isPet(std::uint32_t creature) const;
+  Result setPetStay(std::uint32_t creature, bool stay);
+  Result renamePet(std::uint32_t creature, const std::string& name);
+  Result releasePet(std::uint32_t creature);
+  Result callPets();                           // every one within 80 m comes to you
   // Hits since the last call (animals on animals, animals on you, you on animals), for effects.
   std::vector<life::HitEvent> takeHits();
   std::vector<life::Notice> takeNotices();

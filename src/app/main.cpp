@@ -14,7 +14,7 @@
 //   --fresh             start with the welcome model: no autosave, no update check, settings not saved
 //   --quality low|medium|high|ultra   graphics preset for this run
 //   --bench N           time the last N frames and print where the time went
-//   --animals ID[@M],.. put animals in front of you (survival)
+//   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
 //   --frames N          quit after N frames            --shot FILE   save a screenshot of the last frame (.png)
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
@@ -85,17 +85,20 @@ void fatal(const std::string& msg) {
 
 // For trying things out and for screenshots: tools, materials, food, parts, and a workbench and a lit campfire just
 // in front of the player.
-// Scripted runs (--animals pb:deer,pb:wolf@3): puts animals in a row in front of you, 7 to 12 metres off (or as far as
-// given after @).
+// Scripted runs (--animals pb:deer,pb:wolf@3!): puts animals in a row in front of you, 7 to 12 metres off (or as far as
+// given after @); a ! at the end makes that one yours (tame).
 void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw) {
   pb::life::Ecosystem* eco = w.life();
   if (!eco) return;
   std::vector<pb::life::SpeciesIndex> ids;
   std::vector<double> dist;  // "pb:deer@2.5": that far ahead instead
+  std::vector<bool> tame;    // "pb:wolf!": yours
   std::size_t at = 0;
   while (at <= list.size()) {
     const std::size_t comma = std::min(list.find(',', at), list.size());
     std::string item = list.substr(at, comma - at);
+    const bool mine = !item.empty() && item.back() == '!';
+    if (mine) item.pop_back();
     double d = -1;
     if (const std::size_t a = item.find('@'); a != std::string::npos) {
       d = std::atof(item.c_str() + a + 1);
@@ -105,6 +108,7 @@ void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary
     if (s != pb::life::kNoSpecies) {
       ids.push_back(s);
       dist.push_back(d);
+      tame.push_back(mine);
     }
     at = comma + 1;
   }
@@ -116,7 +120,8 @@ void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary
     const double x = p.x + fx * ahead + fz * across, z = p.z + fz * ahead - fx * across;
     const double y = double(w.terrain().surfaceY(std::int64_t(std::floor(x / pb::world::kCellM)),
                                                  std::int64_t(std::floor(z / pb::world::kCellM)))) * pb::kPlateM;
-    eco->spawn(ids[i], {x, y, z});
+    const std::uint32_t id = eco->spawn(ids[i], {x, y, z});
+    if (tame[i]) eco->makeTame(id, w.time());
   }
 }
 

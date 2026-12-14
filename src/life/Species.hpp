@@ -29,6 +29,15 @@ enum class Temperament : std::uint8_t {
 const char* temperamentId(Temperament t);
 bool temperamentFromId(const std::string& id, Temperament& out);
 
+// Enemies come for you (or for anyone who comes too close); neutrals leave you alone unless you hurt them or their
+// young. The game names them apart, and harder difficulties bring more enemies.
+enum class Kind : std::uint8_t { Neutral, Enemy };
+const char* kindId(Kind k);
+const char* kindName(Kind k);  // "Neutral", "Enemy"
+bool kindFromId(const std::string& id, Kind& out);
+// The usual kind for a temperament, when the species file doesn't say.
+Kind defaultKind(Temperament t);
+
 // When it's up and about; the rest of the day it rests or sleeps.
 enum class Schedule : std::uint8_t { Day, Night, Twilight, Always };
 const char* scheduleId(Schedule s);
@@ -112,8 +121,19 @@ struct SpeciesDef {
   std::uint8_t blood[3] = {170, 24, 30};   // colour of its blood (insects' is greenish)
   std::uint8_t color[3] = {150, 120, 90};  // main colour, for chips and icons
   std::string warning;        // shown when it warns you ("The bear rears up and growls.")
+  Kind kind = Kind::Neutral;
+  // Taming: feed it one of these from your hand this many times (rolled per animal) and it's yours.
+  std::vector<std::string> tameFoods;  // item ids; empty: it can't be tamed
+  int tameMin = 0, tameMax = 0;
 
   bool has(Trait t) const { return (traits & t) != 0; }
+  bool enemy() const { return kind == Kind::Enemy; }
+  bool tameable() const { return !tameFoods.empty() && tameMax > 0; }
+  bool eats(const std::string& item) const;
+  // Fights back, and so can defend you once tame.
+  bool fighter() const {
+    return temperament != Temperament::Skittish && temperament != Temperament::Wary && attack.damage > 0;
+  }
 };
 
 class SpeciesLibrary {

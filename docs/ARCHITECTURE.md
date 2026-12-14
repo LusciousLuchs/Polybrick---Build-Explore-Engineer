@@ -23,7 +23,7 @@ The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md)
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
 | World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
-| Wildlife: 12 species, behaviour, regional spawning, hunting and butchering, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
+| Wildlife: 12 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
 
@@ -440,7 +440,7 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 
 ## 11. Life: wildlife, NPCs, factions, traffic (wildlife built; the rest planned, Phases 4 and 6)
 
-**Built so far (0.4.0), in `pb_life` (`src/life`):**
+**Built so far (0.4.0, with enemies, difficulty and taming in 0.7.0), in `pb_life` (`src/life`):**
 
 - **Species are data** (`data/life/species.json`): size, health, speeds, senses, temperament (skittish, wary,
   defensive, territorial, predator, hostile), schedule (day, night, twilight, always), diet, traits (herd, pack,
@@ -451,7 +451,21 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   charge, attack, ambush, ...). Each animal decides four times a second (once a second when far), and moves every frame.
   Herds follow a leader, packs hunt together, mothers guard young, prey tires when chased.
 - **Spawning is regional:** 64 m regions near the player are filled to their biome's density, less any animals killed
-  there that haven't been replaced yet. Only kills are saved.
+  there that haven't been replaced yet. Only kills and tame animals are saved.
+- **Enemies and neutrals (0.7.0):** each species has a `kind`. Enemies (wolf, bear, lion, giant scorpion, giant spider)
+  come for you, or for anyone who comes too close; neutrals leave you alone unless you hurt them or their young. Without
+  a `kind` in the file, predators, hostile and territorial animals are enemies. The aim text says which.
+- **Difficulty (0.7.0):** `DifficultyRules` scales wild animals' health (`creatureHealth`) and how many enemies live in a
+  region (`enemySpawns`). Demanding: health x1.5, enemies x2. Relaxed and Normal: x1. `SurvivalWorld` copies both into
+  the ecosystem each tick.
+- **Taming (0.7.0):** a species with a `tame` entry (rabbit, fox, deer, boar, wolf, elephant) lists its foods and a
+  range of feeds. Holding one of its foods, without sprinting, draws it to you (`lured`); enemies only come if you
+  crouch. Each feed from your hand (`Ecosystem::feed`, `SurvivalWorld::feed`) is one step; the last makes it tame: it
+  leaves its herd, gets a name, and its home region records it as taken, so a wild one replaces it after `regrowDays`.
+  Tame animals (`thinkTame`) follow you, rest where told to stay, catch up when more than 48 m behind, never get
+  hungry, and are never put away with their region. Fighters (not skittish or wary, with an attack) go for whatever
+  comes for you and join in when you strike; the rest run from what eats them. You can't strike your own; feeding one
+  heals it. They're saved in the world's `life.tame` list.
 - **The world provides a `Habitat`** (ground height, water, biome, obstacles, food), so `pb_life` doesn't depend on
   survival rules. `SurvivalWorld` owns the ecosystem and turns its hit events into damage, venom and death.
 - **Drawing:** `CreatureRenderer` poses each animal's Blender-made parts (`art/creatures`) from its mode: walk, hop and
@@ -682,6 +696,8 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 
 ## Decided
 
+- **Blood effects default:** Stylized (section 11).
+- **Demanding difficulty:** wild animals have half again as much health, and twice as many enemies roam (section 11).
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
 - **Lattice:** 0.8 mm ticks (stud = 10, plate = 4), world scale 37.5 : 1.
 - **Terrain:** full 3D voxels of one stud × one brick, drawn studded (a texture, not geometry). Bricks snap to the stud
@@ -695,4 +711,4 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 3. **Plastic in survival:** crude oil, plant resin, or both?
 4. **Scale:** confirm 1 stud = 0.30 m (a figure about 1.8 m tall).
 5. **Target PC for the 60 fps budgets:** which graphics card and CPU?
-6. **Blood and gore default:** which setting the game starts on (Off, Stylized or Full), and whether Full ships at all. This decides the age rating to plan for.
+6. **Blood and gore:** whether Full ships at all. This decides the age rating to plan for.
