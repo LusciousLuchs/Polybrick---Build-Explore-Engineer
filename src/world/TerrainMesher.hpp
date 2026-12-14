@@ -1,9 +1,11 @@
-// Turns a chunk of terrain into triangle lists, ready to upload: one list of top faces and one of side faces per
-// terrain material (the renderer draws tops with a stud texture and sides with a plate texture, tinted by material).
+// Turns a chunk of terrain into one triangle list, ready to upload, with each material's colour on its vertices (the
+// renderer draws faces that face up with a stud texture and the rest with a plate-side texture, in one draw call).
+// UVs count studs across and plates up. Flat tops are merged into rectangles, and side walls into strips, so a
+// chunk costs triangles only where the ground steps.
 //
 // Runs on worker threads: it reads only generated columns (thread-safe) and a snapshot of the player's edits taken on
 // the main thread. Level of detail `lod` 0 is full detail; lod 1 and 2 merge 2 x 2 and 4 x 4 columns into one, for
-// distant chunks (edits are ignored there). Flat tops are merged into rectangles.
+// distant chunks (edits are ignored there).
 #pragma once
 
 #include <cstdint>
@@ -17,6 +19,7 @@ namespace pb::world {
 
 struct MeshArrays {
   std::vector<float> pos, nrm, uv;  // unindexed triangles
+  std::vector<std::uint8_t> col;    // RGBA per vertex
   bool empty() const { return pos.empty(); }
   std::size_t triangles() const { return pos.size() / 9; }
 };
@@ -25,7 +28,7 @@ struct ChunkMesh {
   std::int64_t cx = 0, cz = 0;
   int lod = 0;
   std::uint32_t version = 0;
-  std::vector<MeshArrays> top, side;  // indexed by Mat
+  MeshArrays mesh;
   float minY = 0, maxY = 0;           // metres, for culling
   std::size_t triangles() const;
 };

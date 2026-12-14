@@ -64,9 +64,27 @@ void buildRuns(ColumnRuns& c) {
   for (std::size_t i = 0; i < keep; ++i) c.runs[i] = r[r.size() - keep + i];
 }
 
+// A side wall to emit: on the face of block columns facing `dir`, from plate y0 to y1, along [t0, t1) cells.
+struct Wall {
+  int dir;
+  double plane;
+  std::int32_t y0, y1;
+  Mat mat;
+  double t0, t1;
+};
+
 struct Builder {
   ChunkMesh& out;
   float minY = 1e9f, maxY = -1e9f;
+  std::uint8_t rgba[4] = {255, 255, 255, 255};
+  std::vector<Wall> walls;
+
+  void colour(Mat m) {
+    const MatInfo& mi = matInfo(m);
+    rgba[0] = mi.r;
+    rgba[1] = mi.g;
+    rgba[2] = mi.b;
+  }
 
   // A quad with corners in order around its edge; flipped if needed so it faces along `n`.
   void quad(MeshArrays& m, const float (&p)[4][3], const float (&t)[4][2], const float (&n)[3]) {
@@ -79,23 +97,59 @@ struct Builder {
       m.pos.insert(m.pos.end(), {p[i][0], p[i][1], p[i][2]});
       m.nrm.insert(m.nrm.end(), {n[0], n[1], n[2]});
       m.uv.insert(m.uv.end(), {t[i][0], t[i][1]});
+      m.col.insert(m.col.end(), {rgba[0], rgba[1], rgba[2], rgba[3]});
       minY = std::min(minY, p[i][1]);
       maxY = std::max(maxY, p[i][1]);
     }
   }
 
   // Horizontal face at plate height y over cells [x0, x1) x [z0, z1).
-  void flat(MeshArrays& m, double x0, double x1, double z0, double z1, std::int32_t y, bool up) {
+  void flat(MeshArrays& m, Mat mat, double x0, double x1, double z0, double z1, std::int32_t y, bool up) {
     const float X0 = float(x0 * kCellM), X1 = float(x1 * kCellM), Z0 = float(z0 * kCellM), Z1 = float(z1 * kCellM);
     const float Y = float(y * kPlateM);
     const float p[4][3] = {{X0, Y, Z0}, {X0, Y, Z1}, {X1, Y, Z1}, {X1, Y, Z0}};
     const float t[4][2] = {{float(x0), float(z0)}, {float(x0), float(z1)}, {float(x1), float(z1)}, {float(x1), float(z0)}};
     const float n[3] = {0, up ? 1.0f : -1.0f, 0};
+    colour(mat);
     quad(m, p, t, n);
   }
 
-  // Vertical face on the side of a column, from plate y0 up to y1. `dir`: 0 +x, 1 -x, 2 +z, 3 -z.
-  void wall(MeshArrays& m, double x0, double x1, double z0, double z1, int dir, std::int32_t y0, std::int32_t y1) {
+  // Queue a wall on the side of block column [x0, x1) x [z0, z1); they're merged along their length in flush().
+  void wall(Mat mat, double x0, double x1, double z0, double z1, int dir, std::int32_t y0, std::int32_t y1) {
+    if (y1 <= y0) return;
+    const double plane = dir == 0 ? x1 : dir == 1 ? x0 : dir == 2 ? z1 : z0;
+    const double t0 = dir < 2 ? z0 : x0, t1 = dir < 2 ? z1 : x1;
+    walls.push_back({dir, plane, y0, y1, mat, t0, t1});
+  }
+
+  void flush(MeshArrays& m) {
+    std::sort(walls.begin(), walls.end(), [](const Wall& a, const Wall& b) {
+      if (a.dir != b.dir) return a.dir < b.dir;
+      if (a.plane != b.plane) return a.plane < b.plane;
+      if (a.y0 != b.y0) return a.y0 < b.y0;
+      if (a.y1 != b.y1) return a.y1 < b.y1;
+      if (a.mat != b.mat) return a.mat < b.mat;
+      return a.t0 < b.t0;
+    });
+    for (std::size_t i = 0; i < walls.size();) {
+      Wall w = walls[i];
+      std::size_t j = i + 1;
+      while (j < walls.size() && walls[j].dir == w.dir && walls[j].plane == w.plane && walls[j].y0 == w.y0 &&
+             walls[j].y1 == w.y1 && walls[j].mat == w.mat && walls[j].t0 == w.t1) {
+        w.t1 = walls[j].t1;
+        ++j;
+      }
+      if (w.dir < 2) emitWall(m, w.mat, w.plane, w.plane, w.t0, w.t1, w.dir, w.y0, w.y1);
+      else emitWall(m, w.mat, w.t0, w.t1, w.plane, w.plane, w.dir, w.y0, w.y1);
+      i = j;
+    }
+    walls.clear();
+  }
+
+  // Vertical face on the side of a column, from plate y0 up to y1. `dir`: 0 +x, 1 -x, 2 +z, 3 -z. For dir 0 and 1 the
+  // face is at x1 and x0 respectively (pass the same x twice for a merged wall), likewise z for 2 and 3.
+  void emitWall(MeshArrays& m, Mat mat, double x0, double x1, double z0, double z1, int dir, std::int32_t y0, std::int32_t y1) {
+    colour(mat);
     const float Y0 = float(y0 * kPlateM), Y1 = float(y1 * kPlateM);
     float p[4][3], n[3] = {0, 0, 0};
     float u0, u1;
@@ -123,12 +177,7 @@ struct Builder {
 
 }  // namespace
 
-std::size_t ChunkMesh::triangles() const {
-  std::size_t n = 0;
-  for (const auto& m : top) n += m.triangles();
-  for (const auto& m : side) n += m.triangles();
-  return n;
-}
+std::size_t ChunkMesh::triangles() const { return mesh.triangles(); }
 
 EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
   EditSnapshot s;
@@ -151,8 +200,7 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
   out.cx = cx;
   out.cz = cz;
   out.lod = lod;
-  out.top.assign(kMatCount, {});
-  out.side.assign(kMatCount, {});
+  out.mesh = {};
   Builder b{out};
 
   // Columns for the chunk plus a one-block border (for the sides at the chunk's edge).
@@ -189,7 +237,8 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
   const double ox = double(cx * kChunkCells), oz = double(cz * kChunkCells);
   for (auto& [key, mask] : tops) {
     auto bits = mask;
-    MeshArrays& m = out.top[std::size_t(key.second)];
+    MeshArrays& m = out.mesh;
+    const Mat mat = Mat(key.second);
     for (int bz = 0; bz < N; ++bz)
       for (int bx = 0; bx < N; ++bx) {
         if (!bits.test(std::size_t(bz * N + bx))) continue;
@@ -205,7 +254,7 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
         }
         for (int j = 0; j < h; ++j)
           for (int k = 0; k < w; ++k) bits.reset(std::size_t((bz + j) * N + bx + k));
-        b.flat(m, ox + bx * S, ox + (bx + w) * S, oz + bz * S, oz + (bz + h) * S, key.first, true);
+        b.flat(m, mat, ox + bx * S, ox + (bx + w) * S, oz + bz * S, oz + (bz + h) * S, key.first, true);
       }
   }
 
@@ -217,7 +266,7 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
       const double x0 = ox + bx * S, x1 = x0 + S, z0 = oz + bz * S, z1 = z0 + S;
       for (int i = 0; i < c.n; ++i) {
         const std::int32_t lo = c.runs[std::size_t(i)].first;
-        if (lo > kBottom) b.flat(out.side[std::size_t(c.mat(lo))], x0, x1, z0, z1, lo, false);
+        if (lo > kBottom) b.flat(out.mesh, c.mat(lo), x0, x1, z0, z1, lo, false);
       }
       for (int d = 0; d < 4; ++d) {
         const int nx = bx + dxs[d], nz = bz + dzs[d];
@@ -260,18 +309,19 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
             for (std::int32_t k = y - 1; k >= stop; --k) {
               const Mat mk = c.mat(k);
               if (mk != cur) {
-                b.wall(out.side[std::size_t(cur)], x0, x1, z0, z1, d, k + 1, top);
+                b.wall(cur, x0, x1, z0, z1, d, k + 1, top);
                 top = k + 1;
                 cur = mk;
               }
             }
-            b.wall(out.side[std::size_t(cur)], x0, x1, z0, z1, d, stop, top);
+            b.wall(cur, x0, x1, z0, z1, d, stop, top);
             y = stop;
             if (y <= lo) break;
           }
         }
       }
     }
+  b.flush(out.mesh);
   out.minY = b.minY;
   out.maxY = b.maxY;
 }

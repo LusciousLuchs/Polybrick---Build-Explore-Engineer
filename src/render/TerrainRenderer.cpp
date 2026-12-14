@@ -14,31 +14,23 @@ namespace {
 constexpr float kChunkM = float(world::kChunkCells * world::kCellM);  // 9.6 m
 float kDummyVertex[3] = {0, 0, 0};
 
-// One stud, seen from above: plate surface with a raised stud. Light grey, tinted by the material.
-Texture2D makeTopTexture() {
+// Two tiles side by side, light grey (the vertex colour tints them by material):
+//   left:  one stud seen from above, a plate surface with a raised stud;
+//   right: one plate on the side of a stack, a seam along its top edge and a faint one between studs.
+// The terrain shader picks the left tile for faces that face up and the right one for the rest.
+Texture2D makeTiles() {
   const int N = 64;
-  Image img = GenImageColor(N, N, Color{226, 226, 226, 255});
+  Image img = GenImageColor(2 * N, N, Color{226, 226, 226, 255});
   ImageDrawRectangle(&img, 0, 0, N, 1, Color{196, 196, 196, 255});
   ImageDrawRectangle(&img, 0, 0, 1, N, Color{196, 196, 196, 255});
   ImageDrawCircle(&img, N / 2 + 2, N / 2 + 2, 19, Color{176, 176, 176, 255});
   ImageDrawCircle(&img, N / 2, N / 2, 19, Color{240, 240, 240, 255});
   ImageDrawCircle(&img, N / 2 - 1, N / 2 - 1, 16, Color{250, 250, 250, 255});
   ImageDrawCircle(&img, N / 2 - 6, N / 2 - 6, 4, Color{255, 255, 255, 255});
-  Texture2D t = LoadTextureFromImage(img);
-  UnloadImage(img);
-  GenTextureMipmaps(&t);
-  SetTextureFilter(t, TEXTURE_FILTER_TRILINEAR);
-  SetTextureWrap(t, TEXTURE_WRAP_REPEAT);
-  return t;
-}
-
-// One plate on the side of a stack: a seam along the top edge and a faint one between studs.
-Texture2D makeSideTexture() {
-  const int N = 64;
-  Image img = GenImageColor(N, N, Color{214, 214, 214, 255});
-  ImageDrawRectangle(&img, 0, 0, N, 6, Color{170, 170, 170, 255});      // the seam between plates
-  ImageDrawRectangle(&img, 0, 6, N, 4, Color{232, 232, 232, 255});      // the plate's top edge catching light
-  ImageDrawRectangle(&img, 0, 0, 2, N, Color{196, 196, 196, 255});      // between studs
+  ImageDrawRectangle(&img, N, 0, N, N, Color{214, 214, 214, 255});
+  ImageDrawRectangle(&img, N, 0, N, 6, Color{170, 170, 170, 255});      // the seam between plates
+  ImageDrawRectangle(&img, N, 6, N, 4, Color{232, 232, 232, 255});      // the plate's top edge catching light
+  ImageDrawRectangle(&img, N, 0, 2, N, Color{196, 196, 196, 255});      // between studs
   Texture2D t = LoadTextureFromImage(img);
   UnloadImage(img);
   GenTextureMipmaps(&t);
@@ -72,8 +64,7 @@ TerrainRenderer::~TerrainRenderer() { shutdown(); }
 void TerrainRenderer::init(const world::Terrain& terrain) {
   shutdown();
   terrain_ = &terrain;
-  topTex_ = makeTopTexture();
-  sideTex_ = makeSideTexture();
+  tiles_ = makeTiles();
   water_ = makeWaterMesh();
   stop_ = false;
   const unsigned hw = std::max(2u, std::thread::hardware_concurrency());
@@ -96,19 +87,18 @@ void TerrainRenderer::shutdown() {
   scheduled_.clear();
   for (auto& [k, c] : chunks_) freeChunk(c);
   chunks_.clear();
-  UnloadTexture(topTex_);
-  UnloadTexture(sideTex_);
+  UnloadTexture(tiles_);
   UnloadMesh(water_);
   terrain_ = nullptr;
   ready_ = false;
 }
 
 void TerrainRenderer::freeChunk(GpuChunk& c) {
-  for (GpuMesh& g : c.meshes) {
-    g.mesh.vertices = nullptr;  // the dummy (see upload)
-    UnloadMesh(g.mesh);
+  if (c.has) {
+    c.mesh.vertices = nullptr;  // the dummy (see upload)
+    UnloadMesh(c.mesh);
   }
-  c.meshes.clear();
+  c.has = false;
 }
 
 std::size_t TerrainRenderer::pending() const {
@@ -153,24 +143,23 @@ void TerrainRenderer::upload(world::ChunkMesh& m) {
   c.version = m.version;
   c.minY = m.minY;
   c.maxY = m.maxY;
-  auto add = [&](world::MeshArrays& a, int mat, bool top) {
-    if (a.empty()) return;
+  world::MeshArrays& a = m.mesh;
+  if (!a.empty()) {
     Mesh g{};
     g.vertexCount = int(a.pos.size() / 3);
     g.triangleCount = g.vertexCount / 3;
     g.vertices = a.pos.data();
     g.normals = a.nrm.data();
     g.texcoords = a.uv.data();
+    g.colors = a.col.data();
     UploadMesh(&g, false);
     // The GPU has it now. DrawMesh only checks that vertices is set, so point it at a dummy and let the arrays go.
     g.vertices = kDummyVertex;
     g.normals = nullptr;
     g.texcoords = nullptr;
-    c.meshes.push_back({g, mat, top});
-  };
-  for (int i = 0; i < world::kMatCount; ++i) {
-    add(m.top[std::size_t(i)], i, true);
-    add(m.side[std::size_t(i)], i, false);
+    g.colors = nullptr;
+    c.mesh = g;
+    c.has = true;
   }
   const std::uint64_t key = world::chunkKey(m.cx, m.cz);
   auto it = chunks_.find(key);
@@ -254,23 +243,21 @@ bool TerrainRenderer::readyAround(Vector3 p, int r) const {
   return true;
 }
 
-void TerrainRenderer::draw(BrickRenderer& r, Vector3 cam, Vector3 fwd, float distance) {
+void TerrainRenderer::draw(BrickRenderer& r, Vector3 cam, Vector3, float distance) {
   lastTriangles_ = 0;
-  const float flen = std::sqrt(fwd.x * fwd.x + fwd.z * fwd.z);
-  const float fx = flen > 1e-4f ? fwd.x / flen : 0, fz = flen > 1e-4f ? fwd.z / flen : 0;
-  const float half = kChunkM * 0.75f;
+  lastDrawn_ = 0;
   for (auto& [key, c] : chunks_) {
+    if (!c.has) continue;
     const std::int64_t cx = std::int32_t(std::uint32_t(key >> 32)), cz = std::int32_t(std::uint32_t(key));
     const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
     const float d2 = mx * mx + mz * mz;
     if (d2 > (distance + kChunkM) * (distance + kChunkM)) continue;
-    // Behind the camera (allowing for the chunk's size and looking steeply down).
-    if (d2 > 4 * kChunkM * kChunkM && mx * fx + mz * fz < -half && std::abs(fwd.y) < 0.85f) continue;
-    for (const GpuMesh& g : c.meshes) {
-      const world::MatInfo& mi = world::matInfo(world::Mat(g.mat));
-      r.drawMesh(g.mesh, MatrixIdentity(), Color{mi.r, mi.g, mi.b, 255}, 0.05f, g.top ? &topTex_ : &sideTex_);
-      lastTriangles_ += std::size_t(g.mesh.triangleCount);
-    }
+    // Only chunks the camera can see (their box, from the lowest to the highest face).
+    const float x0 = float(cx) * kChunkM, z0 = float(cz) * kChunkM;
+    if (!r.inView({x0, c.minY, z0}, {x0 + kChunkM, c.maxY, z0 + kChunkM})) continue;
+    r.drawTerrain(c.mesh, tiles_, 0.05f);
+    lastTriangles_ += std::size_t(c.mesh.triangleCount);
+    ++lastDrawn_;
   }
 }
 

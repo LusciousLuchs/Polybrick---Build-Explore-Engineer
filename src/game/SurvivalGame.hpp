@@ -51,6 +51,15 @@ class SurvivalGame {
   void openStation(std::uint32_t id) { stationWindow_ = id; }
   bool loading() const { return loading_; }
 
+  // Where a frame's time goes (milliseconds of CPU, draw calls, triangles), averaged since the last reset.
+  struct Perf {
+    double frames = 0, updateMs = 0, terrainMs = 0, natureMs = 0, creaturesMs = 0, partsMs = 0, uiMs = 0;
+    double terrainDraws = 0, natureDraws = 0, creatureDraws = 0, partDraws = 0, draws = 0, triangles = 0;
+    double terrainTris = 0, natureTris = 0, creatureTris = 0, partTris = 0;
+  };
+  const Perf& perf() const { return perf_; }
+  void resetPerf() { perf_ = {}; }
+
  private:
   enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass };
   struct Target {
@@ -71,6 +80,7 @@ class SurvivalGame {
   void updateTarget();
   void updateActions(float dt);
   void updateFeatures();
+  float natureDistance() const;  // metres: trees and rocks are drawn this far
   void updateLife(float dt);
   void say(std::string s, bool bad = false);
 
@@ -163,6 +173,13 @@ class SurvivalGame {
   float autosave_ = 0;
   bool exitToMenu_ = false, quit_ = false, noInput_ = false, shutDown_ = false, scriptWalk_ = false, scriptWork_ = false;
   float frameTime_ = 0;
+  Perf perf_;
+  // The 3D view at a lower resolution (Settings > 3D resolution), stretched to the window.
+  foundry::compat::RenderTexture2D scaled_{};
+  int scaledW_ = 0, scaledH_ = 0;
+  // Running slowly: a hint about the quality setting, once.
+  float slowTime_ = 0, slowWatch_ = 0;
+  bool slowHinted_ = false;
 };
 
 }  // namespace pb

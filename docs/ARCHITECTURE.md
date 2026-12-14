@@ -369,9 +369,10 @@ multiplayer.
   the design below):
   - **Voxels, not bricks.** The ground is a full 3D voxel field, one voxel per stud × brick (0.30 × 0.36 × 0.30 m),
     with caves, overhangs, cliffs and layered materials underground (soil over clay over stone, with ore seams).
-  - **Natural look.** Voxels are drawn with natural textures (grass, soil, sand, rock, snow) and no studs.
+  - **The studded look stays.** Voxel tops show studs and their sides show brick seams, drawn by the terrain shader
+    as a texture, so they cost no geometry. Flat ground merges into large faces whatever the voxel size.
   - **Bricks are for things.** Trees, boulders, plants, structures, workstations and animals are made of bricks.
-  - **Building on the ground:** voxel tops carry an invisible stud grid, so placed bricks snap to the ground and line
+  - **Building on the ground:** placed bricks snap onto the studs on voxel tops, so they snap to the ground and line
     up with each other.
   - **Ground becomes bricks.** Digging a voxel drops its material (soil, sand, clay, stone and so on), and that
     material can be made into bricks of that material.
@@ -523,7 +524,28 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
   moderation tools are server rules.
 - **Blueprint trading** reuses the blueprint format.
 
-## 15. Rendering at brick scale (planned, Phase 1 onward)
+## 15. Rendering at brick scale (survival world built; instancing planned)
+
+**Built (0.5.0): the survival world**, aimed at PCs from the last five to ten years and integrated graphics:
+
+- **Culling.** `BrickRenderer::begin` works out the camera's view volume. Terrain chunks, merged nature, nearby
+  features, workstations, animals, hit effects and placed parts are drawn only when their box or sphere is inside it.
+  Animals off screen keep living, moving and hunting (`pb_life`); they just aren't drawn.
+- **Terrain: one draw per chunk.** The mesher merges flat tops into rectangles and side walls into strips, and puts each
+  material's colour on the vertices. The `polybrick_terrain` shader (precompiled in Foundry) tiles a stud on faces that
+  face up and a plate side elsewhere, from one two-tile texture, so the studs stay without costing geometry. Distant
+  chunks merge 2 × 2 and 4 × 4 columns.
+- **Nature: three levels of detail, merged per chunk.** Studded Blender models up close, drawn one by one; stud-less
+  models with merged faces in the middle distance; models coarsened to 2 × 2-stud, 2-brick blocks far away
+  (`art/nature`). Middle and far features of a chunk are merged into one mesh with a colour per vertex
+  (`polybrick_litvc` shader), built within a 3 ms budget a frame and kept until the chunk changes.
+- **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
+  detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
+  with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.
+- **Measuring:** F3 shows CPU time, draw calls and triangles per stage; `--bench N` prints them for scripted runs.
+  Seed 3's forest edge at High went from 5,500 draws and 3.4 million triangles to about 830 draws and 0.5 million.
+
+**Planned, for builds:**
 
 - **Instancing:**
   - Part bodies and studs are drawn as GPU instances, batched per mesh and material class, for each spatial cell of an
@@ -610,6 +632,7 @@ The phases are GAME_SPEC's, with the survival spec folded in. Each phase ends in
 | Risk | Handled by |
 |---|---|
 | Draw calls and vertex cost for thousands of parts | Instanced drawing (Phase 1, engine), cells, frustum culling |
+| Survival world draw calls and triangles (forests, long view distances) | Frustum culling, one draw per terrain chunk, merged nature per chunk with three levels of detail, quality presets and a lower 3D resolution (section 15) |
 | Stud triangle count (a 1 × 1 brick with logo is 537 triangles, mostly studs) | Studs drawn separately with LOD; covered studs skipped |
 | Placement and picking cost growing with build size | Per-frame hash maps for connectors and solid boxes; picking through cells |
 | Undo memory for huge pastes | Compact command storage; history limited by memory |
@@ -626,7 +649,7 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 - **Studs and figures:** the studs carry the OAB mark, and the figures are our own designs.
 - **The part catalog** follows the functional standard (stud pitch, hole pitch) because that's what makes parts combine.
   Names, shapes, details and branding are original.
-- **The world is different:** natural voxel ground whose materials become bricks, brick-built nature, and
+- **The world is different:** studded voxel ground whose materials become bricks, brick-built nature, and
   material-driven engineering.
 - **IP review:** have the part catalog and figure designs reviewed by an IP lawyer before release.
 
@@ -634,8 +657,8 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
 - **Lattice:** 0.8 mm ticks (stud = 10, plate = 4), world scale 37.5 : 1.
-- **Terrain:** full 3D voxels of one stud × one brick, with natural textures and no studs. Bricks snap to an invisible
-  stud grid on voxel tops. Trees, boulders, structures and animals are bricks. Dug ground drops its material for making
+- **Terrain:** full 3D voxels of one stud × one brick, drawn studded (a texture, not geometry). Bricks snap to the stud
+  grid on voxel tops. Trees, boulders, structures and animals are bricks. Dug ground drops its material for making
   bricks (section 9).
 
 ## Open questions

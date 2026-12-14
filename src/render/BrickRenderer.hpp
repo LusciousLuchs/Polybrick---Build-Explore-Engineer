@@ -1,8 +1,12 @@
 // Draws the construction: one GPU-resident mesh per part type (a detailed and a far version), lit by a sun, a fill
 // light and sky/ground ambient, with distance fog; plus the studded ground and ghosts of parts being placed.
 //
-// Phase 1 uses the Gunsmith lit shader that ships precompiled in Foundry. PolyBrick gets its own shaders (with
-// instancing and shadows) once Foundry can register a game's shaders (Phase 1 plan, step 1.5).
+// Shaders (all precompiled in Foundry): the Gunsmith lit shader for single meshes in one colour; PolyBrick's own
+// `litvc` for batches with a colour per vertex (a chunk's trees and rocks in one draw); and `terrain`, which tiles
+// studs on top faces and plate sides elsewhere, so a terrain chunk of any materials is one draw.
+//
+// Culling: begin() works out the camera's view volume; callers ask inView() before drawing anything sizeable, so
+// what's behind you, off to the side or past the view distance costs nothing on the GPU.
 #pragma once
 
 #include <string>
@@ -60,6 +64,15 @@ class BrickRenderer {
   // Any GPU-resident mesh with the lit shader, optionally textured (texture x colour).
   void drawMesh(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec,
                 const foundry::compat::Texture2D* tex = nullptr);
+  // A mesh with a colour per vertex (multiplied by `tint`).
+  void drawBatch(const foundry::compat::Mesh& m, foundry::compat::Matrix t, float spec,
+                 foundry::compat::Color tint = {255, 255, 255, 255});
+  // A terrain mesh (vertex colours; UVs count studs and plates) with the two-tile texture `tiles`: stud | plate side.
+  void drawTerrain(const foundry::compat::Mesh& m, const foundry::compat::Texture2D& tiles, float spec);
+
+  // Is any of this box (or sphere), in metres, inside the camera's view and within the view distance?
+  bool inView(foundry::compat::Vector3 lo, foundry::compat::Vector3 hi) const;
+  bool inView(foundry::compat::Vector3 centre, float radius) const;
   const ViewSettings& view() const { return view_; }
   foundry::compat::Vector3 cameraPosition() const { return camPos_; }
 
@@ -72,7 +85,20 @@ class BrickRenderer {
     bool hasNear = false, hasFar = false;
   };
   void drawMeshAt(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec);
-
+  // The lighting uniforms every lit shader shares.
+  struct LitShader {
+    foundry::compat::Shader shader{};
+    foundry::compat::Material mat{};
+    int locView = -1, locSpec = -1, locLight = -1, locLightCol = -1, locFill = -1, locFillCol = -1, locAmbSky = -1,
+        locAmbGround = -1, locFog = -1, locFogParam = -1, locNLamps = -1, locLampPos = -1, locLampCol = -1,
+        locLampDir = -1;
+    bool ok = false;
+    bool load(const char* vs, const char* fs);
+    void setLighting(const ViewSettings& view, const Lighting& L, foundry::compat::Vector3 camPos);
+    void unload();
+  };
+  void drawWith(LitShader& s, const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c,
+                float spec, const foundry::compat::Texture2D* tex);
   const PartLibrary* lib_ = nullptr;
   std::vector<PartMesh> meshes_;
   foundry::compat::Shader lit_{};
@@ -83,6 +109,8 @@ class BrickRenderer {
       locAmbSky_ = -1, locAmbGround_ = -1, locFog_ = -1, locFogParam_ = -1, locNLamps_ = -1, locLampPos_ = -1,
       locLampCol_ = -1, locLampDir_ = -1;
   foundry::compat::Texture2D defaultTex_{};
+  LitShader batch_, terrain_;
+  float planes_[6][4] = {};  // the view volume: a x + b y + c z + d >= 0 inside
   foundry::compat::Vector3 camPos_{};
   ViewSettings view_;
   std::size_t drawCalls_ = 0, triangles_ = 0;

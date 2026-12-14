@@ -1,5 +1,6 @@
 #include "app/SettingsWindow.hpp"
 
+#include <cmath>
 #include <cstdio>
 
 #include "compat/raylib.hpp"
@@ -49,6 +50,30 @@ bool drawSettingsWindow(Settings& s, bool* open, bool& changed, const Updater& u
           if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Automatic tries Vulkan, then Direct3D 12, Direct3D 11 and OpenGL.\n"
                               "Pick another one if the game looks wrong or runs slowly on your PC.");
+        }
+        {
+          int cur = qualityOf(s);
+          if (cur < 0) cur = kQualityCount;  // Custom
+          const char* labels[kQualityCount + 1];
+          for (int i = 0; i < kQualityCount; ++i) labels[i] = kQualityPresets[i].name;
+          labels[kQualityCount] = "Custom";
+          if (ImGui::Combo("Graphics quality", &cur, labels, kQualityCount + 1) && cur < kQualityCount) {
+            applyQuality(s, kQualityPresets[cur].id);
+            ch = true;
+          }
+          if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Low suits older laptops and integrated graphics; Ultra, a recent graphics card.\n"
+                              "The sliders below fine-tune it.");
+        }
+        {
+          int pct = int(std::lround(s.renderScale * 100));
+          if (ImGui::SliderInt("3D resolution", &pct, 50, 100, "%d%%")) {
+            s.renderScale = float(pct) / 100.0f;
+            ch = true;
+          }
+          if (ImGui::IsItemHovered())
+            ImGui::SetTooltip("Draws the world at a lower resolution and stretches it to the window.\n"
+                              "The biggest saving on a slow graphics chip; the interface stays sharp.");
         }
         ch |= ImGui::SliderFloat("Terrain distance", &s.terrainDistance, 64.0f, 480.0f, "%.0f m");
         ch |= ImGui::SliderFloat("Detail distance", &s.detailDistance, 5.0f, 200.0f, "%.0f m");

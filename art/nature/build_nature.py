@@ -2,8 +2,11 @@
 
     blender -b -P art/nature/build_nature.py
 
-Writes art/nature/nature.blend, one OBJ per colour group in art/nature/models/ (with a stud-less far version in
-art/nature/models_far/), and a preview render in art/nature/renders/nature.png.
+Writes art/nature/nature.blend, one OBJ per colour group in three levels of detail, and a preview render in
+art/nature/renders/nature.png:
+    models/        studs on every open top (near the player)
+    models_far/    no studs, flat faces merged into rectangles (middle distance)
+    models_lod2/   coarsened to blocks of 2 x 2 studs by 2 bricks, merged the same way (far away)
 
 Every model is made of lattice cells, the same grid the player builds on: a cell is one stud across (0.30 m) and one
 plate tall (0.12 m). A model lists its cells per colour group; the script meshes the outside faces and puts a stud on
@@ -16,8 +19,9 @@ from mathutils import Vector
 HERE = os.path.dirname(os.path.abspath(__file__))
 MODELS = os.path.join(HERE, "models")
 MODELS_FAR = os.path.join(HERE, "models_far")
+MODELS_LOD2 = os.path.join(HERE, "models_lod2")
 RENDERS = os.path.join(HERE, "renders")
-for d in (MODELS, MODELS_FAR, RENDERS):
+for d in (MODELS, MODELS_FAR, MODELS_LOD2, RENDERS):
     os.makedirs(d, exist_ok=True)
 
 CELL, PLATE = 0.30, 0.12           # metres
@@ -329,6 +333,82 @@ def mesh_cells(name, cells, occupied, studs, offset):
     return obj
 
 
+def mesh_greedy(name, cells, occupied, offset, sx=1, sy=1, sz=1):
+    """Outside faces of `cells` with every flat stretch merged into rectangles; no studs. A cell is sx studs by sy
+    plates by sz studs (sx = sy = sz = 1: the model's own cells; larger for coarsened models)."""
+    bm = bmesh.new()
+    ox, oz = offset
+    verts = {}
+    W, H, D = CELL * sx, PLATE * sy, CELL * sz
+
+    def P(x, y, z):  # metres; Blender is Z up while building
+        key = (round(x, 5), round(-z, 5), round(y, 5))
+        if key not in verts:
+            verts[key] = bm.verts.new(key)
+        return verts[key]
+
+    # axis: 0 x, 1 y, 2 z; sign: +1 / -1. The face of cell c on that side is exposed if the neighbour is empty.
+    for axis in range(3):
+        for sign in (1, -1):
+            planes = {}
+            for c in cells:
+                n = list(c)
+                n[axis] += sign
+                if tuple(n) in occupied:
+                    continue
+                if axis == 1 and sign == -1 and c[1] == 0:
+                    continue  # the underside of the bottom layer sits on the ground
+                u, w = [c[k] for k in range(3) if k != axis]
+                planes.setdefault(c[axis], set()).add((u, w))
+            for layer, cellset in planes.items():
+                left = set(cellset)
+                for (u, w) in sorted(cellset):
+                    if (u, w) not in left:
+                        continue
+                    du = 1
+                    while (u + du, w) in left:
+                        du += 1
+                    dw = 1
+                    while all((u + k, w + dw) in left for k in range(du)):
+                        dw += 1
+                    for a in range(du):
+                        for b in range(dw):
+                            left.discard((u + a, w + b))
+                    # Corners in cell units, then metres.
+                    lay = layer + (1 if sign > 0 else 0)
+                    quad = []
+                    for (a, b) in ((0, 0), (du, 0), (du, dw), (0, dw)):
+                        q = [0, 0, 0]
+                        q[axis] = lay
+                        others = [k for k in range(3) if k != axis]
+                        q[others[0]] = u + a
+                        q[others[1]] = w + b
+                        quad.append(P(q[0] * W + ox, q[1] * H, q[2] * D + oz))
+                    try:
+                        bm.faces.new(quad)
+                    except ValueError:
+                        pass
+    bm.normal_update()
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    me = bpy.data.meshes.new(name)
+    bm.to_mesh(me)
+    bm.free()
+    for p in me.polygons:
+        p.use_smooth = False
+    obj = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(obj)
+    return obj
+
+
+def coarsen(cells, bx=2, by=6, bz=2, keep=3):
+    """Cells grouped into blocks of bx x by x bz; a block is solid if at least `keep` of its cells are."""
+    count = {}
+    for (x, y, z) in cells:
+        k = (x // bx, y // by, z // bz)
+        count[k] = count.get(k, 0) + 1
+    return {k for k, n in count.items() if n >= keep}
+
+
 def lin(c):
     return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
 
@@ -369,15 +449,25 @@ for model, fn in MODELS_DEF.items():
     zs = [c[2] for c in occupied]
     # Centre the footprint on the origin.
     offset = (-(min(xs) + max(xs) + 1) / 2 * CELL, -(min(zs) + max(zs) + 1) / 2 * CELL)
+    # The coarse blocks are claimed group by group in order, so groups don't overlap there either.
+    coarse_all = set()
+    coarse = []
     for group, cells, studs in groups:
+        c = coarsen(cells) - coarse_all
+        coarse_all |= c
+        coarse.append(c)
+    for (group, cells, studs), ccells in zip(groups, coarse):
         name = stem(model, group)
         near = mesh_cells(name, cells, occupied, studs, offset)
-        far = mesh_cells(name + "_far", cells, occupied, False, offset)
+        far = mesh_greedy(name + "_far", cells, occupied, offset)
+        lod2 = mesh_greedy(name + "_lod2", ccells, coarse_all, offset, 2, 6, 2)
         near.data.materials.append(mat(PREVIEW.get(group or model, PREVIEW.get(model, "#999999"))))
         export_obj(near, os.path.join(MODELS, name + ".obj"))
         export_obj(far, os.path.join(MODELS_FAR, name + ".obj"))
-        report.append((name, len(near.data.polygons), len(far.data.polygons)))
+        export_obj(lod2, os.path.join(MODELS_LOD2, name + ".obj"))
+        report.append((name, len(near.data.polygons), len(far.data.polygons), len(lod2.data.polygons)))
         bpy.data.objects.remove(far, do_unlink=True)
+        bpy.data.objects.remove(lod2, do_unlink=True)
         objects.append((model, near))
 
 # Lay the models out in a row for the .blend and the preview.
@@ -433,6 +523,6 @@ scene.world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
 scene.render.filepath = os.path.join(RENDERS, "nature.png")
 bpy.ops.render.render(write_still=True)
 
-print("\nmodel triangles (near / far):")
-for name, near, far in report:
-    print(f"  {name:32s} {near:6d} faces  {far:6d} far")
+print("\nmodel faces (near / far / lod2):")
+for name, near, far, lod2 in report:
+    print(f"  {name:32s} {near:6d} {far:6d} {lod2:6d}")

@@ -29,6 +29,8 @@ struct Settings {
   float uiScale = 1.0f;
 
   float terrainDistance = 200.0f; // metres: how far survival terrain is drawn
+  float renderScale = 1.0f;       // 0.5..1: the 3D view is drawn at this fraction of the window's size, then stretched
+                                  // (a big saving on older graphics chips; the interface stays sharp)
 
   // Survival
   std::string lastWorld;         // folder name of the world "Continue" opens
@@ -53,5 +55,21 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
 
 // Keeps every value in its allowed range (a hand-edited file can hold anything).
 void clampSettings(Settings& s);
+
+// Graphics quality presets: how far terrain and nature are drawn, where the detailed models start, the 3D resolution.
+struct QualityPreset {
+  const char* id;    // "low"
+  const char* name;  // "Low"
+  float terrainDistance, detailDistance, renderScale;
+};
+inline constexpr QualityPreset kQualityPresets[] = {{"low", "Low", 120, 12, 0.67f},
+                                                    {"medium", "Medium", 160, 18, 0.85f},
+                                                    {"high", "High", 200, 25, 1.0f},
+                                                    {"ultra", "Ultra", 320, 40, 1.0f}};
+inline constexpr int kQualityCount = 4;
+// The preset the settings match, or -1 (custom).
+int qualityOf(const Settings& s);
+// Applies a preset by id; false if there's no such preset.
+bool applyQuality(Settings& s, const char* id);
 
 }  // namespace pb

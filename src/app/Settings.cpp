@@ -1,6 +1,7 @@
 #include "app/Settings.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -23,6 +24,7 @@ void clampSettings(Settings& s) {
   s.uiScale = std::clamp(s.uiScale, 0.75f, 2.5f);
   s.mouseSensitivity = std::clamp(s.mouseSensitivity, 0.1f, 5.0f);
   s.terrainDistance = std::clamp(s.terrainDistance, 64.0f, 480.0f);
+  s.renderScale = std::clamp(s.renderScale, 0.5f, 1.0f);
   s.autosaveMinutes = std::clamp(s.autosaveMinutes, 0, 60);
   {
     bool known = false;
@@ -51,6 +53,7 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   b("invertY", out.invertY);
   f("mouseSensitivity", out.mouseSensitivity);
   f("terrainDistance", out.terrainDistance);
+  f("renderScale", out.renderScale);
   s("lastWorld", out.lastWorld);
   i("windowWidth", out.windowWidth);
   i("windowHeight", out.windowHeight);
@@ -81,6 +84,7 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("invertY", s.invertY);
   kv("mouseSensitivity", double(s.mouseSensitivity));
   kv("terrainDistance", double(s.terrainDistance));
+  kv("renderScale", double(s.renderScale));
   kv("lastWorld", std::string_view(s.lastWorld));
   kv("windowWidth", s.windowWidth);
   kv("windowHeight", s.windowHeight);
@@ -112,6 +116,27 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   std::filesystem::rename(u8path(tmp), u8path(path), ec);
   if (ec) { error = "can't replace " + path + ": " + ec.message(); return false; }
   return true;
+}
+
+int qualityOf(const Settings& s) {
+  for (int i = 0; i < kQualityCount; ++i) {
+    const QualityPreset& p = kQualityPresets[i];
+    if (std::abs(s.terrainDistance - p.terrainDistance) < 0.5f && std::abs(s.detailDistance - p.detailDistance) < 0.5f &&
+        std::abs(s.renderScale - p.renderScale) < 0.005f)
+      return i;
+  }
+  return -1;
+}
+
+bool applyQuality(Settings& s, const char* id) {
+  for (const QualityPreset& p : kQualityPresets)
+    if (std::string(id) == p.id) {
+      s.terrainDistance = p.terrainDistance;
+      s.detailDistance = p.detailDistance;
+      s.renderScale = p.renderScale;
+      return true;
+    }
+  return false;
 }
 
 }  // namespace pb

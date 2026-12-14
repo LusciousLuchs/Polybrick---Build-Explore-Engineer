@@ -36,18 +36,15 @@ class TerrainRenderer {
   std::size_t chunkCount() const { return chunks_.size(); }
   std::size_t pending() const;
   std::size_t lastTriangles() const { return lastTriangles_; }
+  std::size_t lastDrawn() const { return lastDrawn_; }
 
  private:
-  struct GpuMesh {
-    foundry::compat::Mesh mesh{};
-    int mat = 0;
-    bool top = true;
-  };
   struct GpuChunk {
     int lod = -1;
     std::uint32_t version = 0;
     float minY = 0, maxY = 0;
-    std::vector<GpuMesh> meshes;
+    foundry::compat::Mesh mesh{};  // every material, one draw
+    bool has = false;
   };
   struct Job {
     std::int64_t cx, cz;
@@ -63,7 +60,7 @@ class TerrainRenderer {
   int lodFor(float dist) const;
 
   const world::Terrain* terrain_ = nullptr;
-  foundry::compat::Texture2D topTex_{}, sideTex_{};
+  foundry::compat::Texture2D tiles_{};  // stud | plate side
   foundry::compat::Mesh water_{};
   std::unordered_map<std::uint64_t, GpuChunk> chunks_;
   std::unordered_map<std::uint64_t, std::pair<int, std::uint32_t>> scheduled_;  // what's queued or being built
@@ -75,7 +72,7 @@ class TerrainRenderer {
   std::vector<std::thread> threads_;
   std::atomic<bool> stop_{false};
   std::atomic<int> busy_{0};
-  std::size_t lastTriangles_ = 0;
+  std::size_t lastTriangles_ = 0, lastDrawn_ = 0;
   bool ready_ = false;
 };
 

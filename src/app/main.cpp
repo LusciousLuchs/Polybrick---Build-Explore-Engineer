@@ -12,6 +12,9 @@
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
 //   --load FILE         open this blueprint instead of the last autosave
 //   --fresh             start with the welcome model: no autosave, no update check, settings not saved
+//   --quality low|medium|high|ultra   graphics preset for this run
+//   --bench N           time the last N frames and print where the time went
+//   --animals ID[@M],.. put animals in front of you (survival)
 //   --frames N          quit after N frames            --shot FILE   save a screenshot of the last frame (.png)
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
@@ -161,8 +164,8 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx, animals;
-  int frames = -1, clickFrame = -1, width = 0, height = 0;
+  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx, animals, quality;
+  int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1;
@@ -189,6 +192,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
+    else if (!std::strcmp(argv[i], "--bench")) bench = std::atoi(next());
+    else if (!std::strcmp(argv[i], "--quality")) quality = next();
     else if (!std::strcmp(argv[i], "--gfx")) gfx = next();
     else if (!std::strcmp(argv[i], "--settings")) openSettings = true;
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
@@ -241,6 +246,7 @@ int main(int argc, char** argv) {
   std::string err;
   if (!fresh && !pb::loadSettings(paths.settingsFile, settings, err))
     logLine("settings file damaged, using defaults: " + err);
+  if (!quality.empty() && !pb::applyQuality(settings, quality.c_str())) logLine("no such quality preset: " + quality);
   if (width > 0 && height > 0) {
     settings.windowWidth = width;
     settings.windowHeight = height;
@@ -395,7 +401,19 @@ int main(int argc, char** argv) {
 
   int frame = 0;
   bool quit = false;
+  // --bench N: the last N frames are timed (whole frame, wall clock) and broken down by stage.
+  double benchMs = 0, benchMax = 0;
+  auto benchT = std::chrono::steady_clock::now();
   while (!quit && (frames < 0 || frame < frames)) {
+    if (bench > 0 && mode == Mode::Survival && frames > 0 && frame >= frames - bench) {
+      if (frame == frames - bench) game->resetPerf();
+      else {
+        const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - benchT).count();
+        benchMs += ms;
+        benchMax = std::max(benchMax, ms);
+      }
+    }
+    benchT = std::chrono::steady_clock::now();
     const float dt = scripted ? 1.0f / 60.0f : std::min(GetFrameTime(), 0.1f);
     if (mode == Mode::Creative) {
       editor->update(dt);
@@ -447,6 +465,18 @@ int main(int argc, char** argv) {
     if (!fresh) editor->shutdown();
     parts = editor->scene().partCount();
     editor.reset();
+  }
+  if (game && bench > 0) {
+    const pb::SurvivalGame::Perf& p = game->perf();
+    const double n = std::max(1.0, p.frames);
+    std::printf("bench: frame %.1f ms avg (%.1f fps), worst %.1f ms over %d frames\n", benchMs / std::max(1, bench - 1),
+                1000.0 / std::max(0.01, benchMs / std::max(1, bench - 1)), benchMax, bench - 1);
+    std::printf("bench: cpu ms  update %.2f  terrain %.2f  nature %.2f  animals %.2f  builds %.2f  ui %.2f\n",
+                p.updateMs / n, p.terrainMs / n, p.natureMs / n, p.creaturesMs / n, p.partsMs / n, p.uiMs / n);
+    std::printf("bench: draws %.0f (terrain %.0f, nature %.0f, animals %.0f, builds %.0f)\n", p.draws / n, p.terrainDraws / n,
+                p.natureDraws / n, p.creatureDraws / n, p.partDraws / n);
+    std::printf("bench: triangles %.0fk (terrain %.0fk, nature %.0fk, animals %.0fk, builds %.0fk)\n", p.triangles / n / 1000,
+                p.terrainTris / n / 1000, p.natureTris / n / 1000, p.creatureTris / n / 1000, p.partTris / n / 1000);
   }
   if (game) {
     parts = game->world().scene().partCount();

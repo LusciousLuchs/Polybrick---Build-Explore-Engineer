@@ -1,6 +1,7 @@
 #include "game/SurvivalGame.hpp"
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstdio>
 #include <ctime>
@@ -22,6 +23,10 @@ using survival::SurvivalWorld;
 using world::CellPos;
 
 namespace {
+
+double nowMs() {
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
 
 constexpr double kCellM = world::kCellM;
 constexpr double kEyeHeight = 1.62;
@@ -128,6 +133,8 @@ void SurvivalGame::shutdown() {
   save();
   terrain_.shutdown();
   nature_.shutdown();
+  if (scaled_.id) UnloadRenderTexture(scaled_);
+  scaled_ = {};
   creatures_.shutdown();
   effects_.clear();
   if (IsCursorHidden()) EnableCursor();
@@ -345,11 +352,12 @@ void SurvivalGame::updateMovement(float dt) {
 
 // ---- Features near the player ------------------------------------------------------------------------------------------
 
+float SurvivalGame::natureDistance() const { return std::min(settings_.terrainDistance, 240.0f); }
+
 void SurvivalGame::updateFeatures() {
   const DVec3& p = world_->player().pos;
   const std::int64_t ccx = std::int64_t(std::floor(p.x / kChunkM)), ccz = std::int64_t(std::floor(p.z / kChunkM));
-  const float dist = std::min(settings_.terrainDistance, 150.0f);
-  const int R = int(std::ceil(dist / kChunkM));
+  const int R = int(std::ceil(natureDistance() / kChunkM));
   // Re-read the ring around the player now and then: harvested things grow back.
   featureRefresh_ += frameTime_;
   if (featureRefresh_ > 5) {
@@ -676,6 +684,12 @@ void SurvivalGame::updateActions(float dt) {
 // ---- Frame -------------------------------------------------------------------------------------------------------------
 
 void SurvivalGame::update(float dt) {
+  const double t0 = nowMs();
+  struct Timer {
+    double t0;
+    double& out;
+    ~Timer() { out += nowMs() - t0; }
+  } timer{t0, perf_.updateMs};
   frameTime_ = dt;
   for (Message& m : messages_) m.age += dt;
   while (!messages_.empty() && messages_.front().age > 6) messages_.pop_front();
@@ -733,6 +747,19 @@ void SurvivalGame::update(float dt) {
   }
 
   if (paused_) return;  // the world stands still while paused
+
+  // Struggling (under 24 fps for most of half a minute): suggest a lower quality, once a session.
+  if (!noInput_ && !slowHinted_) {
+    slowWatch_ += dt;
+    if (dt > 1.0f / 24) slowTime_ += dt;
+    if (slowWatch_ > 30) {
+      if (slowTime_ > 20 && (settings_.renderScale > 0.7f || settings_.terrainDistance > 130)) {
+        say("Running slowly? Try Settings > Display > Graphics quality: Medium or Low.");
+        slowHinted_ = true;
+      }
+      slowWatch_ = slowTime_ = 0;
+    }
+  }
   if (!uiOpen) updateLook(dt);
   updateMovement(dt);
   updateTarget();
@@ -858,21 +885,30 @@ void SurvivalGame::drawWorld() {
   r_.begin(cam, view, L);
   const DVec3 f = forward();
   const Vector3 fwd{float(f.x), float(f.y), float(f.z)};
+  // Time and draws per stage, for the stats panel and benchmarks.
+  double mark = nowMs();
+  std::size_t drawMark = r_.drawCalls(), triMark = r_.triangles();
+  auto stage = [&](double& ms, double& draws, double& tris) {
+    const double t = nowMs();
+    ms += t - mark;
+    draws += double(r_.drawCalls() - drawMark);
+    tris += double(r_.triangles() - triMark);
+    mark = t;
+    drawMark = r_.drawCalls();
+    triMark = r_.triangles();
+  };
   terrain_.draw(r_, cam.position, fwd, settings_.terrainDistance);
+  stage(perf_.terrainMs, perf_.terrainDraws, perf_.terrainTris);
 
-  // Features: trees far, small things only near.
-  const float fdist = std::min(settings_.terrainDistance, 150.0f);
-  const float detail = std::max(30.0f, settings_.detailDistance);
-  for (auto& [key, list] : featureCache_)
-    for (const world::Feature& ft : list) {
-      const float dx = float(ft.x) - cam.position.x, dz = float(ft.z) - cam.position.z;
-      const float d = std::sqrt(dx * dx + dz * dz);
-      if (d > fdist) continue;
-      const world::FeatureDef& def = features_.def(ft.def);
-      if (def.height * ft.scale < 1.0f && d > 45) continue;
-      if (d > 12 && dx * fwd.x + dz * fwd.z < -8 && std::abs(fwd.y) < 0.85f) continue;  // behind
-      nature_.drawFeature(r_, ft, d, detail);
-    }
+  // Features: studded up close, merged per chunk further off, only what the camera sees.
+  {
+    NatureRenderer::Ranges rg;
+    rg.near = std::max(8.0f, settings_.detailDistance);
+    rg.middle = std::max(rg.near + 10, 64.0f);
+    rg.far = natureDistance();
+    for (auto& [key, list] : featureCache_) nature_.drawChunk(r_, key, list, cam.position, rg);
+    nature_.endFrame();
+  }
 
   // Stations.
   for (const survival::Station& s : world_->stations()) {
@@ -882,13 +918,16 @@ void SurvivalGame::drawWorld() {
     const bool aimed = target_.kind == TargetKind::Station && target_.station == s.id;
     nature_.drawStation(r_, s.def, base, s.rot, s.lit, 1, aimed ? 0.15f : 0, WHITE);
   }
+  stage(perf_.natureMs, perf_.natureDraws, perf_.natureTris);
 
   // Parts.
   const PartId hover = target_.kind == TargetKind::Part ? target_.part : 0;
   r_.drawScene(world_->scene(), {}, {}, hover);
+  stage(perf_.partsMs, perf_.partDraws, perf_.partTris);
 
   // Animals, and what hits throw off.
   drawCreatures(cam.position, fwd);
+  stage(perf_.creaturesMs, perf_.creatureDraws, perf_.creatureTris);
 
   // What's aimed at.
   if (target_.kind == TargetKind::Terrain && !buildMode_) {
@@ -935,6 +974,9 @@ void SurvivalGame::drawWorld() {
   const float day = smooth(-0.12f, 0.25f, world_->sunHeight());
   terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
   r_.end();
+  perf_.frames += 1;
+  perf_.draws += double(r_.drawCalls());
+  perf_.triangles += double(r_.triangles());
 }
 
 void SurvivalGame::drawCreatures(Vector3 cam, Vector3 fwd) {
@@ -947,7 +989,10 @@ void SurvivalGame::drawCreatures(Vector3 cam, Vector3 fwd) {
     const float dx = float(c.pos.x) - cam.x, dy = float(c.pos.y) - cam.y, dz = float(c.pos.z) - cam.z;
     const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (d > maxD) continue;
-    if (d > 10 && dx * fwd.x + dy * fwd.y + dz * fwd.z < -6) continue;  // behind
+    // Off screen: still alive and moving (pb_life keeps them), just not drawn.
+    const life::SpeciesDef& sd = eco->species().def(c.species);
+    const float size = std::max({sd.width, sd.height, sd.length}) * c.scale;
+    if (!r_.inView({float(c.pos.x), float(c.pos.y) + size * 0.4f, float(c.pos.z)}, size * 0.75f + 0.5f)) continue;
     float tint = 0;
     Color tc = WHITE;
     if (c.hurt > 0) {
@@ -971,11 +1016,30 @@ void SurvivalGame::draw() {
     rlImGuiEnd();
     return;
   }
-  drawWorld();
+  const int W = GetScreenWidth(), H = GetScreenHeight();
+  if (settings_.renderScale < 0.99f && W > 0 && H > 0) {
+    const int w = std::max(64, int(float(W) * settings_.renderScale)), h = std::max(64, int(float(H) * settings_.renderScale));
+    if (!scaled_.id || scaledW_ != w || scaledH_ != h) {
+      if (scaled_.id) UnloadRenderTexture(scaled_);
+      scaled_ = LoadRenderTexture(w, h);
+      SetTextureFilter(scaled_.texture, TEXTURE_FILTER_BILINEAR);
+      scaledW_ = w;
+      scaledH_ = h;
+    }
+  }
+  if (settings_.renderScale < 0.99f && scaled_.id) {
+    BeginTextureMode(scaled_);
+    drawWorld();
+    EndTextureMode();
+    DrawTexturePro(scaled_.texture, {0, 0, float(scaledW_), -float(scaledH_)}, {0, 0, float(W), float(H)}, {0, 0}, 0, WHITE);
+  } else {
+    drawWorld();
+  }
   // Under water: tint the view.
   const DVec3 e = eye();
   if (inWater(e)) DrawRectangle(0, 0, GetScreenWidth(), GetScreenHeight(), Color{30, 70, 120, 110});
 
+  const double ui0 = nowMs();
   rlImGuiBegin();
   ImGui::GetIO().FontGlobalScale = settings_.uiScale;
   drawHud();
@@ -991,6 +1055,7 @@ void SurvivalGame::draw() {
       say("Can't save settings: " + err, true);
   }
   rlImGuiEnd();
+  perf_.uiMs += nowMs() - ui0;
 }
 
 // ---- Interface ---------------------------------------------------------------------------------------------------------
@@ -1568,6 +1633,14 @@ void SurvivalGame::drawStats() {
   ImGui::Text("pos %.1f %.1f %.1f", p.x, p.y, p.z);
   ImGui::Text("terrain: %zu chunks, %zu triangles, %zu building", terrain_.chunkCount(), terrain_.lastTriangles(), terrain_.pending());
   ImGui::Text("draws %zu, triangles %zu", r_.drawCalls(), r_.triangles());
+  if (perf_.frames > 0) {
+    const double n = perf_.frames;
+    ImGui::Text("cpu ms: update %.1f  terrain %.1f  nature %.1f  animals %.1f  builds %.1f  ui %.1f", perf_.updateMs / n,
+                perf_.terrainMs / n, perf_.natureMs / n, perf_.creaturesMs / n, perf_.partsMs / n, perf_.uiMs / n);
+    ImGui::Text("draws: terrain %.0f  nature %.0f  animals %.0f  builds %.0f", perf_.terrainDraws / n, perf_.natureDraws / n,
+                perf_.creatureDraws / n, perf_.partDraws / n);
+    if (n >= 120) resetPerf();
+  }
   std::size_t nf = 0;
   for (auto& [k, v] : featureCache_) nf += v.size();
   ImGui::Text("features %zu in %zu chunks", nf, featureCache_.size());

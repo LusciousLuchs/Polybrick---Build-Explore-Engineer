@@ -265,15 +265,14 @@ static void testBuildingOnTerrain() {
 }
 
 // Area of upward faces in a mesh list, in square metres.
-static double upArea(const std::vector<MeshArrays>& ms) {
+static double upArea(const MeshArrays& m) {
   double a = 0;
-  for (const auto& m : ms)
-    for (std::size_t i = 0; i + 8 < m.pos.size(); i += 9) {
-      if (m.nrm[i + 1] < 0.5f) continue;
-      const double ax = m.pos[i + 3] - m.pos[i], az = m.pos[i + 5] - m.pos[i + 2];
-      const double bx = m.pos[i + 6] - m.pos[i], bz = m.pos[i + 8] - m.pos[i + 2];
-      a += std::abs(ax * bz - az * bx) * 0.5;
-    }
+  for (std::size_t i = 0; i + 8 < m.pos.size(); i += 9) {
+    if (m.nrm[i + 1] < 0.5f) continue;
+    const double ax = m.pos[i + 3] - m.pos[i], az = m.pos[i + 5] - m.pos[i + 2];
+    const double bx = m.pos[i + 6] - m.pos[i], bz = m.pos[i + 8] - m.pos[i + 2];
+    a += std::abs(ax * bz - az * bx) * 0.5;
+  }
   return a;
 }
 
@@ -290,18 +289,23 @@ static void testMesher() {
     ChunkMesh m;
     meshChunk(t, cx, cz, lod, snapshotEdits(t, cx, cz), m);
     // The tops cover the chunk exactly once (no overhangs here).
-    CHECK(std::abs(upArea(m.top) - chunkArea) < 1e-3);
+    CHECK(std::abs(upArea(m.mesh) - chunkArea) < 1e-3);
+    // Every vertex has a colour.
+    CHECK(m.mesh.col.size() == m.mesh.pos.size() / 3 * 4);
     CHECK(m.triangles() > 0);
     // Winding faces outward: the cross product of each triangle agrees with its normal.
     bool wound = true;
-    for (const auto& ms : {m.top, m.side})
-      for (const auto& a : ms)
+    {
+      const MeshArrays& a = m.mesh;
+      {
         for (std::size_t i = 0; i + 8 < a.pos.size(); i += 9) {
           const float ux = a.pos[i + 3] - a.pos[i], uy = a.pos[i + 4] - a.pos[i + 1], uz = a.pos[i + 5] - a.pos[i + 2];
           const float vx = a.pos[i + 6] - a.pos[i], vy = a.pos[i + 7] - a.pos[i + 1], vz = a.pos[i + 8] - a.pos[i + 2];
           const float nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
           if (nx * a.nrm[i] + ny * a.nrm[i + 1] + nz * a.nrm[i + 2] <= 0) wound = false;
         }
+      }
+    }
     CHECK(wound);
     std::printf("lod %d: %zu triangles\n", lod, m.triangles());
   }
@@ -314,12 +318,15 @@ static void testMesher() {
   t.setCell(mx + 1, h - 3, mz, Mat::Air);  // a side tunnel: leaves an overhang
   ChunkMesh after;
   meshChunk(t, cx, cz, 0, snapshotEdits(t, cx, cz), after);
-  std::size_t sidesBefore = 0, sidesAfter = 0;
-  for (const auto& a : before.side) sidesBefore += a.triangles();
-  for (const auto& a : after.side) sidesAfter += a.triangles();
+  auto sides = [](const MeshArrays& a) {
+    std::size_t n = 0;
+    for (std::size_t i = 1; i < a.nrm.size(); i += 9) n += std::abs(a.nrm[i]) < 0.5f ? 1 : 0;
+    return n;
+  };
+  const std::size_t sidesBefore = sides(before.mesh), sidesAfter = sides(after.mesh);
   CHECK(sidesAfter > sidesBefore);
   // The overhang adds one extra top (the tunnel floor) under the column above it.
-  CHECK(std::abs(upArea(after.top) - (chunkArea + kCellM * kCellM)) < 1e-3);
+  CHECK(std::abs(upArea(after.mesh) - (chunkArea + kCellM * kCellM)) < 1e-3);
 }
 
 int main() {

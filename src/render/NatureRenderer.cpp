@@ -1,5 +1,7 @@
 #include "render/NatureRenderer.hpp"
 
+#include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -12,22 +14,36 @@ namespace pb {
 
 namespace {
 
-bool loadObjMesh(const std::string& path, Mesh& out) {
+constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
+float kDummyVertex[3] = {0, 0, 0};
+constexpr double kBuildBudgetMs = 3.0;  // merging per frame; the rest waits for the next frame
+
+double nowMs() {
+  return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+bool loadObjArrays(const std::string& path, std::vector<float>& pos, std::vector<float>& nrm) {
   foundry::scene::ObjMesh obj;
   std::string err;
   if (!foundry::scene::loadObj(path, obj, err) || obj.positions.empty()) return false;
+  pos = std::move(obj.positions);
+  nrm = std::move(obj.normals);
+  if (nrm.size() != pos.size()) nrm.assign(pos.size(), 0.0f);
+  return true;
+}
+
+Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm) {
   Mesh m{};
-  m.vertexCount = int(obj.positions.size() / 3);
+  m.vertexCount = int(pos.size() / 3);
   m.triangleCount = m.vertexCount / 3;
-  const unsigned bytes = unsigned(obj.positions.size() * sizeof(float));
+  const unsigned bytes = unsigned(pos.size() * sizeof(float));
   m.vertices = static_cast<float*>(MemAlloc(bytes));
   m.normals = static_cast<float*>(MemAlloc(bytes));
   m.texcoords = static_cast<float*>(MemAlloc(unsigned(m.vertexCount * 2 * sizeof(float))));
-  std::memcpy(m.vertices, obj.positions.data(), bytes);
-  if (obj.normals.size() == obj.positions.size()) std::memcpy(m.normals, obj.normals.data(), bytes);
+  std::memcpy(m.vertices, pos.data(), bytes);
+  std::memcpy(m.normals, nrm.data(), bytes);
   UploadMesh(&m, false);
-  out = m;
-  return true;
+  return m;
 }
 
 Color mix(Color a, Color b, float t) {
@@ -35,20 +51,37 @@ Color mix(Color a, Color b, float t) {
   return {l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), a.a};
 }
 
+Matrix featureMatrix(const world::Feature& f) {
+  return MatrixMultiply(MatrixMultiply(MatrixScale(f.scale, f.scale, f.scale), MatrixRotateY(f.yaw)),
+                        MatrixTranslate(float(f.x), float(f.y), float(f.z)));
+}
+
 }  // namespace
 
 int NatureRenderer::meshFor(const std::string& rel, const std::string& root, std::string& errors) {
   auto it = byPath_.find(rel);
   if (it != byPath_.end()) return it->second;
-  MeshPair mp;
-  mp.hasNear = loadObjMesh(u8string(u8path(root) / u8path(rel)), mp.near);
-  // The far version lives in models_far/ next to models/.
-  std::string far = rel;
-  if (const auto p = far.find("/models/"); p != std::string::npos) far.replace(p, 8, "/models_far/");
-  mp.hasFar = far != rel && loadObjMesh(u8string(u8path(root) / u8path(far)), mp.far);
-  if (!mp.hasNear && !mp.hasFar) errors += rel + ": can't load\n";
+  Lods l;
+  // The other levels live in models_far/ and models_lod2/ next to models/.
+  const char* dirs[3] = {"/models/", "/models_far/", "/models_lod2/"};
+  for (int k = 0; k < 3; ++k) {
+    std::string p = rel;
+    if (k > 0) {
+      const auto at = p.find(dirs[0]);
+      if (at == std::string::npos) continue;
+      p.replace(at, std::strlen(dirs[0]), dirs[k]);
+    }
+    if (!loadObjArrays(u8string(u8path(root) / u8path(p)), l.pos[k], l.nrm[k])) continue;
+    l.gpu[k] = upload(l.pos[k], l.nrm[k]);
+    l.has[k] = true;
+    if (k == 0) {  // only the middle and far versions are merged on the CPU
+      l.pos[0].clear();
+      l.nrm[0].clear();
+    }
+  }
+  if (!l.has[0] && !l.has[1]) errors += rel + ": can't load\n";
   const int id = int(meshes_.size());
-  meshes_.push_back(mp);
+  meshes_.push_back(std::move(l));
   byPath_[rel] = id;
   return id;
 }
@@ -56,6 +89,7 @@ int NatureRenderer::meshFor(const std::string& rel, const std::string& root, std
 bool NatureRenderer::init(const world::FeatureLibrary& features, const survival::Rules& rules, const std::string& root,
                           std::string& errors) {
   shutdown();
+  defs_ = &features;
   for (const world::FeatureDef& d : features.defs()) {
     std::vector<Model> ms;
     for (const world::FeatureModel& fm : d.models) ms.push_back({meshFor(fm.mesh, root, errors), Color{fm.r, fm.g, fm.b, 255}});
@@ -72,11 +106,20 @@ bool NatureRenderer::init(const world::FeatureLibrary& features, const survival:
   return errors.empty();
 }
 
-void NatureRenderer::shutdown() {
-  for (MeshPair& m : meshes_) {
-    if (m.hasNear) UnloadMesh(m.near);
-    if (m.hasFar) UnloadMesh(m.far);
+void NatureRenderer::freeBatch(Batch& b) {
+  if (b.has) {
+    b.mesh.vertices = nullptr;  // the dummy (see build)
+    UnloadMesh(b.mesh);
   }
+  b.has = false;
+}
+
+void NatureRenderer::shutdown() {
+  for (auto& [k, b] : batches_) freeBatch(b);
+  batches_.clear();
+  for (Lods& l : meshes_)
+    for (int k = 0; k < 3; ++k)
+      if (l.has[k]) UnloadMesh(l.gpu[k]);
   meshes_.clear();
   byPath_.clear();
   features_.clear();
@@ -85,32 +128,140 @@ void NatureRenderer::shutdown() {
   ready_ = false;
 }
 
-void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, Matrix t, bool near, float alpha,
+void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, Matrix t, int lod, float alpha,
                                 float tint, Color tintColor) {
   for (const Model& m : ms) {
     if (m.mesh < 0) continue;
-    const MeshPair& mp = meshes_[std::size_t(m.mesh)];
-    const Mesh* mesh = (near && mp.hasNear) || !mp.hasFar ? (mp.hasNear ? &mp.near : nullptr) : &mp.far;
-    if (!mesh) continue;
+    const Lods& l = meshes_[std::size_t(m.mesh)];
+    const int k = l.has[lod] ? lod : l.has[0] ? 0 : l.has[1] ? 1 : -1;
+    if (k < 0) continue;
     Color c = tint > 0 ? mix(m.color, tintColor, tint) : m.color;
     c.a = (unsigned char)std::lround(255 * std::clamp(alpha, 0.0f, 1.0f));
-    r.drawMesh(*mesh, t, c, 0.12f);
+    r.drawMesh(l.gpu[k], t, c, 0.12f);
   }
 }
 
-void NatureRenderer::drawFeature(BrickRenderer& r, const world::Feature& f, float distance, float detailDistance) {
-  if (!ready_ || f.def >= features_.size()) return;
-  const Matrix t = MatrixMultiply(MatrixMultiply(MatrixScale(f.scale, f.scale, f.scale), MatrixRotateY(f.yaw)),
-                                  MatrixTranslate(float(f.x), float(f.y), float(f.z)));
-  drawModels(r, features_[f.def], t, distance < detailDistance, 1, 0, WHITE);
+void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, int lod, float chunkDistance,
+                           const Ranges& ranges) {
+  std::vector<float> pos, nrm, uv;
+  std::vector<std::uint8_t> col;
+  for (const world::Feature& f : list) {
+    if (f.def >= features_.size()) continue;
+    const world::FeatureDef& def = defs_->def(f.def);
+    if (def.height * f.scale < 1.0f && chunkDistance > ranges.small) continue;
+    const Matrix t = featureMatrix(f), rot = MatrixRotateY(f.yaw);
+    for (const Model& m : features_[f.def]) {
+      if (m.mesh < 0) continue;
+      const Lods& l = meshes_[std::size_t(m.mesh)];
+      // A group with nothing at this level (berries, crystals far away) just isn't there.
+      const int k = l.has[lod] ? lod : lod == 1 && l.has[2] ? 2 : -1;
+      if (k < 0) continue;
+      const std::vector<float>& P = l.pos[k];
+      const std::vector<float>& N = l.nrm[k];
+      for (std::size_t i = 0; i + 2 < P.size(); i += 3) {
+        const Vector3 p = Vector3Transform({P[i], P[i + 1], P[i + 2]}, t);
+        const Vector3 n = Vector3Transform({N[i], N[i + 1], N[i + 2]}, rot);
+        pos.insert(pos.end(), {p.x, p.y, p.z});
+        nrm.insert(nrm.end(), {n.x, n.y, n.z});
+        col.insert(col.end(), {m.color.r, m.color.g, m.color.b, 255});
+      }
+    }
+  }
+  freeBatch(b);
+  b.lod = lod;
+  if (pos.empty()) return;
+  uv.assign(pos.size() / 3 * 2, 0.0f);
+  Vector3 lo{1e30f, 1e30f, 1e30f}, hi{-1e30f, -1e30f, -1e30f};
+  for (std::size_t i = 0; i + 2 < pos.size(); i += 3) {
+    lo = {std::min(lo.x, pos[i]), std::min(lo.y, pos[i + 1]), std::min(lo.z, pos[i + 2])};
+    hi = {std::max(hi.x, pos[i]), std::max(hi.y, pos[i + 1]), std::max(hi.z, pos[i + 2])};
+  }
+  Mesh m{};
+  m.vertexCount = int(pos.size() / 3);
+  m.triangleCount = m.vertexCount / 3;
+  m.vertices = pos.data();
+  m.normals = nrm.data();
+  m.texcoords = uv.data();
+  m.colors = col.data();
+  UploadMesh(&m, false);
+  // The GPU has it now. DrawMesh only checks that vertices is set, so point it at a dummy and let the arrays go.
+  m.vertices = kDummyVertex;
+  m.normals = nullptr;
+  m.texcoords = nullptr;
+  m.colors = nullptr;
+  b.mesh = m;
+  b.has = true;
+  b.lo = lo;
+  b.hi = hi;
+}
+
+void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::vector<world::Feature>& list, Vector3 cam,
+                               const Ranges& ranges) {
+  if (!ready_ || list.empty()) return;
+  const std::int64_t cx = std::int32_t(std::uint32_t(key >> 32)), cz = std::int32_t(std::uint32_t(key));
+  const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
+  const float d = std::sqrt(mx * mx + mz * mz);
+  const float half = kChunkM * 0.71f;  // centre to corner
+  if (d - half > ranges.far) return;
+
+  // Near: each feature on its own, studs and all (the middle version for the ones a little further off).
+  if (d - half < ranges.near) {
+    for (const world::Feature& f : list) {
+      if (f.def >= features_.size()) continue;
+      const world::FeatureDef& def = defs_->def(f.def);
+      const float dx = float(f.x) - cam.x, dz = float(f.z) - cam.z;
+      const float fd = std::sqrt(dx * dx + dz * dz);
+      if (def.height * f.scale < 1.0f && fd > ranges.small) continue;
+      const float h = def.height * f.scale, rad = std::max(def.radius * 3.0f, h * 0.6f) * f.scale + 0.5f;
+      if (!r.inView({float(f.x), float(f.y) + h * 0.5f, float(f.z)}, rad + h * 0.5f)) continue;
+      drawModels(r, features_[f.def], featureMatrix(f), fd < ranges.near ? 0 : 1, 1, 0, WHITE);
+    }
+    return;
+  }
+
+  // Middle and far: the whole chunk merged into one mesh.
+  const int lod = d < ranges.middle ? 1 : 2;
+  const bool small = d < ranges.small;
+  std::uint64_t sig = 0xcbf29ce484222325ull;
+  auto mixIn = [&](std::uint64_t v) {
+    sig ^= v;
+    sig *= 0x100000001b3ull;
+  };
+  mixIn(std::uint64_t(lod) | (small ? 16u : 0u));
+  for (const world::Feature& f : list) mixIn(f.id * 31 + f.def);
+  Batch& b = batches_[key];
+  b.lastFrame = frame_;
+  if (b.signature != sig && (b.lod < 0 || buildMs_ < kBuildBudgetMs)) {
+    const double t0 = nowMs();
+    build(b, list, lod, d, ranges);
+    b.signature = sig;
+    buildMs_ += nowMs() - t0;
+  }
+  if (!b.has || !r.inView(b.lo, b.hi)) return;
+  r.drawBatch(b.mesh, MatrixIdentity(), 0.12f);
+}
+
+void NatureRenderer::endFrame() {
+  ++frame_;
+  buildMs_ = 0;
+  if (frame_ % 60) return;
+  for (auto it = batches_.begin(); it != batches_.end();) {
+    if (it->second.lastFrame + 600 < frame_) {
+      freeBatch(it->second);
+      it = batches_.erase(it);
+    } else {
+      ++it;
+    }
+  }
 }
 
 void NatureRenderer::drawStation(BrickRenderer& r, survival::StationIndex def, Vector3 base, int rot, bool lit,
                                  float alpha, float tint, Color tintColor) {
   if (!ready_ || def >= stations_.size()) return;
+  if (!r.inView({base.x, base.y + 1, base.z}, 3)) return;
   const Matrix t = MatrixMultiply(MatrixRotateY(float(rot & 3) * 1.5707963f), MatrixTranslate(base.x, base.y, base.z));
-  drawModels(r, stations_[def], t, true, alpha, tint, tintColor);
-  if (lit) drawModels(r, stationsLit_[def], t, true, alpha, tint, tintColor);
+  drawModels(r, stations_[def], t, 0, alpha, tint, tintColor);
+  if (lit) drawModels(r, stationsLit_[def], t, 0, alpha, tint, tintColor);
 }
 
 }  // namespace pb

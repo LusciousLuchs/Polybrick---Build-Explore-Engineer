@@ -7,6 +7,7 @@
 #include <filesystem>
 
 #include "LitShader.hpp"
+#include "PbShaders.hpp"
 #include "core/util/Utf8Path.hpp"
 #include "scene/Obj.hpp"
 
@@ -92,6 +93,76 @@ Color mix(Color a, Color b, float t) {
 
 }  // namespace
 
+bool BrickRenderer::LitShader::load(const char* vs, const char* fs) {
+  shader = LoadShaderFromMemory(vs, fs);
+  if (!IsShaderReady(shader)) return false;
+  shader.locs[SHADER_LOC_MATRIX_MODEL] = GetShaderLocation(shader, "matModel");
+  shader.locs[SHADER_LOC_MATRIX_NORMAL] = GetShaderLocation(shader, "matNormal");
+  locView = GetShaderLocation(shader, "viewPos");
+  locSpec = GetShaderLocation(shader, "spec");
+  locLight = GetShaderLocation(shader, "lightDir");
+  locLightCol = GetShaderLocation(shader, "lightCol");
+  locFill = GetShaderLocation(shader, "fillDir");
+  locFillCol = GetShaderLocation(shader, "fillCol");
+  locAmbSky = GetShaderLocation(shader, "ambSky");
+  locAmbGround = GetShaderLocation(shader, "ambGround");
+  locFog = GetShaderLocation(shader, "fogColor");
+  locFogParam = GetShaderLocation(shader, "fogParam");
+  locNLamps = GetShaderLocation(shader, "nLamps");
+  auto arrayLoc = [&](const char* name) {
+    int l = GetShaderLocation(shader, name);
+    if (l < 0) l = GetShaderLocation(shader, (std::string(name) + "[0]").c_str());
+    return l;
+  };
+  locLampPos = arrayLoc("lampPos");
+  locLampCol = arrayLoc("lampCol");
+  locLampDir = arrayLoc("lampDir");
+  mat = LoadMaterialDefault();
+  mat.shader = shader;
+  ok = true;
+  return true;
+}
+
+void BrickRenderer::LitShader::unload() {
+  if (!ok) return;
+  UnloadMaterial(mat);
+  UnloadShader(shader);
+  ok = false;
+}
+
+void BrickRenderer::LitShader::setLighting(const ViewSettings& view, const Lighting& L, Vector3 camPos) {
+  if (!ok) return;
+  auto v3 = [](Vector3 v) { return std::array<float, 3>{v.x, v.y, v.z}; };
+  const auto v = v3(camPos), sun = v3(L.sunDir), sunCol = v3(L.sunCol), fill = v3(L.fillDir), fillCol = v3(L.fillCol),
+             sky = v3(L.ambSky), gnd = v3(L.ambGround);
+  const float fogC[3] = {L.sky.r / 255.f, L.sky.g / 255.f, L.sky.b / 255.f};
+  const float fogStart = view.viewDistance * 0.35f;
+  const float fog[3] = {fogStart, view.viewDistance - fogStart, 1.0f};
+  SetShaderValue(shader, locView, v.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locLight, sun.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locLightCol, sunCol.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locFill, fill.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locFillCol, fillCol.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locAmbSky, sky.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locAmbGround, gnd.data(), SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locFog, fogC, SHADER_UNIFORM_VEC3);
+  SetShaderValue(shader, locFogParam, fog, SHADER_UNIFORM_VEC3);
+  const int lamps = (locLampPos >= 0 && locLampCol >= 0 && locLampDir >= 0) ? int(std::min<std::size_t>(L.lamps.size(), 16)) : 0;
+  if (lamps > 0) {
+    float pos[16 * 4], col[16 * 4], dir[16 * 4];
+    for (int i = 0; i < lamps; ++i) {
+      const Lamp& l = L.lamps[std::size_t(i)];
+      pos[i * 4] = l.pos.x; pos[i * 4 + 1] = l.pos.y; pos[i * 4 + 2] = l.pos.z; pos[i * 4 + 3] = l.reach;
+      col[i * 4] = l.color.x; col[i * 4 + 1] = l.color.y; col[i * 4 + 2] = l.color.z; col[i * 4 + 3] = 1;
+      dir[i * 4] = 0; dir[i * 4 + 1] = -1; dir[i * 4 + 2] = 0; dir[i * 4 + 3] = -2;  // all directions
+    }
+    SetShaderValueV(shader, locLampPos, pos, SHADER_UNIFORM_VEC4, lamps);
+    SetShaderValueV(shader, locLampCol, col, SHADER_UNIFORM_VEC4, lamps);
+    SetShaderValueV(shader, locLampDir, dir, SHADER_UNIFORM_VEC4, lamps);
+  }
+  SetShaderValue(shader, locNLamps, &lamps, SHADER_UNIFORM_INT);
+}
+
 bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, std::string& errors) {
   lib_ = &lib;
   lit_ = LoadShaderFromMemory(kLitVS, kLitFS);
@@ -124,6 +195,8 @@ bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, st
   mat_ = LoadMaterialDefault();
   mat_.shader = lit_;
   defaultTex_ = mat_.maps[MATERIAL_MAP_DIFFUSE].texture;
+  if (!batch_.load(kPb_litvc_vs, kPb_litvc_fs)) errors += "the batch shader failed to load\n";
+  if (!terrain_.load(kPb_terrain_vs, kPb_terrain_fs)) errors += "the terrain shader failed to load\n";
   groundMat_ = LoadMaterialDefault();
   groundMat_.shader = lit_;
   studTex_ = makeStudTexture();
@@ -156,6 +229,8 @@ void BrickRenderer::shutdown() {
   UnloadMaterial(mat_);
   UnloadMaterial(groundMat_);
   UnloadShader(lit_);
+  batch_.unload();
+  terrain_.unload();
   ready_ = false;
 }
 
@@ -194,6 +269,59 @@ void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view, const L
     SetShaderValueV(lit_, locLampDir_, dir, SHADER_UNIFORM_VEC4, lamps);
   }
   SetShaderValue(lit_, locNLamps_, &lamps, SHADER_UNIFORM_INT);
+  batch_.setLighting(view, L, cam.position);
+  terrain_.setLighting(view, L, cam.position);
+
+  // The view volume, for culling: the same projection Foundry uses, but ending at the view distance.
+  const float aspect = GetScreenHeight() > 0 ? float(GetScreenWidth()) / float(GetScreenHeight()) : 1.0f;
+  const Matrix vp = MatrixMultiply(MatrixLookAt(cam.position, cam.target, cam.up),
+                                   MatrixPerspective(cam.fovy * DEG2RAD, aspect, 0.05, std::max(10.0f, view.viewDistance + 20)));
+  const float r0[4] = {vp.m0, vp.m4, vp.m8, vp.m12}, r1[4] = {vp.m1, vp.m5, vp.m9, vp.m13},
+              r2[4] = {vp.m2, vp.m6, vp.m10, vp.m14}, r3[4] = {vp.m3, vp.m7, vp.m11, vp.m15};
+  for (int k = 0; k < 4; ++k) {
+    planes_[0][k] = r3[k] + r0[k];
+    planes_[1][k] = r3[k] - r0[k];
+    planes_[2][k] = r3[k] + r1[k];
+    planes_[3][k] = r3[k] - r1[k];
+    planes_[4][k] = r3[k] + r2[k];
+    planes_[5][k] = r3[k] - r2[k];
+  }
+  for (auto& p : planes_) {
+    const float l = std::sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2]);
+    if (l > 0)
+      for (float& x : p) x /= l;
+  }
+}
+
+bool BrickRenderer::inView(Vector3 lo, Vector3 hi) const {
+  for (const auto& p : planes_) {
+    // The box corner furthest along the plane's normal.
+    const float x = p[0] >= 0 ? hi.x : lo.x, y = p[1] >= 0 ? hi.y : lo.y, z = p[2] >= 0 ? hi.z : lo.z;
+    if (p[0] * x + p[1] * y + p[2] * z + p[3] < 0) return false;
+  }
+  return true;
+}
+
+bool BrickRenderer::inView(Vector3 c, float r) const {
+  for (const auto& p : planes_)
+    if (p[0] * c.x + p[1] * c.y + p[2] * c.z + p[3] < -r) return false;
+  return true;
+}
+
+void BrickRenderer::drawWith(LitShader& s, const Mesh& m, Matrix t, Color c, float spec, const Texture2D* tex) {
+  if (!s.ok) return drawMeshAt(m, t, c, spec);
+  SetShaderValue(s.shader, s.locSpec, &spec, SHADER_UNIFORM_FLOAT);
+  s.mat.maps[MATERIAL_MAP_DIFFUSE].color = c;
+  s.mat.maps[MATERIAL_MAP_DIFFUSE].texture = tex ? *tex : defaultTex_;
+  DrawMesh(m, s.mat, t);
+  ++drawCalls_;
+  triangles_ += std::size_t(m.triangleCount);
+}
+
+void BrickRenderer::drawBatch(const Mesh& m, Matrix t, float spec, Color tint) { drawWith(batch_, m, t, tint, spec, nullptr); }
+
+void BrickRenderer::drawTerrain(const Mesh& m, const Texture2D& tiles, float spec) {
+  drawWith(terrain_, m, MatrixIdentity(), WHITE, spec, &tiles);
 }
 
 void BrickRenderer::drawMesh(const Mesh& m, Matrix t, Color c, float spec, const Texture2D* tex) {
@@ -291,6 +419,14 @@ void BrickRenderer::drawScene(const Scene& scene, const std::vector<PartId>& hid
     for (const PartInstance& p : scene.parts()) {
       const bool clear = p.material < lib_->materialCount() && lib_->material(p.material).opacity < 0.999f;
       if (clear != (pass == 1) || has(hidden, p.id)) continue;
+      // Off screen: not drawn.
+      if (p.def < lib_->partCount()) {
+        const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos);
+        const float k = float(kTickM);
+        if (!inView({float(b.min.x) * k, float(b.min.y) * k, float(b.min.z) * k},
+                    {float(b.max.x) * k, float(b.max.y) * k, float(b.max.z) * k}))
+          continue;
+      }
       if (has(highlight, p.id)) drawPart(p, 1.0f, 0.45f, select);
       else if (p.id == hover) drawPart(p, 1.0f, 0.18f, hoverC);
       else drawPart(p);

@@ -1,7 +1,13 @@
 // Draws natural features (trees, bushes, rocks, ores) and survival workstations from their Blender-made OBJ files
-// (art/nature): one mesh per colour group, a detailed version near the camera and a stud-less one further away.
+// (art/nature): one mesh per colour group, in three levels of detail:
+//   near    studs on every open top (art/nature/models), drawn one feature at a time;
+//   middle  no studs, flat faces merged (models_far);
+//   far     coarsened to big blocks (models_lod2).
+// Middle and far features are merged per chunk into one mesh with a colour per vertex, so a chunk of forest is one
+// draw call; chunks the camera can't see aren't drawn at all.
 #pragma once
 
+#include <cstdint>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -18,27 +24,58 @@ class NatureRenderer {
             std::string& errors);
   void shutdown();
 
-  void drawFeature(BrickRenderer& r, const world::Feature& f, float distance, float detailDistance);
+  struct Ranges {
+    float near = 24;      // metres: studded models, one by one
+    float middle = 64;    // metres: merged stud-less models; beyond: merged blocks
+    float far = 200;      // metres: nothing beyond
+    float small = 45;     // metres: features under a metre tall (grass, stones) aren't drawn beyond this
+  };
+  // The features of one chunk (key = world::chunkKey). Call each frame for every chunk in range; `list` must be the
+  // same contents as long as the chunk is unchanged (it's compared to decide when to rebuild).
+  void drawChunk(BrickRenderer& r, std::uint64_t key, const std::vector<world::Feature>& list,
+                 foundry::compat::Vector3 cam, const Ranges& ranges);
+  // Call once a frame after the chunks: lets go of merged meshes for chunks that weren't drawn for a while.
+  void endFrame();
+
   // A station; `alpha` < 1 and a tint for placement ghosts.
   void drawStation(BrickRenderer& r, survival::StationIndex def, foundry::compat::Vector3 baseCentre, int rot, bool lit,
                    float alpha = 1, float tint = 0, foundry::compat::Color tintColor = {255, 255, 255, 255});
+
+  std::size_t batches() const { return batches_.size(); }
 
  private:
   struct Model {
     int mesh = -1;
     foundry::compat::Color color{255, 255, 255, 255};
   };
-  struct MeshPair {
-    foundry::compat::Mesh near{}, far{};
-    bool hasNear = false, hasFar = false;
+  // One colour group's mesh at each level of detail (0 near, 1 middle, 2 far), on the GPU, and the middle and far
+  // versions also on the CPU, for merging.
+  struct Lods {
+    foundry::compat::Mesh gpu[3]{};
+    bool has[3] = {false, false, false};
+    std::vector<float> pos[3], nrm[3];
+  };
+  struct Batch {
+    int lod = -1;
+    std::uint64_t signature = 0;
+    foundry::compat::Mesh mesh{};
+    bool has = false;
+    foundry::compat::Vector3 lo{}, hi{};
+    std::uint64_t lastFrame = 0;
   };
   int meshFor(const std::string& rel, const std::string& root, std::string& errors);
-  void drawModels(BrickRenderer& r, const std::vector<Model>& ms, foundry::compat::Matrix t, bool near, float alpha,
+  void drawModels(BrickRenderer& r, const std::vector<Model>& ms, foundry::compat::Matrix t, int lod, float alpha,
                   float tint, foundry::compat::Color tintColor);
+  void build(Batch& b, const std::vector<world::Feature>& list, int lod, float chunkDistance, const Ranges& ranges);
+  static void freeBatch(Batch& b);
 
-  std::vector<MeshPair> meshes_;
+  const world::FeatureLibrary* defs_ = nullptr;
+  std::vector<Lods> meshes_;
   std::unordered_map<std::string, int> byPath_;
   std::vector<std::vector<Model>> features_, stations_, stationsLit_;
+  std::unordered_map<std::uint64_t, Batch> batches_;
+  std::uint64_t frame_ = 0;
+  double buildMs_ = 0;  // time spent merging this frame
   bool ready_ = false;
 };
 

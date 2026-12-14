@@ -131,7 +131,7 @@ void HitEffects::update(float dt, const std::function<double(double, double)>& g
 void HitEffects::draw(BrickRenderer& r, CreatureRenderer& cr, Vector3 cam, float maxDistance) const {
   auto near = [&](Vector3 p) {
     const float dx = p.x - cam.x, dz = p.z - cam.z;
-    return dx * dx + dz * dz < maxDistance * maxDistance;
+    return dx * dx + dz * dz < maxDistance * maxDistance && r.inView(p, 1.0f);
   };
   for (const Bit& b : bits_) {
     if (!near(b.p)) continue;
