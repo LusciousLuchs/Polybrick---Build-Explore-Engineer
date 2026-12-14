@@ -22,7 +22,7 @@ Download the newest build from the [Releases page](https://github.com/LusciousLu
 The game updates itself: it checks the latest release at start-up and installs a newer one when you restart.
 
 The title screen offers **survival** (a generated world: gather, craft at workstations up to bronze, build with the parts
-you make, stay fed, watered and warm) and **creative building**. Press F1 in either for the controls. Survival worlds are
+you make, hunt or avoid the wildlife, stay fed, watered and warm) and **creative building**. Press F1 in either for the controls. Survival worlds are
 kept in `Documents\PolyBrick\Worlds`, one folder per world.
 
 ## Platform
@@ -42,16 +42,18 @@ same for one run.
 | `src/net` | `pb_net`: wire format, authoritative server, client replica, loopback session |
 | `src/world` | `pb_world`: seeded world generation (biomes, terrain, trees and rocks), editable terrain, terrain meshing |
 | `src/survival` | `pb_survival`: survival rules: items, workstations, crafting processes, inventory, needs, world state, saves |
+| `src/life` | `pb_life`: wildlife: species, behaviour, regional spawning, hits |
 | `src/game` | The survival game client (first person, interface) and the main menu |
 | `src/editor` | The build mode editor and part snapping (`Placer`) |
-| `src/render` | The brick, terrain and nature renderers |
+| `src/render` | The brick, terrain, nature and creature renderers, and hit effects |
 | `src/app` | `main.cpp`, settings, file locations, the auto-updater |
-| `data` | The base data pack: parts, connectors, materials, colours; `data/world` (nature) and `data/survival` (items, workstations, processes) |
+| `data` | The base data pack: parts, connectors, materials, colours; `data/world` (nature) and `data/survival` (items, workstations, processes), `data/life` (species) |
 | `packaging` | Icon, installers (NSIS, Linux launcher), `package.sh`, release notes |
 | `tests` | Unit tests |
 | `art/bricks` | The brick kit: one Blender Geometry Nodes generator, 41 standard parts, `.glb` and `.obj` exports |
 | `art/figures` | Three original figure designs, with a web viewer |
 | `art/nature` | Trees, plants, rocks, ore and workstations, built by a Blender script |
+| `art/creatures` | Twelve brick-built animals in moving parts, and hit-effect pieces, built by a Blender script |
 | `scenes` | Foundry scene files (`.fscene`) |
 | `tools` | Helper scripts, such as a Blender preview of a scene |
 | `docs` | Spec and architecture |

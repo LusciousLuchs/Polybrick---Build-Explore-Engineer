@@ -1540,7 +1540,7 @@ void SurvivalGame::drawHelp() {
       {"Right button", "Use what's in your hand: place ground, a workstation, eat"},
       {"Left button (animal)", "Strike with what's in your hand (a spear reaches furthest)"},
       {"Hold left button (dead animal)", "Butcher it (needs a knife)"},
-      {"Ctrl or C", "Sneak: slower, quieter, harder to notice"},
+      {"Ctrl or C", "Sneak: slower and quieter"},
       {"E", "Use a workstation, drink water"}, {"Tab or I", "Inventory and hand crafting"},
       {"1 to 9, wheel", "Choose from the hotbar"}, {"B", "Building mode (parts you've made)"},
       {"R / T", "Turn a part or workstation"}, {"Tab (building)", "Snap by a different stud"},

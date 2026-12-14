@@ -2,7 +2,8 @@ PolyBrick @VERSION@ - Build. Explore. Engineer.
 by OAB Foundry
 
 This is an early test build. From the title screen:
-  Survival   a generated world: gather, craft at workstations, build with the parts you make, and stay alive.
+  Survival   a generated world: gather, craft at workstations, build with the parts you make, hunt or avoid
+             the wildlife, and stay alive.
   Creative   the building editor: pick a part on the left, click to place it, and build.
 Press F1 in the game for all the controls.
 

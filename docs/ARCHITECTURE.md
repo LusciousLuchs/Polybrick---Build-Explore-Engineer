@@ -20,6 +20,10 @@ The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md)
 | Brick kit: Blender generator, 41 parts at toy scale with the OAB stud logo, `.glb` and `.obj` exports | Built (`art/bricks`) |
 | Three original figure designs | Built (`art/figures`) |
 | Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
+| Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
+| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
+| Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
+| Wildlife: 12 species, behaviour, regional spawning, hunting and butchering, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Everything else in this document | Planned |
 
 ## Technology stack
@@ -361,9 +365,16 @@ multiplayer.
 
 ## 9. World (planned, Phase 4; survival detail in Phase 6)
 
-- **Terrain:**
-  - A voxel field on the lattice (one cell per stud × plate), with studs on exposed tops so players build straight onto
-    the ground.
+- **Terrain** (today: one cell per stud × plate, drawn like bricks, in columns with material layers; being reworked to
+  the design below):
+  - **Voxels, not bricks.** The ground is a full 3D voxel field, one voxel per stud × brick (0.30 × 0.36 × 0.30 m),
+    with caves, overhangs, cliffs and layered materials underground (soil over clay over stone, with ore seams).
+  - **Natural look.** Voxels are drawn with natural textures (grass, soil, sand, rock, snow) and no studs.
+  - **Bricks are for things.** Trees, boulders, plants, structures, workstations and animals are made of bricks.
+  - **Building on the ground:** voxel tops carry an invisible stud grid, so placed bricks snap to the ground and line
+    up with each other.
+  - **Ground becomes bricks.** Digging a voxel drops its material (soil, sand, clay, stone and so on), and that
+    material can be made into bricks of that material.
   - Stored in palette-compressed sections, with only modified sections saved.
 - **Generation:** a pure function `generate(seed, settings, generatorVersion, chunk)`. Every random choice is a hash of
   (seed, feature, coordinates), so chunks come out identical in any order, on any thread. The pipeline:
@@ -399,7 +410,27 @@ multiplayer.
 
 Owned animals, hired workers and named NPCs always stay individual entities, at a cheaper level when far away.
 
-## 11. Life: wildlife, NPCs, factions, traffic (planned, Phases 4 and 6)
+## 11. Life: wildlife, NPCs, factions, traffic (wildlife built; the rest planned, Phases 4 and 6)
+
+**Built so far (0.4.0), in `pb_life` (`src/life`):**
+
+- **Species are data** (`data/life/species.json`): size, health, speeds, senses, temperament (skittish, wary,
+  defensive, territorial, predator, hostile), schedule (day, night, twilight, always), diet, traits (herd, pack,
+  sentinel, freeze, zig-zag, pounce, charge, rear, stalk, burrow, ambush, venom, ...), what each fears and hunts,
+  drops, and density per biome. Twelve species: rabbit, fox, deer, boar, wolf, bear, zebra, giraffe, elephant, lion,
+  giant scorpion, giant spider.
+- **Behaviour** is a mode machine per animal (graze, browse, rest, sleep, alert, freeze, flee, warn, stalk, chase,
+  charge, attack, ambush, ...). Each animal decides four times a second (once a second when far), and moves every frame.
+  Herds follow a leader, packs hunt together, mothers guard young, prey tires when chased.
+- **Spawning is regional:** 64 m regions near the player are filled to their biome's density, less any animals killed
+  there that haven't been replaced yet. Only kills are saved.
+- **The world provides a `Habitat`** (ground height, water, biome, obstacles, food), so `pb_life` doesn't depend on
+  survival rules. `SurvivalWorld` owns the ecosystem and turns its hit events into damage, venom and death.
+- **Drawing:** `CreatureRenderer` poses each animal's Blender-made parts (`art/creatures`) from its mode: walk, hop and
+  scuttle cycles, grazing, rearing, trumpeting, stinging, lying dead. Past 45 m one stand-in mesh per colour is drawn.
+  `HitEffects` plays the effects below.
+
+The design this grows into:
 
 - **Species and NPC behaviour:**
   - Each species is data plus behaviour code: senses, needs, activities, group structure, and responses to players.
@@ -595,13 +626,17 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 - **Studs and figures:** the studs carry the OAB mark, and the figures are our own designs.
 - **The part catalog** follows the functional standard (stud pitch, hole pitch) because that's what makes parts combine.
   Names, shapes, details and branding are original.
-- **The world is different:** studded terrain, brick-built nature, and material-driven engineering.
+- **The world is different:** natural voxel ground whose materials become bricks, brick-built nature, and
+  material-driven engineering.
 - **IP review:** have the part catalog and figure designs reviewed by an IP lawyer before release.
 
 ## Decided
 
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
 - **Lattice:** 0.8 mm ticks (stud = 10, plate = 4), world scale 37.5 : 1.
+- **Terrain:** full 3D voxels of one stud × one brick, with natural textures and no studs. Bricks snap to an invisible
+  stud grid on voxel tops. Trees, boulders, structures and animals are bricks. Dug ground drops its material for making
+  bricks (section 9).
 
 ## Open questions
 
