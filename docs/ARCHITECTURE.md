@@ -28,6 +28,7 @@ their release order.
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
 | Food spoilage: freshness by temperature, rot, food poisoning; crates, chests and storage jars; cellars; the Food spoilage setting | Built (`survival/Spoilage`, section 13) |
+| Preserving and ice: frozen ponds and sea, ice and snow that melt, iceboxes and ice houses, drying racks, salt pans, salted meat, jerky and pemmican | Built (`world/Climate`, `survival/Spoilage`, section 13) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -616,7 +617,16 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   `NatureRenderer` colours or hides the models (the merged batches' signature includes the look).
 - **Hibernation:** the `hibernate` trait (bears) keeps an animal asleep all winter (`Clock::season`), hearing a
   third as well as a sleeping one normally does.
-- Frozen water and ice come with the ice house in 0.14.
+- **Frozen water** (0.14): on a day whose mean is at or below `freezeBelow` (-2 °C for ponds and lakes, -6 °C for
+  the sea), the top cell of open water (`kIceY`, y = -1) is `Mat::Ice` (`frozenOver`), thick enough to walk on; the
+  water under it stays liquid. `Terrain` holds the day (`setIceYear`, set by `SurvivalWorld` every tick, on load
+  before the terrain edits, and by `setTime`): `cell`, `surfaceY` and the collision test see the ice; `openWater` is
+  water with nothing solid between it and sea level, which is what drinking and filling a pot need. Cutting the ice
+  (a pick, or an axe) stores an Air edit at `kIceY` (a hole), which `setIceYear` sweeps away when the day changes, so
+  a hole freezes over again the next day (or thaws with the rest). `meshChunk` adds the day's ice to each frozen
+  column as an edit unless an edit is already there, and `ChunkClimate` knows whether a chunk has open water and
+  whether any of it is the sea's, so `sameSnow` re-meshes a chunk when its ice could change. The water sheet at
+  -0.03 m sits inside the ice slab, out of sight, and shows in holes.
 
 **Food spoilage and storage (built, 0.13.0; `survival/Spoilage`, `SurvivalWorld`).**
 - Food with a `"shelf"` (game days it keeps at 20 °C) spoils; everything else keeps. `ItemStack::fresh` runs from 1
@@ -648,6 +658,31 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   it has here ("Fresh: stale in 3 days here"), tags "Food poisoning" on the HUD, and opens a container window: where
   it stands (out in the sun, in the shade, partly buried, a cellar), its temperature and how much longer food keeps
   there than at 20 °C, its slots and your pack (click to move a stack, right-click one).
+
+**Preserving and ice (built, 0.14.0; `survival/Spoilage`, `SurvivalWorld`, `world/Climate`).**
+- **Melting:** an item with `"melt"` (ice 10, snow 3) melts above freezing: `ItemStack::fresh` is how much is left,
+  and it's gone at 0. A lone piece lasts `melt` days at 1 °C above freezing (a day at 10 °C for ice); n pieces kept
+  together (a container, the pack or a tray) melt from their surface, so each lasts n^(1/3) times as long
+  (`meltLoss`, `meltingPieces`). Turning the Food spoilage setting off turns melting off too. `ItemDef::wastes`
+  (spoils or melts) decides what has a bar and what catches up.
+- **Iceboxes:** a container with `"insulation"` (icebox 12 slots ×6, ice house 36 slots ×20) keeps its food at
+  `kIceboxC` (2 °C) while it holds ice or snow (`Keeping::iced`, worked out each step in `spoilStacks`), and its ice
+  melts `insulation` times slower at the container's storage temperature, so an ice house sunk into a cellar keeps a
+  winter's ice into the next summer. "Put away food" moves ice too.
+- **Snow and ice:** digging the top cell of the ground where snow lies today also gives `pb:snow`; four pack into ice
+  by hand. Ice is cut from frozen water with a pick or an axe (`digToolSlot`). Snow and ice melt into a pot of water
+  at a campfire, and can be eaten for a little water.
+- **Sun stations:** a station with `"sun": true` (drying rack, salt pan) works only while the sun is up and nothing is
+  over it (`stationWorking` says "Waiting for the sun" or "Needs open sky"), at `stationSpeed`: (storage temperature
+  in the sun + 5) / 30 × (1.3 - 0.6 × the column's moisture), clamped to 0.2–2. `tick` scales the station's time by it.
+- **Foods:** salted meat (2 raw meat + 1 salt, by hand with a knife; keeps 60 days at 20 °C, and makes you thirsty:
+  food `thirst` can be negative), jerky (raw meat on the rack; 90 days, dry), dried berries and mushrooms (120 days,
+  dry), pemmican (jerky, dried berries and nuts pounded at a workbench; 240 days). Salt comes from the salt pan (a pot
+  of seawater, 2 salt, slow and free) or boiling a pot at a campfire (1 salt). Outputs keep the freshness of the food
+  that went in.
+- The client draws a pale blue bar on ice and snow ("Melting: gone in 2 days here"), says in an icebox's window
+  whether it's iced, how cold it keeps food and how long its ice will last, and in a sun station's window how fast it
+  works there. `--open STATION` opens the last placed station of a kind (testing).
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

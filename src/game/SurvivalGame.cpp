@@ -1605,7 +1605,7 @@ void SurvivalGame::drawHotbar() {
         dl->AddRectFilled(ImVec2(a.x + 5, b.y - 6), ImVec2(a.x + 5 + (box - 10) * f, b.y - 3),
                           f > 0.3f ? IM_COL32(120, 220, 120, 255) : IM_COL32(240, 120, 80, 255));
       }
-      if (d.perishable()) freshBar(dl, ImVec2(a.x + 5, b.y - 6), ImVec2(b.x - 5, b.y - 3), st.fresh);
+      if (d.wastes()) freshBar(dl, ImVec2(a.x + 5, b.y - 6), ImVec2(b.x - 5, b.y - 3), st.fresh, d.melts());
     }
     const std::string k = std::to_string(i + 1);
     dl->AddText(ImGui::GetFont(), ImGui::GetFontSize() * 0.7f, ImVec2(b.x - 9 * s, a.y + 1), IM_COL32(255, 255, 255, 150), k.c_str());
@@ -1795,13 +1795,14 @@ void SurvivalGame::drawInventory() {
   ImGui::PopStyleColor();
   const float box = 48 * s;
   const survival::Keeping pack = world_->packKeeping();
+  const int packPieces = survival::meltingPieces(pl.inv.slots, rules_);
   for (int i = 0; i < survival::Inventory::kSlots; ++i) {
     if (i % 9 != 0) ImGui::SameLine();
     if (i == 9) ImGui::Separator();
     ImGui::PushID(i);
     const survival::ItemStack& st = pl.inv.slots[std::size_t(i)];
     bool right = false;
-    if (slotButton(st, box, heldSlot_ == i, pack, &right)) {
+    if (slotButton(st, box, heldSlot_ == i, pack, &right, packPieces)) {
       if (heldSlot_ < 0) {
         if (!st.empty()) heldSlot_ = i;
       } else {
@@ -1853,16 +1854,18 @@ void SurvivalGame::drawInventory() {
   if (!showInventory_) heldSlot_ = -1;
 }
 
-void SurvivalGame::freshBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float fresh) const {
+void SurvivalGame::freshBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float fresh, bool melting) const {
   const survival::FreshStage stage = survival::freshStage(fresh);
-  const ImU32 c = stage == survival::FreshStage::Fresh ? IM_COL32(120, 210, 110, 255)
+  const ImU32 c = melting ? IM_COL32(150, 200, 245, 255)  // how much ice is left
+                  : stage == survival::FreshStage::Fresh ? IM_COL32(120, 210, 110, 255)
                   : stage == survival::FreshStage::Stale ? IM_COL32(220, 190, 70, 255)
                                                          : IM_COL32(170, 110, 60, 255);
   dl->AddRectFilled(a, b, IM_COL32(0, 0, 0, 110), 1);
   dl->AddRectFilled(a, ImVec2(a.x + (b.x - a.x) * std::clamp(fresh, 0.0f, 1.0f), b.y), c, 1);
 }
 
-bool SurvivalGame::slotButton(const survival::ItemStack& st, float box, bool held, const survival::Keeping& k, bool* rightClicked) {
+bool SurvivalGame::slotButton(const survival::ItemStack& st, float box, bool held, const survival::Keeping& k, bool* rightClicked,
+                              int pieces) {
   ImVec4 bg = st.empty() ? ImVec4(0.24f, 0.26f, 0.30f, 1) : col4(rules_.item(st.item).r, rules_.item(st.item).g, rules_.item(st.item).b);
   if (held) bg = ImVec4(1, 0.85f, 0.35f, 1);
   ImGui::PushStyleColor(ImGuiCol_Button, bg);
@@ -1878,7 +1881,7 @@ bool SurvivalGame::slotButton(const survival::ItemStack& st, float box, bool hel
   const float fs = ImGui::GetFontSize() * 0.8f;
   wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 4, p0.y + 4), IM_COL32(0, 0, 0, 200), label.c_str());
   wdl->AddText(ImGui::GetFont(), fs, ImVec2(p0.x + 3, p0.y + 3), IM_COL32(255, 255, 255, 255), label.c_str());
-  if (d.perishable()) freshBar(wdl, ImVec2(p0.x + 4, p1.y - 6), ImVec2(p1.x - 4, p1.y - 3), st.fresh);
+  if (d.wastes()) freshBar(wdl, ImVec2(p0.x + 4, p1.y - 6), ImVec2(p1.x - 4, p1.y - 3), st.fresh, d.melts());
   else if (d.maxDurability() > 0) {
     const float f = std::clamp(st.durability / d.maxDurability(), 0.0f, 1.0f);
     wdl->AddRectFilled(ImVec2(p0.x + 4, p1.y - 6), ImVec2(p0.x + 4 + (p1.x - p0.x - 8) * f, p1.y - 3),
@@ -1896,6 +1899,11 @@ bool SurvivalGame::slotButton(const survival::ItemStack& st, float box, bool hel
       if (stage == survival::FreshStage::Stale) ImGui::TextDisabled("Stale: it fills you 70%%.");
       if (stage == survival::FreshStage::Spoiled)
         ImGui::TextDisabled("Spoiled: it fills you 40%%, and may give you food poisoning%s.", d.cooked ? " (less likely: it's cooked)" : "");
+    }
+    if (d.melts()) {
+      ImGui::TextColored(ImVec4(0.6f, 0.8f, 1, 1), "%s (%.0f%% left)",
+                         survival::freshLabel(d, st.fresh, k, pieces > 0 ? pieces : st.count).c_str(), st.fresh * 100);
+      if (k.insulation <= 0) ImGui::TextDisabled("Kept in an icebox, it melts far slower and keeps food cold.");
     }
     if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
     if (d.isTool || d.isAmmo) weaponTooltip(st.item);
@@ -1930,17 +1938,38 @@ void SurvivalGame::drawContainerWindow(const survival::Station& st) {
                       : sky   ? "Out in the open: the sun warms it by day"
                               : "In the shade";
   ImGui::TextUnformatted(where);
-  const float rate = survival::spoilRate(k.tempC);
+  const std::vector<survival::ItemStack>* items = world_->contents(id);
+  const int pieces = items ? survival::meltingPieces(*items, rules_) : 0;
+  const float foodC = k.foodC();
+  const float rate = survival::spoilRate(foodC);
   if (k.scale <= 0) ImGui::TextDisabled("Food doesn't spoil in this world.");
-  else if (k.tempC < 0) ImGui::TextColored(ImVec4(0.6f, 0.8f, 1, 1), "%.0f C: frozen. Food keeps %.0fx as long as at 20 C.", k.tempC, 1 / rate);
+  else if (foodC < 0) ImGui::TextColored(ImVec4(0.6f, 0.8f, 1, 1), "%.0f C: frozen. Food keeps %.0fx as long as at 20 C.", foodC, 1 / rate);
+  else if (k.iced)
+    ImGui::TextColored(ImVec4(0.6f, 0.8f, 1, 1), "Iced: %.0f C inside (%.0f C outside). Food keeps %.1fx as long as at 20 C.",
+                       foodC, k.tempC, 1 / rate);
   else ImGui::TextColored(rate <= 1 ? ImVec4(0.55f, 0.9f, 0.5f, 1) : ImVec4(1, 0.7f, 0.45f, 1),
-                          "%.0f C now. Food keeps %.1fx as long as at 20 C.", k.tempC, 1 / rate);
+                          "%.0f C now. Food keeps %.1fx as long as at 20 C.", foodC, 1 / rate);
+  if (def.insulation > 0 && k.scale > 0) {
+    if (!k.iced) {
+      ImGui::TextColored(ImVec4(1, 0.7f, 0.45f, 1), "No ice in it: put ice in with the food to keep it at %.0f C.", survival::kIceboxC);
+      ImGui::TextDisabled("Cut ice from frozen water with a pick or an axe, or pack snow into it.");
+    } else {
+      // How long its ice lasts at today's warmth: the fullest stack goes last.
+      float most = 0;
+      ItemIndex what = survival::kNoItem;
+      for (const survival::ItemStack& it : *items)
+        if (!it.empty() && rules_.item(it.item).melts() && it.fresh > most) most = it.fresh, what = it.item;
+      if (what != survival::kNoItem)
+        ImGui::TextDisabled("%d pieces of ice and snow in it. %s.", pieces,
+                            survival::freshLabel(rules_.item(what), most, k, pieces).c_str());
+      ImGui::TextDisabled("Insulated: ice melts %.0fx slower than in the open. More ice lasts longer.", def.insulation);
+    }
+  }
   if (def.dryKeep > 1) ImGui::TextDisabled("Sealed: dry food (grain, nuts) keeps %.0fx as long again.", def.dryKeep);
   if (b < 0.99f)
     ImGui::TextDisabled("For a cellar, sink it at least %.0f m into the ground with %.0f m of earth or bricks over it.",
                         survival::SurvivalWorld::kCellarDepthM, survival::SurvivalWorld::kCellarCoverM);
   const float box = 48 * s;
-  const std::vector<survival::ItemStack>* items = world_->contents(id);
   ImGui::SeparatorText(def.name.c_str());
   ImGui::TextDisabled("Click to take a stack; right-click to take one.");
   for (int i = 0; items && i < int(items->size()); ++i) {
@@ -1948,7 +1977,7 @@ void SurvivalGame::drawContainerWindow(const survival::Station& st) {
     ImGui::PushID(1000 + i);
     bool right = false;
     const survival::ItemStack stack = (*items)[std::size_t(i)];
-    if (slotButton(stack, box, false, k, &right) && !stack.empty()) {
+    if (slotButton(stack, box, false, k, &right, pieces) && !stack.empty()) {
       const Result r = world_->retrieve(id, i);
       if (!r.ok) say(r.message, true);
     } else if (right && !stack.empty()) {
@@ -1957,10 +1986,11 @@ void SurvivalGame::drawContainerWindow(const survival::Station& st) {
     }
     ImGui::PopID();
   }
-  if (ImGui::Button("Put away food")) {
+  if (ImGui::Button(def.insulation > 0 ? "Put away food and ice" : "Put away food")) {
     const Result r = world_->storeAll(id, true);
     say(r.message, !r.ok);
   }
+  ImGui::SetItemTooltip("Everything in your pack that spoils or melts.");
   ImGui::SameLine();
   if (ImGui::Button("Put away everything")) {
     const Result r = world_->storeAll(id, false);
@@ -1975,13 +2005,14 @@ void SurvivalGame::drawContainerWindow(const survival::Station& st) {
   ImGui::SeparatorText("Your pack");
   ImGui::TextDisabled("Click to put a stack in; right-click to put one in.");
   const survival::Keeping pack = world_->packKeeping();
+  const int packPieces = survival::meltingPieces(pl.inv.slots, rules_);
   for (int i = 0; i < survival::Inventory::kSlots; ++i) {
     if (i % 9 != 0) ImGui::SameLine();
     if (i == 9) ImGui::Separator();
     ImGui::PushID(i);
     bool right = false;
     const survival::ItemStack stack = pl.inv.slots[std::size_t(i)];
-    if (slotButton(stack, box, false, pack, &right) && !stack.empty()) {
+    if (slotButton(stack, box, false, pack, &right, packPieces) && !stack.empty()) {
       const Result r = world_->store(id, i);
       if (!r.ok) say(r.message, true);
     } else if (right && !stack.empty()) {
@@ -2026,6 +2057,11 @@ void SurvivalGame::drawStationWindow() {
   const bool working = world_->stationWorking(*st, &why);
   if (working) ImGui::TextColored(ImVec4(0.5f, 0.9f, 0.5f, 1), "%s", st->queue.empty() ? "Ready" : "Working");
   else ImGui::TextColored(ImVec4(1, 0.6f, 0.4f, 1), "%s", why.c_str());
+  if (def.sun) {
+    const float sp = world_->stationSpeed(*st);
+    const char* how = sp >= 1.4f ? "hot and dry here" : sp >= 0.8f ? "warm enough here" : "slow here: cool or damp";
+    ImGui::TextDisabled("Works in the sun, by day under open sky: %.1fx speed (%s).", sp, how);
+  }
   if (def.fuel) {
     ImGui::SeparatorText("Fire");
     char f[64];

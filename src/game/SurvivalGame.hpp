@@ -130,8 +130,10 @@ class SurvivalGame {
   void drawContainerWindow(const survival::Station& st);
   // One item slot as a button: its colour, name, count, durability or freshness bar, and a tooltip. Returns true when
   // left-clicked; `rightClicked` says if it was right-clicked. `k` is where it's kept, for how fast food spoils there.
-  bool slotButton(const survival::ItemStack& st, float box, bool held, const survival::Keeping& k, bool* rightClicked = nullptr);
-  void freshBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float fresh) const;
+  // pieces: how much ice and snow is kept with it (melting is slower in a heap); 0 for the stack's own count.
+  bool slotButton(const survival::ItemStack& st, float box, bool held, const survival::Keeping& k, bool* rightClicked = nullptr,
+                  int pieces = 0);
+  void freshBar(ImDrawList* dl, ImVec2 a, ImVec2 b, float fresh, bool melting = false) const;
   void drawPetWindow();
   void drawAnimalNames();
   std::string foodList(const life::SpeciesDef& d) const;

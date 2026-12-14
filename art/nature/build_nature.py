@@ -295,8 +295,9 @@ def station_icehouse():                     # 8 x 8, 20 plates
 def station_drying_rack():                  # 6 x 2, 12 plates
     wood = box(-3, 0, -1, 1, 12, 2) | box(2, 0, -1, 1, 12, 2)            # two end posts
     wood |= box(-2, 11, 0, 4, 1, 1) | box(-2, 7, 0, 4, 1, 1)             # two rails
-    strips = {(x, y, 0) for x in (-2, 0) for y in (9, 10)} | {(x, y, 0) for x in (-1, 1) for y in (8, 9, 10)}
-    strips |= {(x, y, 0) for x in (-2, 1) for y in (4, 5, 6)} | {(x, y, 0) for x in (-1,) for y in (5, 6)}
+    # Strips of meat hanging from the rails, a gap between each.
+    strips = {(x, y, 0) for x in (-2, 0) for y in (8, 9, 10)} | {(1, y, 0) for y in (9, 10)}
+    strips |= {(x, y, 0) for x in (-1, 1) for y in (4, 5, 6)}
     return [("", wood, True), ("strips", strips, True)]
 
 

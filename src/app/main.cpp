@@ -8,8 +8,8 @@
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
 //   --at X,Z            (survival) stand on the ground here, in metres
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
-//   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire and containers
-//   --station           open the nearest workstation's window
+//   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox and a drying rack
+//   --station           open the last placed workstation's window   --open STATION   the last one of these (pb:icebox)
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
 //   --root DIR          use this game folder (the one holding data/) instead of looking next to the exe
 //   --load FILE         open this blueprint instead of the last autosave
@@ -187,17 +187,22 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
     if (slot < 0) return 0;
     const double x = p.x + std::sin(yaw) * ahead + std::cos(yaw) * side, z = p.z + std::cos(yaw) * ahead - std::sin(yaw) * side;
     const std::int64_t cx = std::int64_t(std::floor(x / pb::kStudM)), cz = std::int64_t(std::floor(z / pb::kStudM));
+    // Step over there for a moment, so a spot out of reach from here can be used too.
+    const double d = std::max(1e-6, std::hypot(x - p.x, z - p.z)), back = std::min(d, 1.5) / d;
+    w.player().pos = {x - (x - p.x) * back, p.y, z - (z - p.z) * back};
+    std::uint32_t placed = 0;
     // The spot asked for, or the nearest clear, flat one around it.
-    for (int r = 0; r <= 4; ++r)
-      for (int ox = -r; ox <= r; ++ox)
-        for (int oz = -r; oz <= r; ++oz) {
+    for (int r = 0; r <= 4 && !placed; ++r)
+      for (int ox = -r; ox <= r && !placed; ++ox)
+        for (int oz = -r; oz <= r && !placed; ++oz) {
           if (std::max(std::abs(ox), std::abs(oz)) != r) continue;
-          for (int dy = 0; dy < 6; ++dy) {
+          for (int dy = 0; dy < 6 && !placed; ++dy) {
             const pb::world::CellPos c{cx - 2 + ox, w.terrain().surfaceY(cx + ox, cz + oz) + dy, cz - 2 + oz};
-            if (w.placeStation(slot, c, 0).ok) return w.stations().back().id;
+            if (w.placeStation(slot, c, 0).ok) placed = w.stations().back().id;
           }
         }
-    return 0;
+    w.player().pos = p;
+    return placed;
   };
   placeAt("pb:workbench", 4.0, -1.6);
   if (const std::uint32_t fire = placeAt("pb:campfire", 3.0, 1.4)) {
@@ -208,27 +213,56 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
       }
     w.setLit(fire, true);
   }
-  // Somewhere to keep food: a crate, a storage jar, and a chest (last, so --station opens it) with food going off.
-  give("pb:crate", 1);
-  give("pb:storage_jar", 1);
-  give("pb:chest", 1);
-  placeAt("pb:crate", 4.4, 2.4);
-  placeAt("pb:storage_jar", 1.6, -3.2);
-  if (const std::uint32_t chest = placeAt("pb:chest", 1.8, 3.4)) {
-    struct Food { const char* id; int n; float fresh; };
-    for (const Food& f : {Food{"pb:berries", 12, 0.9f}, Food{"pb:raw_meat", 4, 0.7f}, Food{"pb:cooked_meat", 3, 0.35f},
-                          Food{"pb:nuts", 20, 0.97f}, Food{"pb:wild_greens", 6, 0.6f}, Food{"pb:rot", 3, 1}, Food{"pb:stone", 15, 1}}) {
+  // Somewhere to keep food: a crate, a chest with food going off, a drying rack at work, a salt pan, and an icebox
+  // (last, so --station opens it) with ice in it.
+  struct Food { const char* id; int n; float fresh; };
+  auto fill = [&](std::uint32_t box, std::initializer_list<Food> foods) {
+    for (const Food& f : foods) {
       const pb::survival::ItemIndex i = rules.findItem(f.id);
       if (i >= rules.items().size()) continue;
       // Through an empty slot, so it doesn't mix with what's in the pack.
       for (int k = pb::survival::Inventory::kSlots - 1; k >= 0; --k)
         if (inv.slots[std::size_t(k)].empty()) {
           inv.slots[std::size_t(k)] = {i, f.n, 0, f.fresh};
-          w.store(chest, k);
+          w.store(box, k);
           break;
         }
     }
+  };
+  give("pb:crate", 1);
+  give("pb:chest", 1);
+  give("pb:drying_rack", 1);
+  give("pb:salt_pan", 1);
+  give("pb:icebox", 1);
+  placeAt("pb:crate", 4.4, 2.4);
+  if (const std::uint32_t chest = placeAt("pb:chest", 0.4, 4.4))
+    fill(chest, {Food{"pb:berries", 12, 0.9f}, Food{"pb:raw_meat", 4, 0.7f}, Food{"pb:cooked_meat", 3, 0.35f},
+                 Food{"pb:nuts", 20, 0.97f}, Food{"pb:wild_greens", 6, 0.6f}, Food{"pb:rot", 3, 1}, Food{"pb:stone", 15, 1}});
+  // Queue work at a station out of reach: step over to it for a moment.
+  auto queueAt = [&](std::uint32_t id, const char* process, int batches) {
+    const pb::DVec3 c = w.stationCenter(*w.station(id));
+    w.player().pos = {c.x - 1.0, p.y, c.z};
+    w.queue(id, rules.findProcess(process), batches);
+    w.player().pos = p;
+  };
+  if (const std::uint32_t rack = placeAt("pb:drying_rack", 7.5, -0.6)) {
+    give("pb:raw_meat", 4);
+    queueAt(rack, "dry_meat", 2);
   }
+  std::uint32_t pan = 0;
+  for (const auto& [ahead, side] : {std::pair{7.0, 2.6}, std::pair{6.5, -3.4}, std::pair{-0.6, -3.8}})
+    if (!pan) pan = placeAt("pb:salt_pan", ahead, side);
+  if (pan) {
+    give("pb:pot_of_water", 1);
+    queueAt(pan, "evaporate_salt", 1);
+  }
+  if (const std::uint32_t box = placeAt("pb:icebox", 1.8, 3.4))
+    fill(box, {Food{"pb:raw_meat", 4, 0.95f}, Food{"pb:berries", 10, 0.9f}, Food{"pb:ice", 8, 0.85f},
+               Food{"pb:salted_meat", 3, 1}, Food{"pb:cooked_meat", 2, 0.8f}, Food{"pb:ice", 4, 0.6f}});
+  give("pb:ice", 3);
+  give("pb:salt", 4);
+  give("pb:jerky", 6);
+  give("pb:pemmican", 2);
   // Food in the pack at different stages, to show the freshness bars.
   for (pb::survival::ItemStack& st : inv.slots) {
     if (st.empty()) continue;
@@ -249,7 +283,7 @@ int main(int argc, char** argv) {
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, atXZ[2] = {0, 0}, stand[6] = {0, 0, 0, 0, 0, 0};
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
-  std::string handItem;
+  std::string handItem, openDef;
   std::vector<std::string> wearItems;
   bool scriptBlock = false, god = false;
   float pose = -1;
@@ -313,6 +347,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
     else if (!std::strcmp(argv[i], "--work")) work = true;
     else if (!std::strcmp(argv[i], "--station")) openStation = true;
+    else if (!std::strcmp(argv[i], "--open")) openStation = true, openDef = next();
     else if (!std::strcmp(argv[i], "--look")) hasLook = std::sscanf(next(), "%f,%f", &look[0], &look[1]) == 2;
     else if (!std::strcmp(argv[i], "--camera"))
       hasCam = std::sscanf(next(), "%f,%f,%f,%f,%f,%f", &cam[0], &cam[1], &cam[2], &cam[3], &cam[4], &cam[5]) == 6;
@@ -542,7 +577,12 @@ int main(int argc, char** argv) {
       }
     if (openInv) game->openInventory();
     if (walk || work) game->setScript(walk, work);
-    if (openStation && !game->world().stations().empty()) game->openStation(game->world().stations().back().id);
+    if (openStation) {
+      std::uint32_t id = 0;
+      for (const pb::survival::Station& st : game->world().stations())
+        if (openDef.empty() || rules.station(st.def).id == openDef) id = st.id;
+      if (id) game->openStation(id);
+    }
     settings.lastWorld = pb::u8string(pb::u8path(dir).filename());
     saveSettingsNow();
     mode = Mode::Survival;

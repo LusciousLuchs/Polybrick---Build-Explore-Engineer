@@ -130,10 +130,11 @@ These already exist:
       earth or bricks over it. Being below the ground counts for half, and the cover over it for the rest.
     - A temperate cellar sits near 10 °C all year: food lasts twice as long as at 20 °C, four times as long as outside
       in a 30 °C summer, and it never freezes in winter.
-  - **Ice house and icebox:** an insulated container that holds ice and stays at 2 °C until its ice runs out.
-    - You get ice by cutting blocks from frozen water in winter, or packing snow.
-    - A block in an icebox lasts about 2 days in a warm room.
-    - In an ice house (a cellar lined with straw), a winter's ice lasts into autumn: the old way to keep summer food.
+  - **Ice house and icebox (built, 0.14):** an insulated container that keeps its food at 2 °C while it holds ice.
+    - You get ice by cutting blocks from frozen water in winter (a pick or an axe), or packing four snow into one.
+    - Ice melts above freezing: a lone block lasts a day at 10 °C, and a heap of n blocks lasts n^(1/3) times as long
+      each. An icebox (12 slots) slows that six times; an ice house (36 slots) twenty times.
+    - Sunk into a cellar, an ice house keeps a winter's ice into the next summer: the old way to keep summer food.
   - **Fridge and freezer** (Phase 5–6 energy): a fridge holds 3 °C and a freezer −18 °C, for as long as they have
     power.
 - **Freshness is worked out lazily.**
@@ -148,10 +149,10 @@ These already exist:
 
 | Method | Where | Makes | Notes |
 |---|---|---|---|
-| Salting | Workbench | Raw meat + salt → salted meat (cures in 1 day) | Keeps about 120 days. Eating it makes you thirsty; soaked, it goes in stews |
-| Salt | Salt flats in deserts and badlands, scraped by hand; a **salt pan** on the coast; boiling seawater at a campfire | Salt | The pan fills at high water and dries in a day of sun |
-| Drying | **Drying rack**, outdoors | Raw meat → jerky in a day of sun; fruit → dried fruit; herbs | Twice as fast in hot, dry biomes; half as fast and may spoil in jungle; nothing dries at night or indoors |
-| Pemmican | Workbench (pounded) | Jerky + nuts + berries or dried fruit → pemmican | Protein, fat and produce in one; keeps for years. Tallow can stand in for nuts |
+| Salting (built, 0.14) | By hand, with a knife | 2 raw meat + 1 salt → 2 salted meat | Keeps about 60 days. Eating it makes you thirsty. Later: soaked, it goes in stews |
+| Salt (built, 0.14) | A **salt pan** in the sun (a pot of seawater → 2 salt in 5 minutes); boiling a pot dry at a campfire (1 salt) | Salt | Later: salt flats in deserts and badlands, scraped by hand |
+| Drying (built, 0.14) | **Drying rack**, outdoors | Raw meat → jerky; berries → dried berries; mushrooms → dried mushrooms | 0.2–2× speed by warmth and dry air; nothing dries at night or under a roof. Jerky keeps 90 days, dried fruit 120 |
+| Pemmican (built, 0.14) | Workbench (pounded, with a hammer) | 2 jerky + 2 dried berries + 2 nuts → 3 pemmican | Protein, fat and produce in one; keeps about 240 days. Later: tallow can stand in for nuts |
 | Sauerkraut | Pottery jar | Cabbage + salt → sauerkraut in 3 days | Keeps about 90 days |
 | Smoking (later) | Smokehouse | Smoked meat and fish | Works in any weather; keeps about 60 days |
 | Dairy | Section 6 | Butter, fresh cheese, aged cheese | Cheese is how milk keeps |
@@ -464,8 +465,8 @@ something sooner.
 | 0.11 Sky and calendar (built) | Sun, moon and stars drawn in the sky; moon phases; constellations; 20-minute days; the calendar on the HUD with a Season length setting; long summer days and long winter nights; more spiders and scorpions out at night |
 | 0.12 Seasons (built) | Seasonal temperature by biome; snow; autumn colours and bare trees; the savannah's dry season; wild plants by season; bears sleep through winter |
 | 0.13 Spoilage and storage (built) | Freshness on food; stale, spoiled and rotten food; rot; food poisoning; crates, chests and storage jars; cellars, and the sun warming food left out; the Food spoilage setting |
-| 0.14 Preserving and ice | Frozen water you can walk on and cut ice from; iceboxes and ice houses; salt (flats, pans), salting, drying racks and jerky, dried fruit, pemmican; compost heaps |
-| 0.15 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; sickle, threshing, quern, flour, bread oven; sauerkraut |
+| 0.14 Preserving and ice (built) | Frozen ponds and sea you can walk on and cut ice from; snow to gather; ice that melts; iceboxes and ice houses; salt pans, salting, drying racks and jerky, dried berries and mushrooms, pemmican |
+| 0.15 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
 | 0.16 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
 | 0.17 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.18 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
