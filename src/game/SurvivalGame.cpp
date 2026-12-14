@@ -1204,6 +1204,11 @@ void SurvivalGame::drawHud() {
       x += w + 16;
     };
     if (pl.poison > 0) tag("Poisoned", IM_COL32(70, 120, 30, 200));
+    const survival::DietState ds = survival::dietState(pl.needs);
+    if (ds.wellFed) tag("Well fed", IM_COL32(150, 110, 30, 200));
+    for (int i = 0; i < survival::kNutrients; ++i)
+      if (ds.low[std::size_t(i)])
+        tag(survival::dietLowTag(survival::Nutrient(i)), ds.empty[std::size_t(i)] ? IM_COL32(170, 40, 40, 220) : IM_COL32(120, 60, 40, 200));
     if (walk_.sneaking) tag("Sneaking", IM_COL32(40, 40, 60, 170));
   }
   if (settings_.showPosition) {
@@ -1260,11 +1265,30 @@ void SurvivalGame::drawHotbar() {
   // The selected item's name, above the bar.
   const survival::ItemStack& st = pl.inv.slots[std::size_t(pl.hotbar)];
   if (!st.empty() && !buildMode_) {
-    const std::string& n = rules_.item(st.item).name;
+    std::string n = rules_.item(st.item).name;
+    // Food you've had a lot of lately says so, before you eat it.
+    if (rules_.item(st.item).isFood) {
+      const float v = world_->variety(st.item);
+      if (v < 0.99f) n += "  (fills you " + std::to_string(int(std::lround(v * 100))) + "%)";
+    }
     const ImVec2 sz = ImGui::CalcTextSize(n.c_str());
     dl->AddText(ImVec2((W - sz.x) / 2, y0 - sz.y - 6), IM_COL32(255, 255, 255, 220), n.c_str());
   }
 }
+
+namespace {
+// One colour per food group, for the diet bars and tooltips.
+ImU32 nutrientColor(survival::Nutrient n, int alpha = 255) {
+  switch (n) {
+    case survival::Nutrient::Protein: return IM_COL32(214, 96, 86, alpha);
+    case survival::Nutrient::Starch: return IM_COL32(226, 186, 96, alpha);
+    case survival::Nutrient::Produce: return IM_COL32(104, 200, 92, alpha);
+    case survival::Nutrient::Fat: return IM_COL32(150, 140, 236, alpha);
+  }
+  return IM_COL32(255, 255, 255, alpha);
+}
+ImVec4 nutrientColor4(survival::Nutrient n) { return ImGui::ColorConvertU32ToFloat4(nutrientColor(n)); }
+}  // namespace
 
 void SurvivalGame::drawNeeds() {
   ImDrawList* dl = ImGui::GetForegroundDrawList();
@@ -1280,15 +1304,38 @@ void SurvivalGame::drawNeeds() {
               {"Stamina", n.stamina, IM_COL32(230, 220, 90, 255)},
               {"Warmth", n.warmth, IM_COL32(240, 120, 170, 255)}};
   const float w = 180 * s, h = 12 * s, gap = 6 * s;
-  float y = H - 5 * (h + gap) - 14 * s;
+  float y = H - 6 * (h + gap) - 14 * s;
   for (const Bar& b : bars) {
     const float x = 14 * s;
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w, y + h), IM_COL32(0, 0, 0, 140), 3);
     dl->AddRectFilled(ImVec2(x, y), ImVec2(x + w * std::clamp(b.v / 100.0f, 0.0f, 1.0f), y + h), b.c, 3);
     if (b.v < 20) dl->AddRect(ImVec2(x - 1, y - 1), ImVec2(x + w + 1, y + h + 1), IM_COL32(255, 60, 60, 200), 3.0f, 0, 2.0f);
+    dl->AddText(ImVec2(x + w + 9, y + (h - ImGui::GetFontSize()) / 2 + 1), IM_COL32(0, 0, 0, 180), b.name);
     dl->AddText(ImVec2(x + w + 8, y + (h - ImGui::GetFontSize()) / 2), IM_COL32(255, 255, 255, 220), b.name);
     y += h + gap;
   }
+  // The diet: four short bars, one per food group. Low ones get a red edge.
+  const survival::DietState ds = survival::dietState(n);
+  const float x0 = 14 * s, sg = 4 * s, sw = (w - 3 * sg) / 4;
+  for (int i = 0; i < survival::kNutrients; ++i) {
+    const auto g = survival::Nutrient(i);
+    const float x = x0 + i * (sw + sg);
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + sw, y + h), IM_COL32(0, 0, 0, 140), 3);
+    dl->AddRectFilled(ImVec2(x, y), ImVec2(x + sw * std::clamp(n[g] / 100.0f, 0.0f, 1.0f), y + h), nutrientColor(g), 3);
+    // A tick at the well-fed line.
+    dl->AddLine(ImVec2(x + sw * survival::kDietGood / 100, y), ImVec2(x + sw * survival::kDietGood / 100, y + h),
+                IM_COL32(255, 255, 255, 90));
+    if (ds.low[std::size_t(i)])
+      dl->AddRect(ImVec2(x - 1, y - 1), ImVec2(x + sw + 1, y + h + 1), IM_COL32(255, 60, 60, 200), 3.0f, 0, 2.0f);
+    const float fs = ImGui::GetFontSize() * 0.7f;
+    const char* t = survival::nutrientShort(g);
+    dl->AddText(ImGui::GetFont(), fs, ImVec2(x + 3, y + (h - fs) / 2 + 1), IM_COL32(0, 0, 0, 200), t);
+    dl->AddText(ImGui::GetFont(), fs, ImVec2(x + 2, y + (h - fs) / 2), IM_COL32(255, 255, 255, 235), t);
+  }
+  dl->AddText(ImVec2(x0 + w + 9, y + (h - ImGui::GetFontSize()) / 2 + 1), IM_COL32(0, 0, 0, 180),
+              ds.wellFed ? "Diet: well fed" : "Diet");
+  dl->AddText(ImVec2(x0 + w + 8, y + (h - ImGui::GetFontSize()) / 2),
+              ds.wellFed ? IM_COL32(255, 220, 110, 240) : IM_COL32(255, 255, 255, 220), ds.wellFed ? "Diet: well fed" : "Diet");
 }
 
 void SurvivalGame::drawMessages() {
@@ -1421,12 +1468,13 @@ void SurvivalGame::drawInventory() {
       ImGui::Text("%s x%d", d.name.c_str(), st.count);
       if (!d.description.empty()) ImGui::TextWrapped("%s", d.description.c_str());
       if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
-      if (d.isFood) ImGui::Text("Food +%.0f  Water +%.0f", d.food.hunger, d.food.thirst);
+      if (d.isFood) foodTooltip(st.item);
       if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
       ImGui::EndTooltip();
     }
     ImGui::PopID();
   }
+  drawDiet();
   ImGui::SeparatorText("Parts");
   if (pl.inv.parts.empty()) ImGui::TextDisabled("No parts yet. Make them at a workbench (wood) or other workstations.");
   for (auto& [k, n] : pl.inv.parts) {
@@ -1628,12 +1676,73 @@ void SurvivalGame::drawLoading() {
   ImGui::End();
 }
 
+void SurvivalGame::foodTooltip(survival::ItemIndex item) const {
+  const survival::ItemDef& d = rules_.item(item);
+  const survival::FoodInfo& f = d.food;
+  ImGui::Text("Food +%.0f  Water +%.0f%s", f.hunger, f.thirst, f.health < 0 ? "  (makes you ill)" : "");
+  if (f.nourishes()) {
+    bool first = true;
+    for (int i = 0; i < survival::kNutrients; ++i) {
+      const float v = f.nutrients[std::size_t(i)];
+      if (v <= 0) continue;
+      if (!first) ImGui::SameLine();
+      first = false;
+      ImGui::TextColored(nutrientColor4(survival::Nutrient(i)), "%s +%.0f", survival::nutrientShort(survival::Nutrient(i)), v);
+    }
+  }
+  if (f.hunger > 0 || f.nourishes()) {
+    const float v = world_->variety(item);
+    if (v < 0.99f)
+      ImGui::TextColored(ImVec4(1, 0.6f, 0.5f, 1), "Fills you %d%% for now: you've had a lot of it lately", int(std::lround(v * 100)));
+  }
+}
+
+void SurvivalGame::drawDiet() {
+  const survival::Needs& n = world_->player().needs;
+  const survival::DietState ds = survival::dietState(n);
+  ImGui::SeparatorText("Diet");
+  for (int i = 0; i < survival::kNutrients; ++i) {
+    const auto g = survival::Nutrient(i);
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, nutrientColor4(g));
+    char lab[48];
+    std::snprintf(lab, sizeof lab, "%s %.0f", survival::nutrientName(g), n[g]);
+    ImGui::ProgressBar(std::clamp(n[g] / 100.0f, 0.0f, 1.0f), ImVec2(-1, 0), lab);
+    ImGui::PopStyleColor();
+  }
+  if (ds.wellFed) ImGui::TextColored(ImVec4(1, 0.86f, 0.43f, 1), "Well fed: you heal and catch your breath faster, and stay full longer.");
+  for (int i = 0; i < survival::kNutrients; ++i)
+    if (ds.low[std::size_t(i)]) {
+      ImGui::PushStyleColor(ImGuiCol_Text, ImVec4(1, 0.6f, 0.5f, 1));
+      ImGui::TextWrapped("%s%s", survival::dietLowEffect(survival::Nutrient(i)), ds.empty[std::size_t(i)] ? " It's empty: it's hurting you." : "");
+      ImGui::PopStyleColor();
+    }
+  if (!ds.wellFed && ds.lowCount() == 0) ImGui::TextDisabled("Keep all four above the line to be well fed.");
+  // Foods you've had too much of lately.
+  std::string tired;
+  for (const auto& [id, f] : world_->player().fatigue) {
+    const survival::ItemIndex it = rules_.findItem(id);
+    if (it == survival::kNoItem) continue;
+    const float v = world_->variety(it);
+    if (v < 0.99f) tired += (tired.empty() ? "" : ", ") + rules_.item(it).name + " " + std::to_string(int(std::lround(v * 100))) + "%";
+  }
+  if (!tired.empty()) {
+    ImGui::PushStyleColor(ImGuiCol_Text, ImGui::GetStyle().Colors[ImGuiCol_TextDisabled]);
+    ImGui::TextWrapped("Had a lot of lately (fills you): %s", tired.c_str());
+    ImGui::PopStyleColor();
+  }
+}
+
 void SurvivalGame::drawHelp() {
   auto survivalOnly = [](Act a) { return a != Act::Fly; };
   // The animals, from the species file: enemies, neutrals, and what tames which.
   static std::string footer;
   footer = "Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone axe and "
-           "pick, then a workbench. Keep fed, watered and warm.";
+           "pick, then a workbench. Keep fed, watered and warm.\n\nFood: what you eat matters as much as how much. "
+           "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
+           "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
+           "well fed: you heal and recover faster. Let one run low and it costs you (weak, no energy, no healing, or the "
+           "cold bites); an empty one hurts. The same food again and again fills you less each time, so mix it up. "
+           "Stews at a campfire feed every group at once.";
   if (const life::Ecosystem* eco = world_->life()) {
     std::string enemies, neutrals, tame;
     for (const life::SpeciesDef& d : eco->species().defs()) {

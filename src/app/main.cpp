@@ -15,6 +15,7 @@
 //   --quality low|medium|high|ultra   graphics preset for this run
 //   --bench N           time the last N frames and print where the time went
 //   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
+//   --diet P,S,G,F      set the four food groups (survival; protein, starch, greens, fat), --eat ID,N: eaten lately
 //   --frames N          quit after N frames            --shot FILE   save a screenshot of the last frame (.png)
 //   --size WxH          window size for this run       --hold PART   start holding a part (e.g. pb:brick_2x4)
 //   --cursor X,Y        pretend the mouse is here      --click N     click (place) on frame N
@@ -33,6 +34,8 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
+#include <vector>
 #include <chrono>
 #include <thread>
 
@@ -136,6 +139,10 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:flint_knife", 1);
   give("pb:flint_spear", 1);
   give("pb:berries", 8);
+  give("pb:cooked_meat", 3);
+  give("pb:nuts", 6);
+  give("pb:flatbread", 2);
+  give("pb:wild_greens", 6);
   give("pb:log", 20);
   give("pb:stone", 20);
   give("pb:stick", 20);
@@ -179,6 +186,9 @@ int main(int argc, char** argv) {
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, stand[6] = {0, 0, 0, 0, 0, 0};
+  float diet[4] = {0, 0, 0, 0};
+  bool hasDiet = false;
+  std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
   std::string settingsPage, controlsSearch;
   unsigned long long seed = 0;
@@ -204,6 +214,12 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
+    else if (!std::strcmp(argv[i], "--diet")) hasDiet = std::sscanf(next(), "%f,%f,%f,%f", &diet[0], &diet[1], &diet[2], &diet[3]) == 4;
+    else if (!std::strcmp(argv[i], "--eat")) {
+      const std::string a = next();
+      const std::size_t c = a.find(',');
+      eaten.push_back({a.substr(0, c), c == std::string::npos ? 1 : std::atoi(a.c_str() + c + 1)});
+    }
     else if (!std::strcmp(argv[i], "--bench")) bench = std::atoi(next());
     else if (!std::strcmp(argv[i], "--quality")) quality = next();
     else if (!std::strcmp(argv[i], "--gfx")) gfx = next();
@@ -402,6 +418,13 @@ int main(int argc, char** argv) {
     if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
     if (!animals.empty() && haveSpecies) placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
+    if (hasDiet) game->world().player().needs.diet = {diet[0], diet[1], diet[2], diet[3]};
+    for (const auto& [id, n] : eaten)
+      for (int k = 0; k < n; ++k) {
+        const pb::survival::ItemIndex it = rules.findItem(id);
+        if (it != pb::survival::kNoItem)
+          pb::survival::addMeal(game->world().player().fatigue, id, rules.item(it).food.hunger, game->world().info().difficulty);
+      }
     if (openInv) game->openInventory();
     if (walk || work) game->setScript(walk, work);
     if (openStation && !game->world().stations().empty()) game->openStation(game->world().stations().back().id);

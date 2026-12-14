@@ -102,6 +102,8 @@ class SurvivalGame {
   void drawHud();
   void drawHotbar();
   void drawNeeds();
+  void drawDiet();                                   // the diet section of the inventory
+  void foodTooltip(survival::ItemIndex item) const;  // what a food gives, and how well it fills you now
   void drawMessages();
   void drawInventory();
   void drawStationWindow();

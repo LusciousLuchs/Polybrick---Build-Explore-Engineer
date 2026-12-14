@@ -525,6 +525,25 @@ The design this grows into:
 **Survival** (detail in SURVIVAL_SPEC) sits on sections 9–12: resources, specialised workstations, needs with difficulty
 presets, wildlife, NPCs, agriculture and energy.
 
+**Nutrition (built, 0.8.0; `survival/Needs`).** Hunger says how full you are; the diet says what you've been eating.
+- Four food groups: protein, starch, produce (fruit and greens) and fat, each 0–100, in `Needs::diet`. Each food's
+  `"food"` entry in `items.json` gives what it adds to them (unknown keys are an error). Every group has several
+  sources, and no raw food covers all four; stews at a campfire feed every group.
+- The groups run down slowly (`dietMinutes`: 300 / 160 / 100 real minutes on Relaxed / Normal / Demanding), faster
+  with effort.
+- `dietState()` says what the diet does now. All groups at 50 or more: **well fed** (health regen ×1.5, stamina ×1.2,
+  hunger drains ×0.85). Below 25, each group costs something of its own: protein (blows ×0.75, work ×0.8), starch
+  (stamina ×0.6), produce (no healing), fat (chill ×1.4). An empty group takes `dietDamage` health a minute (none on
+  Relaxed).
+- **Food fatigue:** `Player::fatigue` counts recent meals of each food (big meals count more, `mealWeight`). Each one
+  fills you less, by `sameFood` (0.12 / 0.2 / 0.25) per meal, down to a quarter (`varietyFactor`): hunger, food groups
+  and healing alike. It fades over about 12 minutes per meal, and is capped so even a binged food comes back within
+  the hour.
+- "You're full" only when a food would add nothing you're short of, so you can still eat greens on a full stomach.
+- Saved in the world's player file (`needs.diet`, `player.fatigue`); older worlds start each group at 70.
+- The client shows four diet bars under the needs bars, tags (Well fed, Weak, Low energy, Run down, Feeling the cold),
+  a Diet section in the inventory, and what each food gives and how well it fills you now.
+
 **Material tiers** (relative gameplay values, 1–10):
 
 | Material | Hardness | Toughness | Strength | Corrosion resistance | Conductivity | Workability | Made by |

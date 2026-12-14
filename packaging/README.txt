@@ -6,6 +6,8 @@ This is an early test build. From the title screen:
              tame the wildlife, and stay alive. Enemies (wolves, bears, lions, giant scorpions and spiders) come
              for you; neutral animals don't unless you hurt them. To tame an animal, hold its food, come slowly
              (crouch for enemies) and feed it with the right mouse button. F1 lists which food tames which.
+             Eat a mix: protein, starch, fruit and greens, and fat each run down, and the same food again and
+             again fills you less. The bars under your needs show the four groups.
   Creative   the building editor: pick a part on the left, click to place it, and build.
 Press F1 in the game for all the controls. Every key can be changed in Settings > Controls (search for an action or a
 key); the same keys work in survival and creative.
