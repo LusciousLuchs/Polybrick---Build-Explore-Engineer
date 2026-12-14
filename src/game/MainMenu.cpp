@@ -231,7 +231,7 @@ void MainMenu::drawNewWorld(Action& a) {
   ImGui::SetItemTooltip("How fast food goes off. Keep it cool to keep it longer: a cellar, or winter.\n"
                         "Off: food never spoils.");
   if (ImGui::CollapsingHeader("World")) {
-    ImGui::TextDisabled("Continents and seas 100,000 km across, made as you go: no two seeds are alike.");
+    ImGui::TextDisabled("Continents, seas and rivers 100,000 km across, made as you go: no two seeds are alike.");
     ImGui::SliderFloat("Land", &in.gen.landAmount, 0.1f, 0.9f, in.gen.landAmount < 0.35f ? "Islands" : in.gen.landAmount > 0.65f ? "Continents" : "Mixed");
     ImGui::SliderFloat("Hills", &in.gen.hills, 0.0f, 2.0f, in.gen.hills < 0.05f ? "Flat" : "%.1fx");
     if (ImGui::IsItemHovered())

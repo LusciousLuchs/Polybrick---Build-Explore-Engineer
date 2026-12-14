@@ -23,7 +23,7 @@ their release order.
 | Three original figure designs | Built (`art/figures`) |
 | Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
-| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves; infinite worlds with a random start, drawn from a floating origin | Built (`pb_world`, sections 9 and 15); voxel terrain rework planned (section 9) |
+| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves; infinite worlds with a random start, drawn from a floating origin; continents joined by open sea, rivers and deltas | Built (`pb_world`, sections 9 and 15); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
@@ -416,7 +416,7 @@ same thing wherever it makes sense. Actions are in groups:
   2. Mountain relief and erosion-shaped valleys.
   3. Climate: temperature from broad warm and cold regions (latitude, in finite worlds from before 0.15) and height,
      moisture with rain shadows.
-  4. Rivers and lakes from water flow on a coarse grid.
+  4. Rivers and lakes from water flow on a coarse grid (built, version 5).
   5. Biomes blended from climate.
   6. Rock strata and ores where geology puts them.
   7. Caves.
@@ -486,6 +486,38 @@ same thing wherever it makes sense. Actions are in groups:
     and for neighbours within 150 m. About 5 µs a column, 5 ms a 32 x 32 chunk.
   - The start search widens from 12 km out to over 100 km, so a seed whose middle is open sea still finds land.
   - Versions 1 to 3 generate bit for bit as before (checked against the 0.15.0 generator).
+- **Seaways, rivers and deltas (built, generator version 5, 0.16.0):** continents get rounder, Earth-like shapes, every
+  one of them reached by open sea from every other, and rivers run from inland down to the sea, many ending in deltas.
+  Version 4 worlds keep their land. The code is in `src/world/Plates.cpp`.
+  - Continents (`plateCoarse`): sites on a 450 km jittered grid. A few are open ocean (20% at the default Land setting),
+    some are island chains and the rest are continents. Each continent is one to four overlapping ellipses ("lobes"):
+    a big core and up to three arms, stretched and turned at random, merged by a smooth maximum. A lobe never reaches
+    more than about three quarters of the way to the next site, or all the way to an ocean site, so neighbours keep
+    room between them. On top: a broad wobble (130 km over 180 km), lobes and inlets at 35 km, bays and headlands at
+    5 km and islands at 500 m, all seen through a warp (40 km over 200 km) so nothing lines up with the grid.
+  - Straits: where two continents come within reach, the land between them is cut by the difference of their two
+    strongest fields (`apart`), less 24 km, with wavy noise on top. Below zero is always sea: shallow at its shores,
+    at least 12 m deep from 5 km in and mostly 40 m, so any two continents have sea between them you can sail
+    through. `plateEdge` gives the distance to that line.
+  - Over a 2400 km square: about 25-35% land, a dozen or more landmasses over 5000 km², the largest 130,000-180,000 km²
+    and under a third of the land, and every landmass touching the open sea. The Land setting still works: 0.1 gives
+    under a fifth land, 0.9 over two fifths.
+  - Speed: the large-scale field is worked out on a 64 m grid and blended (`plateField`), continents' sites are cached
+    per thread by grid slot. A column takes about 6.5 µs (version 4: about 5).
+  - Rivers (`riverSite`, `riverDown`, `riverAcc`, `riverShape`, `carveRivers`): sites on a 4 km jittered grid, each
+    draining to the lowest neighbour within three steps (so hollows drain out instead of filling), on a drainage
+    surface made from the continent field plus a 6 km wobble. A site with four or more sites upstream has a river,
+    7 m wide at four and growing as the square root of the area it drains, up to 140 m; depth 1.5 m plus a twenty-fifth
+    of the width. The course runs through the sites as a smooth curve with a meander, the column is warped (150 m over
+    900 m) so banks wind, and the channel is cut to below sea level so it holds water. Banks slope up to a floodplain,
+    and rivers meet as tributaries.
+  - Deltas: a river draining 30 or more sites ends in a fan of three or four channels across low flats of sand, gravel
+    or marsh mud, 1-6 km across, kept away from straits. A site with no way down holds a lake.
+  - Climate (version 5): warm and cold regions 160 km across, moisture at 22 km, mountain ranges at 16 km, badlands at
+    12 km, so each continent has a few climates rather than many. The test checks no desert sits within 10 km of
+    arctic ground.
+  - Start: the search rejects open sea, low ground and steep spots cheaply first, so finding land takes a few ms.
+  - Versions 1 to 4 generate bit for bit as before (checked against the 0.15.1 generator).
 - **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
   generator. They're made of real parts, so players can use or salvage them.
 - **Large worlds:** 64-bit chunk coordinates, camera-relative rendering (a floating origin, built in 0.15; section 15)
@@ -996,6 +1028,10 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
   world starts somewhere random.
 - **Continents and biome size:** continents a few hundred km across with seas between; biomes in regions about 1.5 km
   across (neighbours of one biome merge into bigger stretches), never in smaller patches (section 9).
+- **Seaways and rivers:** every continent is reached by open sea from every other, so a boat can go anywhere; rivers
+  run to the sea and the larger ones end in deltas (section 9).
+- **Boats:** built from wood bricks in any shape, not crafted as an item. The only boat parts are ones that do
+  something (oars, sails, a rudder) or decorate; workbenches, furnaces and campfires work aboard.
 - **Blood effects default:** Stylized (section 11).
 - **Demanding difficulty:** wild animals have half again as much health, and twice as many enemies roam (section 11).
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
