@@ -93,6 +93,11 @@ class BrickRenderer {
   foundry::compat::Vector3 cameraPosition() const { return camPos_; }
 
   std::size_t drawCalls() const { return drawCalls_; }
+  // For draws made outside this class (the water): count them in the stats.
+  void countDraw(std::size_t triangles) {
+    ++drawCalls_;
+    triangles_ += triangles;
+  }
   std::size_t triangles() const { return triangles_; }
 
  private:

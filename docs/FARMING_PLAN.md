@@ -468,7 +468,7 @@ something sooner.
 | 0.14 Preserving and ice (built) | Frozen ponds and sea you can walk on and cut ice from; snow to gather; ice that melts; iceboxes and ice houses; salt pans, salting, drying racks and jerky, dried berries and mushrooms, pemmican |
 | 0.15 Infinite worlds (built) | Worlds that go on as far as you walk, made as you go; climate from broad warm and cold regions; a random start in any biome; drawn from a floating origin so far lands stay sharp; no moon-phase readout |
 | 0.15.1 Continents (built) | Continents a few hundred km across with seas between; biomes in regions a kilometre or two across, with no small patches; climates that change over tens of kilometres; worlds 100,000 km across |
-| 0.16 Rivers and seaways | Continents with Earth-like shapes, every one reached by open sea from every other; rivers from inland to the sea, tributaries, lakes, deltas with marshes; better-looking water |
+| 0.16 Rivers and seaways (built) | Continents with Earth-like shapes, every one reached by open sea from every other; rivers from inland to the sea, tributaries, lakes, deltas with marshes; water with swell, reflections, foam and river currents (0.16.1) |
 | 0.17 Boats | Boats built from wood bricks in any shape: buoyancy, waves and currents; oars, sails and a rudder; workbenches, furnaces and campfires aboard |
 | 0.18 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
 | 0.19 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |

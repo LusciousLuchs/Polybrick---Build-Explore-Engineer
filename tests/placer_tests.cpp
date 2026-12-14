@@ -343,6 +343,46 @@ static void testWalker() {
   down.sneak = true;
   for (int i = 0; i < 240; ++i) j.step(down, 1 / 60.0f, solid);
   CHECK(j.flying && j.pos.y < 0.01);
+  // Swimming, in water below y = 0 over a bed 6 m down.
+  auto bed = [](DVec3 lo, DVec3 hi, double* top) {
+    if (lo.y < -6 && hi.y > -7) {
+      if (top) *top = -6;
+      return true;
+    }
+    return false;
+  };
+  auto wet = [](DVec3 p) { return p.y < 0; };
+  // With the surface known, a swimmer floats with the head out...
+  Walker f;
+  f.pos = {0, -3, 0};
+  f.waterSurface = 0.1;
+  for (int i = 0; i < 300; ++i) f.step(none, 1 / 60.0f, bed, wet);
+  CHECK(f.swimming && std::abs(f.pos.y - (0.1 - Walker::kFloatDepth)) < 0.05);
+  CHECK(f.eye(false).y > 0.1 + 0.25);
+  // ...rides up on a crest, still swimming though the chest is above sea level...
+  f.waterSurface = 0.45;
+  for (int i = 0; i < 120; ++i) f.step(none, 1 / 60.0f, bed, wet);
+  CHECK(f.swimming && std::abs(f.pos.y - (0.45 - Walker::kFloatDepth)) < 0.08);
+  // ...and dives with Sneak.
+  for (int i = 0; i < 60; ++i) f.step(down, 1 / 60.0f, bed, wet);
+  CHECK(f.swimming && f.pos.y < 0.45 - Walker::kFloatDepth - 0.8);
+  // A current carries a swimmer along with it, but not someone walking on dry land.
+  Walker c;
+  c.pos = {0, -1.2, 0};
+  c.waterSurface = 0;
+  c.drift = {1.0, 0, 0};
+  for (int i = 0; i < 120; ++i) c.step(none, 1 / 60.0f, bed, wet);
+  CHECK(std::abs(c.pos.x - 2.0) < 0.15 && std::abs(c.pos.z) < 1e-6);
+  Walker g;
+  g.pos = {0, 0.0001, -20};
+  g.drift = {1.0, 0, 0};
+  for (int i = 0; i < 60; ++i) g.step(none, 1 / 60.0f, solid, wet);
+  CHECK(std::abs(g.pos.x) < 1e-6);
+  // Without a surface (the editor's water), the old slow sink.
+  Walker o;
+  o.pos = {0, -3, 0};
+  for (int i = 0; i < 60; ++i) o.step(none, 1 / 60.0f, bed, wet);
+  CHECK(o.swimming && o.pos.y < -3.2);
 }
 
 static void testUpdater() {

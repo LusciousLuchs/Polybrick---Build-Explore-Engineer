@@ -4,6 +4,7 @@
 #pragma once
 
 #include <functional>
+#include <limits>
 
 #include "core/Lattice.hpp"
 
@@ -34,6 +35,12 @@ class Walker {
   bool canSprint = true;         // survival: false when out of stamina
   double speedScale = 1;         // survival: heavy armour, or a raised shield, slows you
   float bob = 0, crouch = 0;
+  // Set by the mode each frame: the height of the water's surface where the body is (metres; NaN where there's no open
+  // water), so a swimmer floats with their head out and rides the swell; and the current (metres per second), which
+  // carries a swimmer along.
+  double waterSurface = std::numeric_limits<double>::quiet_NaN();
+  DVec3 drift{};
+  static constexpr double kFloatDepth = 1.3;  // how far the feet hang below the surface when floating
 
   // Mouse look.
   void look(float dx, float dy, float sensitivity, bool invertY);

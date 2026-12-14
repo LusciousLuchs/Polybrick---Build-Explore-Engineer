@@ -23,7 +23,7 @@ their release order.
 | Three original figure designs | Built (`art/figures`) |
 | Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
-| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves; infinite worlds with a random start, drawn from a floating origin; continents joined by open sea, rivers and deltas | Built (`pb_world`, sections 9 and 15); voxel terrain rework planned (section 9) |
+| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves; infinite worlds with a random start, drawn from a floating origin; continents joined by open sea, rivers and deltas; water with swell, currents and foam | Built (`pb_world`, sections 9 and 15); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
@@ -900,6 +900,22 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
     and what's in your hand go through `rel`; hit effects keep their pieces relative to an anchor where they fly.
   - Before this, positions were whole-world floats: 1 mm apart 10 km out (where starts now land) and 6 cm apart
     1,000 km out, enough to make the ground shimmer and crack.
+- **Water (0.16.1)** (`render/WaterRenderer`, `world/WaterSurface`, `world/Waves`, the `polybrick_water` shader):
+  - One surface for the sea, rivers and lakes: square rings of mesh round an anchor that moves in 19.2 m steps, a
+    vertex every 1.2 m out to 57.6 m and half as many in each ring beyond: three to five draws, by render distance. Each vertex
+    carries the water's depth, the swell's strength there and a river's current, sampled per chunk from the terrain
+    (about 15 µs a chunk) and redone when the chunk is edited or a new day's ice comes; land and ice read as no water.
+  - The swell: four wave trains from the world's prevailing wind, moving at deep-water speed, with a sea state that
+    swings between calm and rough over a quarter of an hour. They move the surface up and down within 46 m of the camera
+    and tilt it everywhere; full strength from 2.5 m down, none at the waterline, a fifth on rivers and lakes. The
+    shader gets each train's phase at the render origin, worked out in double precision, so it lines up exactly with
+    `Waves::height`, which physics uses (swimmers today, boats in 0.17).
+  - Shading: four finer ripple trains that drift downstream on rivers (two phases blended so they never stretch); sky
+    reflected more at grazing angles (Fresnel); a sharp glint of the sun; colour from shallow to deep, turquoise in the
+    tropics and grey-green in the cold; see-through in the shallows; foam where water meets dry land and on crests in a
+    rough sea, from a tiling noise texture that drifts downwind.
+  - Swimmers float with their head out and ride the swell (Jump climbs out, Sneak dives), and rivers carry them
+    downstream at 0.3-1.5 m/s, fastest mid-stream on big rivers (`Walker::waterSurface`, `drift`).
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.

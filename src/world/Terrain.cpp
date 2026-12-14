@@ -51,6 +51,12 @@ std::shared_ptr<const ChunkColumns> Terrain::chunk(std::int64_t cx, std::int64_t
   return it->second;
 }
 
+std::shared_ptr<const ChunkColumns> Terrain::cachedChunk(std::int64_t cx, std::int64_t cz) const {
+  std::shared_lock<std::shared_mutex> l(cacheMu_);
+  auto it = cache_.find(chunkKey(cx, cz));
+  return it != cache_.end() ? it->second : nullptr;
+}
+
 Column Terrain::column(std::int64_t x, std::int64_t z) const {
   const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
   return chunk(cx, cz)->at(int(x - cx * kChunkCells), int(z - cz * kChunkCells));

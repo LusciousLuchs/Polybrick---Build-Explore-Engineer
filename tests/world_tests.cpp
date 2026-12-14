@@ -8,8 +8,11 @@
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
 #include "world/Climate.hpp"
+#include "world/Noise.hpp"
 #include "world/Terrain.hpp"
 #include "world/TerrainMesher.hpp"
+#include "world/WaterSurface.hpp"
+#include "world/Waves.hpp"
 #include "world/WorldGen.hpp"
 
 using namespace pb;
@@ -1109,6 +1112,159 @@ static void testClimate() {
   CHECK(winter.climate.sameSnow(-1, 0.3125));
 }
 
+static void testWaves() {
+  const Waves a(7), b(7), c(8);
+  CHECK(a.trains()[0].dirX == b.trains()[0].dirX && a.trains()[2].phase0 == b.trains()[2].phase0);
+  CHECK(a.windX() != c.windX() || a.windZ() != c.windZ());
+  // Deep-water waves (w^2 = g k), running downwind or near it.
+  for (const WaveTrain& w : a.trains()) {
+    CHECK(std::abs(double(w.omega) * w.omega - Waves::kGravity * w.k) < 1e-3 * Waves::kGravity * w.k);
+    CHECK(w.dirX * a.windX() + w.dirZ * a.windZ() > 0.3);
+  }
+  // The sea swings between calm and rough, smoothly.
+  double lo = 9, hi = 0, jump = 0, prev = a.seaState(0);
+  for (double t = 0; t < 200000; t += 10) {
+    const double st = a.seaState(t);
+    lo = std::min(lo, st);
+    hi = std::max(hi, st);
+    jump = std::max(jump, std::abs(st - prev));
+    prev = st;
+  }
+  CHECK(lo >= 0.45 - 1e-9 && hi <= 1.5 + 1e-9 && lo < 0.6 && hi > 1.2 && jump < 0.05);
+  // Heights stay within the trains' reach; slopes match the heights; still water (scale 0) has none.
+  double maxH = 0;
+  for (int i = 0; i < 2000; ++i) {
+    const double x = (noise::unit(noise::hash(1, 1, i, 0)) - 0.5) * 2e5, z = (noise::unit(noise::hash(1, 2, i, 0)) - 0.5) * 2e5;
+    const double t = noise::unit(noise::hash(1, 3, i, 0)) * 1e5;
+    const double h = a.height(x, z, t);
+    CHECK(std::abs(h) <= a.maxAmplitude() * a.seaState(t) + 1e-9);
+    maxH = std::max(maxH, std::abs(h));
+    double dx = 0, dz = 0;
+    a.slope(x, z, t, 0.7, dx, dz);
+    const double e = 1e-3;
+    CHECK(std::abs(dx - (a.height(x + e, z, t, 0.7) - a.height(x - e, z, t, 0.7)) / (2 * e)) < 1e-4);
+    CHECK(std::abs(dz - (a.height(x, z + e, t, 0.7) - a.height(x, z - e, t, 0.7)) / (2 * e)) < 1e-4);
+  }
+  CHECK(maxH > 0.15 && a.height(1, 2, 3, 0) == 0);
+  // The shader's sum (phases at the render origin, then floats relative to it) is the same surface, 5,000 km out.
+  double worst = 0;
+  for (int i = 0; i < 200; ++i) {
+    const double ox = 4.9e6 + i * 977.0, oz = -3.3e6 - i * 431.0, t = 123456.7 + i * 3.1;
+    const float px = float((noise::unit(noise::hash(2, 1, i, 0)) - 0.5) * 400), pz = float((noise::unit(noise::hash(2, 2, i, 0)) - 0.5) * 400);
+    float h = 0;
+    for (int k = 0; k < Waves::kTrains; ++k) {
+      const WaveTrain& w = a.trains()[std::size_t(k)];
+      h += float(double(w.amp) * a.seaState(t)) * std::sin(w.k * w.dirX * px + w.k * w.dirZ * pz + a.phaseAt(k, ox, oz, t));
+    }
+    worst = std::max(worst, std::abs(double(h) - a.height(ox + px, oz + pz, t)));
+  }
+  CHECK(worst < 2e-3);
+  // Swell strength: none at the waterline, full from 2.5 m down, a fifth on rivers and lakes.
+  CHECK(Waves::waveScale(0, false) == 0 && Waves::waveScale(3, false) == 1);
+  CHECK(std::abs(Waves::waveScale(3, true) - 0.2f) < 1e-6 && Waves::waveScale(1, false) > 0.2f && Waves::waveScale(1, false) < 0.8f);
+  // River currents: none outside the channel; faster mid-stream, on big rivers, slower across a delta.
+  float vx = 9, vz = 9;
+  riverCurrent(20, 5, 0, 1, 0, vx, vz);
+  CHECK(vx == 0 && vz == 0);
+  riverCurrent(20, -10, 0, 0, 1, vx, vz);
+  const float mid = vz;
+  CHECK(vx == 0 && mid > 0.4f && mid < 0.5f);
+  riverCurrent(20, -1, 0, 0, 1, vx, vz);
+  CHECK(vz > 0 && vz < mid * 0.6f);
+  riverCurrent(140, -70, 0, 0, 1, vx, vz);
+  const float big = vz;
+  CHECK(big > 1.3f && big <= 1.5f);
+  riverCurrent(140, -70, 1, 0, 1, vx, vz);
+  CHECK(std::abs(vz - 0.4f * big) < 1e-4f);
+}
+
+static void testWater() {
+  WorldSettings s;
+  s.seed = 7;
+  WorldGen g(s, &g_features);
+  Terrain t(g);
+  const double z = 131000;
+  auto height = [&](double x) { return g.column(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM))).height; };
+  // A coast west of the start in seed 7: land to the east, a shallow shelf to the west.
+  double sea = 0, land = 0;
+  for (double x = -356100; x > -362000 && !sea; x -= 20)
+    if (height(x) < -45) sea = x;
+  for (double x = -356500; x < -350000 && !land; x += 20)
+    if (height(x) >= 3) land = x;
+  CHECK(sea != 0 && land != 0);
+  const WaterPoint ws = waterPoint(t, sea, z);
+  CHECK(ws.water && !ws.frozen && !ws.inland && ws.scale == 1 && ws.depthM > 5.3 && ws.flowX == 0 && ws.flowZ == 0);
+  CHECK(!waterPoint(t, land, z).water);
+  // A jungle river: inland, and flowing the way the generator's river runs.
+  const WorldGen::River r = g.river(136444, 131859);
+  CHECK(r.bank < -5 && r.width > 12);
+  const WaterPoint wr = waterPoint(t, 136444, 131859);
+  const double speed = std::hypot(wr.flowX, wr.flowZ);
+  CHECK(wr.water && wr.inland && wr.scale < 0.21f && speed > 0.25 && speed < 1.5);
+  CHECK((wr.flowX * r.flowX + wr.flowZ * r.flowZ) / speed > 0.99);
+
+  // The surface's grid round the coast.
+  CHECK(WaterSurface::levelsFor(40) == 1 && WaterSurface::levelsFor(60) == 2 && WaterSurface::levelsFor(201.6 + 9.6) == 3);
+  std::int64_t ai = 1, aj = 1;
+  WaterSurface::anchorFor(0.1, -0.1, ai, aj);
+  CHECK(ai == 0 && aj == 0);
+  WaterSurface::anchorFor(19.2 * 1.6, -19.2 * 2.6, ai, aj);
+  CHECK(ai == 32 && aj == -48);
+  const double cx = land - 12;  // on the shore: dry to the east, water to the west
+  for (std::int64_t ccx = -6; ccx <= 6; ++ccx)  // make the ground (the game streams it in)
+    for (std::int64_t ccz = -6; ccz <= 6; ++ccz)
+      t.chunk(floorDiv(std::int64_t(cx / kCellM), kChunkCells) + ccx, floorDiv(std::int64_t(z / kCellM), kChunkCells) + ccz);
+  WaterSurface surf(t);
+  CHECK(surf.update(cx, z, 40, 100000) > 50 && surf.tiles() > 50);
+  CHECK(surf.update(cx, z, 40, 100000) == 0);  // nothing new
+  for (int l = 0; l < WaterSurface::kLevels; ++l) surf.takeChanged(l);
+  // Samples agree with the water at each spot: depth on wet ground, none on dry.
+  int wet = 0, dry = 0, wrong = 0;
+  std::int64_t wi = 0, wj = 0;
+  for (std::int64_t j = -20; j <= 20; ++j)
+    for (std::int64_t i = -20; i <= 20; ++i) {
+      const std::int64_t si = std::int64_t(std::floor(cx / WaterSurface::kStepM)) + i, sj = std::int64_t(std::floor(z / WaterSurface::kStepM)) + j;
+      const WaterPoint p = waterPoint(t, (double(si) * WaterSurface::kStepCells + 0.5) * kCellM, (double(sj) * WaterSurface::kStepCells + 0.5) * kCellM, false);
+      const WaterSurface::Sample smp = surf.sample(si, sj);
+      if (p.water != (smp[1] > 0)) ++wrong;
+      if (p.water) {
+        ++wet;
+        wi = si;
+        wj = sj;
+        if (std::abs(smp[1] / 255.0f * WaterSurface::kDepthFull - std::max(p.depthM, 0.12f)) > 0.05f) ++wrong;
+      } else {
+        ++dry;
+      }
+    }
+  std::printf("  water samples by the shore: %d wet, %d dry, %d wrong\n", wet, dry, wrong);
+  CHECK(wrong == 0 && wet > 100 && dry > 100);
+  // The middle square: whole triangles, within its reach, foam marked along the shore only.
+  std::vector<float> pos, shore;
+  std::vector<std::uint8_t> rgba;
+  WaterSurface::anchorFor(cx, z, ai, aj);
+  surf.build(0, ai, aj, pos, rgba, shore);
+  const std::size_t verts = pos.size() / 3;
+  CHECK(verts > 0 && verts % 3 == 0 && rgba.size() == verts * 4 && shore.size() == verts * 2);
+  const float reach = float(WaterSurface::kHalfSteps * WaterSurface::kStepM) + 1e-3f;
+  bool inside = true;
+  int shoreVerts = 0;
+  for (std::size_t v = 0; v < verts; ++v) {
+    inside = inside && std::abs(pos[v * 3]) <= reach && std::abs(pos[v * 3 + 2]) <= reach && pos[v * 3 + 1] == 0;
+    if (shore[v * 2] > 0) ++shoreVerts;
+  }
+  CHECK(inside && shoreVerts > 0 && shoreVerts < int(verts) / 2);
+  CHECK(verts < std::size_t(96 * 96 * 6));  // dry squares left out
+  std::vector<float> ring, ringShore;
+  surf.build(1, ai, aj, ring, rgba, ringShore);
+  for (std::size_t v = 0; v < ring.size() / 3; ++v)  // nothing inside the middle square
+    CHECK(std::max(std::abs(ring[v * 3]), std::abs(ring[v * 3 + 2])) >= reach - 2e-3f);
+  // Filling in the water redoes that chunk: the sample goes dry and the middle square is due for a rebuild.
+  t.setCell(wi * WaterSurface::kStepCells, -1, wj * WaterSurface::kStepCells, Mat::Sand);
+  const int redone = surf.update(cx, z, 40, 100000);  // its chunk, and a neighbour when it's on the edge
+  CHECK(redone >= 1 && redone <= 4);
+  CHECK(surf.sample(wi, wj)[1] == 0 && surf.takeChanged(0) && !surf.takeChanged(0));
+}
+
 int main() {
   std::string errors;
   if (!g_lib.loadPack("data", errors) || !g_features.load("data/world/features.json", errors)) {
@@ -1121,6 +1277,8 @@ int main() {
   testInfinite();
   testContinents();
   testSeaways();
+  testWaves();
+  testWater();
   testFeatures();
   testTerrainCells();
   testTerrainAsGround();

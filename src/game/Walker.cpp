@@ -32,7 +32,10 @@ DVec3 Walker::flatForward() const { return {std::sin(yaw), 0, std::cos(yaw)}; }
 
 bool Walker::step(const WalkInput& in, float dt, const SolidFn& solid, const WaterFn& water) {
   DVec3& p = pos;
-  swimming = !flying && water && water({p.x, p.y + 0.9, p.z});
+  // In the water when it's up to the chest; on the swell, measured against the moving surface.
+  const bool surface = std::isfinite(waterSurface);
+  swimming = !flying && water &&
+             (water({p.x, p.y + 0.9, p.z}) || (surface && p.y + 0.9 < waterSurface && water({p.x, -0.05, p.z})));
   sneaking = in.sneak && !flying;
   crouch += ((sneaking && !swimming ? 1.0f : 0.0f) - crouch) * std::min(1.0f, dt * 10);
   sprinting = in.sprint && canSprint && (flying || (in.forward > 0 && !swimming && !sneaking));
@@ -58,7 +61,11 @@ bool Walker::step(const WalkInput& in, float dt, const SolidFn& solid, const Wat
     const double up = (in.jump ? 1.0 : 0.0) - (in.sneak ? 1.0 : 0.0);
     vel.y += (up * speed * 0.8 - vel.y) * std::min(1.0, 10.0 * dt);
   } else if (swimming) {
-    const double target = in.jump ? 2.4 : -0.6;
+    // Jump swims up (and out onto a bank), sneak dives; otherwise float with the head out, riding the swell.
+    double target = -0.6;
+    if (in.jump) target = 2.4;
+    else if (in.sneak) target = -1.8;
+    else if (surface) target = std::clamp((waterSurface - kFloatDepth - p.y) * 3.0, -1.2, 1.6);
     vel.y += (target - vel.y) * std::min(1.0, 3.0 * dt);
   } else {
     vel.y -= kGravity * dt;
@@ -70,12 +77,15 @@ bool Walker::step(const WalkInput& in, float dt, const SolidFn& solid, const Wat
   vel.y = std::max(vel.y, -40.0);
 
   // Move in small steps, one axis at a time; step up low ledges while on the ground.
-  const int steps = std::max(1, int(std::ceil(std::max({std::abs(vel.x), std::abs(vel.y), std::abs(vel.z)}) * dt / 0.08)));
+  const double cx = swimming ? drift.x : 0.0, cz = swimming ? drift.z : 0.0;
+  const int steps = std::max(1, int(std::ceil(std::max({std::abs(vel.x + cx), std::abs(vel.y), std::abs(vel.z + cz)}) * dt / 0.08)));
   const double h = dt / steps;
   bool landed = false;
   for (int i = 0; i < steps; ++i) {
     for (int axis = 0; axis < 2; ++axis) {
-      const double dv = (axis == 0 ? vel.x : vel.z) * h;
+      // A current carries swimmers along with it.
+      const double carry = swimming ? (axis == 0 ? drift.x : drift.z) : 0.0;
+      const double dv = ((axis == 0 ? vel.x : vel.z) + carry) * h;
       if (dv == 0) continue;
       DVec3 np = p;
       (axis == 0 ? np.x : np.z) += dv;

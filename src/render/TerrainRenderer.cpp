@@ -39,24 +39,6 @@ Texture2D makeTiles() {
   return t;
 }
 
-Mesh makeWaterMesh() {
-  const float S = 1.0f;
-  const float V[6][2] = {{-S, -S}, {S, S}, {S, -S}, {-S, -S}, {-S, S}, {S, S}};
-  Mesh m{};
-  m.vertexCount = 6;
-  m.triangleCount = 2;
-  m.vertices = static_cast<float*>(MemAlloc(18 * sizeof(float)));
-  m.normals = static_cast<float*>(MemAlloc(18 * sizeof(float)));
-  m.texcoords = static_cast<float*>(MemAlloc(12 * sizeof(float)));
-  for (int i = 0; i < 6; ++i) {
-    m.vertices[i * 3] = V[i][0];
-    m.vertices[i * 3 + 2] = V[i][1];
-    m.normals[i * 3 + 1] = 1;
-  }
-  UploadMesh(&m, false);
-  return m;
-}
-
 }  // namespace
 
 TerrainRenderer::~TerrainRenderer() { shutdown(); }
@@ -65,7 +47,6 @@ void TerrainRenderer::init(const world::Terrain& terrain) {
   shutdown();
   terrain_ = &terrain;
   tiles_ = makeTiles();
-  water_ = makeWaterMesh();
   stop_ = false;
   const unsigned hw = std::max(2u, std::thread::hardware_concurrency());
   const unsigned n = std::clamp(hw - 1, 1u, 6u);
@@ -88,7 +69,6 @@ void TerrainRenderer::shutdown() {
   for (auto& [k, c] : chunks_) freeChunk(c);
   chunks_.clear();
   UnloadTexture(tiles_);
-  UnloadMesh(water_);
   terrain_ = nullptr;
   ready_ = false;
 }
@@ -275,13 +255,6 @@ void TerrainRenderer::draw(BrickRenderer& r, DVec3 cam, Vector3, float distance)
     lastTriangles_ += std::size_t(c.mesh.triangleCount);
     ++lastDrawn_;
   }
-}
-
-void TerrainRenderer::drawWater(BrickRenderer& r, Vector3 cam, float distance, Color tint) {
-  // One sheet at sea level, following the camera; land above it hides it.
-  const float s = distance + float(kChunkM);
-  const Matrix t = MatrixMultiply(MatrixScale(s, 1, s), MatrixTranslate(cam.x, -0.03f, cam.z));
-  r.drawMesh(water_, t, tint, 0.9f);
 }
 
 }  // namespace pb

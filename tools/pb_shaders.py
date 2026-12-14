@@ -15,7 +15,7 @@ out = ["""// PolyBrick's own shaders. Foundry precompiles them (external/foundry
 
 namespace pb {
 """]
-for name in ("litvc", "terrain"):
+for name in ("litvc", "terrain", "water"):
     for stage in ("vs", "fs"):
         text = open(os.path.join(SRC, f"{name}.{stage}.glsl"), newline="").read()
         out.append(f'inline const char* const kPb_{name}_{stage} = R"GLSL({text})GLSL";\n')

@@ -44,6 +44,8 @@ class Terrain : public Ground {
 
   // ---- Reading (any thread for columns; main thread for anything that includes edits) ----
   std::shared_ptr<const ChunkColumns> chunk(std::int64_t cx, std::int64_t cz) const;
+  // The chunk's columns if they've been made already; null otherwise (never generates).
+  std::shared_ptr<const ChunkColumns> cachedChunk(std::int64_t cx, std::int64_t cz) const;
   Column column(std::int64_t x, std::int64_t z) const;
   Mat cell(std::int64_t x, std::int64_t y, std::int64_t z) const;
   bool solid(std::int64_t x, std::int64_t y, std::int64_t z) const { return cell(x, y, z) != Mat::Air; }

@@ -24,6 +24,7 @@
 #include "render/HitEffects.hpp"
 #include "render/NatureRenderer.hpp"
 #include "render/TerrainRenderer.hpp"
+#include "render/WaterRenderer.hpp"
 #include "survival/SurvivalWorld.hpp"
 
 struct ImDrawList;
@@ -165,6 +166,7 @@ class SurvivalGame {
   SurvivalPaths paths_;
   std::unique_ptr<survival::SurvivalWorld> world_;
   TerrainRenderer terrain_;
+  WaterRenderer water_;
   NatureRenderer nature_;
   CreatureRenderer creatures_;
   HeldRenderer held3d_;

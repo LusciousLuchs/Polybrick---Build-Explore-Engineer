@@ -111,6 +111,7 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
       world_(std::move(world)),
       pc_(settings) {
   terrain_.init(world_->terrain());
+  if (!water_.init(world_->terrain(), world_->gen().settings().seed)) std::fprintf(stderr, "the water shader failed to load\n");
   std::string err;
   nature_.init(features_, rules_, paths_.gameRoot, err);
   if (!err.empty()) std::fprintf(stderr, "nature models: %s\n", err.c_str());
@@ -141,6 +142,7 @@ void SurvivalGame::shutdown() {
   shutDown_ = true;
   save();
   terrain_.shutdown();
+  water_.shutdown();
   nature_.shutdown();
   if (scaled_.id) UnloadRenderTexture(scaled_);
   scaled_ = {};
@@ -280,6 +282,12 @@ void SurvivalGame::updateMovement(float dt) {
   walk_.canSprint = pl.needs.stamina > 1 && !pl.blocking;
   walk_.speedScale = world_->speedScale();
   walk_.pos = p;
+  // The water here: the swell lifts and drops a swimmer, and rivers carry them downstream.
+  {
+    const world::WaterPoint w = world::waterPoint(world_->terrain(), p.x, p.z);
+    walk_.waterSurface = w.water ? water_.waves().height(p.x, p.z, world_->time(), w.scale) - 0.03 : std::nan("");
+    walk_.drift = {w.flowX, 0, w.flowZ};
+  }
   const bool jumped = walk_.step(in, dt, [this](DVec3 lo, DVec3 hi, double* top) { return solidBox(lo, hi, top); },
                                  [this](DVec3 q) { return inWater(q); });
   p = walk_.pos;
@@ -790,6 +798,7 @@ void SurvivalGame::update(float dt) {
   placeOrigin();
   terrain_.setSnowYear(world_->snowYear());
   terrain_.update(eye(), settings_.terrainDistance);
+  water_.update(eye(), settings_.terrainDistance, dt, loading_);
   // Keep only the generated ground within the render distance (or where animals still roam, if that's further) in
   // memory, so exploring a big world doesn't keep every chunk you've passed.
   trimClock_ += dt;
@@ -1123,9 +1132,11 @@ void SurvivalGame::drawWorld() {
 
   drawProjectiles();
 
-  // The sea, last (it's see-through).
-  const float day = smooth(-0.12f, 0.25f, world_->sunHeight());
-  terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
+  // Water last (it's see-through): tropical seas turquoise, cold ones grey-green.
+  {
+    const float warm = smooth(4.0f, 24.0f, world_->airTemperature(world_->player().pos));
+    water_.draw(r_, L, world_->time(), warm);
+  }
   // What's in your hand, over everything else nearby.
   drawHeld();
   drawShield();

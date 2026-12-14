@@ -1,5 +1,5 @@
 // Draws survival terrain: chunk meshes built on worker threads (world::meshChunk), uploaded a few per frame, drawn
-// nearest first with three levels of detail; plus the sea.
+// nearest first with three levels of detail. Water is drawn by WaterRenderer.
 #pragma once
 
 #include <atomic>
@@ -31,8 +31,6 @@ class TerrainRenderer {
   void update(DVec3 cam, float distance);
   // Chunks are drawn moved from their corners to where the renderer's origin (BrickRenderer::setOrigin) puts them.
   void draw(BrickRenderer& r, DVec3 cam, foundry::compat::Vector3 forward, float distance);
-  // `cam` here is where the renderer draws the camera (relative to its origin).
-  void drawWater(BrickRenderer& r, foundry::compat::Vector3 cam, float distance, foundry::compat::Color tint);
   // The day whose snow to show (a fraction of the year, world/Climate.hpp; -1 for none). When it changes, chunks the
   // snow could look different on are re-built in the background, nearest first.
   void setSnowYear(double yearFraction) { snowYear_ = yearFraction; }
@@ -70,7 +68,6 @@ class TerrainRenderer {
 
   const world::Terrain* terrain_ = nullptr;
   foundry::compat::Texture2D tiles_{};  // stud | plate side
-  foundry::compat::Mesh water_{};
   std::unordered_map<std::uint64_t, GpuChunk> chunks_;
   std::unordered_map<std::uint64_t, std::tuple<int, std::uint32_t, double>> scheduled_;  // what's queued or being built
   double snowYear_ = -1;
