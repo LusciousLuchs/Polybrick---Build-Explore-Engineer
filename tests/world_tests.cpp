@@ -241,10 +241,11 @@ std::vector<int> patches(int n, Same&& same, Skip&& skip, bool skipSpoils) {
 }
 }  // namespace
 
+// Generator version 4's continents (worlds made with 0.15.1).
 static void testContinents() {
-  CHECK(kGeneratorVersion == 4);
   for (std::uint64_t seed : {1ull, 7ull}) {
     WorldSettings s;
+    s.generatorVersion = 4;
     s.seed = seed;
     WorldGen g(s, &g_features);
     CHECK(g.infinite());
@@ -384,6 +385,7 @@ static void testContinents() {
     int land = 0, hot = 0, cold = 0;
     for (std::uint64_t seed : {2ull, 3ull}) {
       WorldSettings s;
+      s.generatorVersion = 4;
       s.seed = seed;
       WorldGen g(s, &g_features);
       for (std::int64_t z = -330000; z <= 330000; z += 6600)  // every 2 km
@@ -408,6 +410,7 @@ static void testContinents() {
     double share[2] = {};
     for (int k = 0; k < 2; ++k) {
       WorldSettings s;
+      s.generatorVersion = 4;
       s.seed = 5;
       s.landAmount = k ? 0.9f : 0.1f;
       WorldGen g(s, &g_features);
@@ -429,6 +432,7 @@ static void testContinents() {
   std::set<int> spawnBiomes;
   for (std::uint64_t seed = 1; seed <= 30; ++seed) {
     WorldSettings s;
+    s.generatorVersion = 4;
     s.seed = seed;
     WorldGen g(s, &g_features), again(s, &g_features);
     std::int64_t x, z, x2, z2;
@@ -442,6 +446,283 @@ static void testContinents() {
     spawnBiomes.insert(int(c.biome));
   }
   std::printf("  starts over 30 seeds land in %zu biomes\n", spawnBiomes.size());
+  CHECK(spawnBiomes.size() >= 5);
+}
+
+// Generator version 5: continents with open sea between them, rivers to the sea, deltas.
+static void testSeaways() {
+  CHECK(kGeneratorVersion == 5);
+  for (std::uint64_t seed : {1ull, 7ull}) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features);
+    CHECK(g.settings().generatorVersion == 5 && g.infinite());
+
+    // Over a 2400 km square, every 12 km: continents and islands of many sizes, with sea between them, and the sea all
+    // one (every landmass can be sailed round, and to from anywhere).
+    constexpr int N = 200;
+    constexpr double step = 12000;
+    constexpr int cellKm2 = 144;
+    std::vector<char> land(N * N);
+    int landCount = 0;
+    for (int j = 0; j < N; ++j)
+      for (int i = 0; i < N; ++i) {
+        double c = 0;
+        g.elevationM((i - N / 2) * step, (j - N / 2) * step, &c);
+        land[std::size_t(j * N + i)] = c > 0;
+        landCount += c > 0;
+      }
+    const std::vector<int> masses = patches(N, [](int, int) { return true; }, [&](int k) { return !land[std::size_t(k)]; }, false);
+    int big = 0;
+    for (int m : masses) big += m * cellKm2 >= 5000;
+    const int largest = masses.empty() ? 0 : masses.back();
+    // The open sea: flooded from the square's edge.
+    std::vector<char> open(N * N, 0);
+    {
+      std::vector<int> st;
+      for (int k = 0; k < N; ++k)
+        for (int e : {k, (N - 1) * N + k, k * N, k * N + N - 1})
+          if (!land[std::size_t(e)] && !open[std::size_t(e)]) {
+            open[std::size_t(e)] = 1;
+            st.push_back(e);
+          }
+      while (!st.empty()) {
+        const int q = st.back();
+        st.pop_back();
+        const int qi = q % N, qj = q / N;
+        const int nb[4][2] = {{qi - 1, qj}, {qi + 1, qj}, {qi, qj - 1}, {qi, qj + 1}};
+        for (const auto& p : nb) {
+          if (p[0] < 0 || p[1] < 0 || p[0] >= N || p[1] >= N) continue;
+          const std::size_t r = std::size_t(p[1] * N + p[0]);
+          if (!land[r] && !open[r]) {
+            open[r] = 1;
+            st.push_back(int(r));
+          }
+        }
+      }
+    }
+    // Every landmass of any size touches the open sea.
+    int landlocked = 0, checked = 0;
+    {
+      std::vector<char> seen(N * N, 0);
+      for (int k = 0; k < N * N; ++k) {
+        if (seen[std::size_t(k)] || !land[std::size_t(k)]) continue;
+        bool coast = false;
+        int count = 0;
+        std::vector<int> st{k};
+        seen[std::size_t(k)] = 1;
+        while (!st.empty()) {
+          const int q = st.back();
+          st.pop_back();
+          ++count;
+          const int qi = q % N, qj = q / N;
+          for (int dj = -1; dj <= 1; ++dj)
+            for (int di = -1; di <= 1; ++di) {
+              const int ni = qi + di, nj = qj + dj;
+              if (ni < 0 || nj < 0 || ni >= N || nj >= N) continue;
+              const std::size_t r = std::size_t(nj * N + ni);
+              if (open[r] && (!di || !dj)) coast = true;
+              if (land[r] && !seen[r]) {
+                seen[r] = 1;
+                st.push_back(int(r));
+              }
+            }
+        }
+        if (count * cellKm2 >= 5000) {
+          ++checked;
+          landlocked += !coast;
+        }
+      }
+    }
+    std::printf("  seed %llu, 2400 km square: land %.0f%%, %d whole landmasses over 5000 km2, largest %d km2; %d of %d "
+                "big landmasses on the open sea\n",
+                (unsigned long long)seed, 100.0 * landCount / (N * N), big, largest * cellKm2, checked - landlocked,
+                checked);
+    CHECK(landCount > N * N / 5 && landCount < N * N * 45 / 100);
+    CHECK(big >= 12);
+    CHECK(largest * cellKm2 >= 60000 && largest < landCount * 3 / 10);
+    CHECK(landlocked == 0);
+
+    // Where two continents come close, a strait parts them: wherever the land field says "between two continents",
+    // it is open water a boat can sail.
+    int straits = 0;
+    for (int k = 0; k < 4000 && straits < 40; ++k) {
+      const double x = (std::fmod(k * 7919.0, 2400.0) - 1200.0) * 1000.0, z = (std::fmod(k * 6271.0, 2400.0) - 1200.0) * 1000.0;
+      if (g.plateEdge(x, z) > -1000) continue;
+      ++straits;
+      const Column c = g.column(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM)));
+      CHECK(c.height <= -10);  // more than a metre of water
+    }
+    std::printf("  seed %llu: %d points in straits, all open water\n", (unsigned long long)seed, straits);
+    CHECK(straits >= 5);
+
+    // Rivers: around the start, follow some downstream; each stays water a boat could float on (sea level, not dry)
+    // all the way to the sea.
+    std::int64_t sx, sz;
+    g.findSpawn(sx, sz);
+    int followed = 0, deltas = 0, lakes = 0;
+    std::vector<std::pair<double, double>> starts;
+    for (int k = 0; k < 4000 && followed < 6; ++k) {
+      double x = sx * kCellM + (std::fmod(k * 7919.0, 300.0) - 150.0) * 1000.0;
+      double z = sz * kCellM + (std::fmod(k * 6271.0, 300.0) - 150.0) * 1000.0;
+      WorldGen::River r = g.river(x, z);
+      if (r.width < 12 || r.bank > 2000) continue;
+      // Step onto the river: across the bank, towards the water.
+      for (int t = 0; t < 400 && r.bank > -0.3 * r.width; ++t) {
+        double best = r.bank, bx = x, bz = z;
+        for (int a = 0; a < 8; ++a) {
+          const double ang = a * 0.7853981633974483, d = std::max(5.0, std::min(200.0, r.bank * 0.5 + 5));
+          const WorldGen::River q = g.river(x + std::cos(ang) * d, z + std::sin(ang) * d);
+          if (q.bank < best) {
+            best = q.bank;
+            bx = x + std::cos(ang) * d;
+            bz = z + std::sin(ang) * d;
+          }
+        }
+        if (bx == x && bz == z) break;
+        x = bx;
+        z = bz;
+        r = g.river(x, z);
+      }
+      if (r.bank > -0.3 * r.width) continue;
+      {
+        double c0 = 0;
+        g.elevationM(x, z, &c0);
+        if (c0 < 0.05) continue;  // inland: a couple of km from the sea and more
+        bool again = false;
+        for (const auto& p : starts) again = again || std::hypot(p.first - x, p.second - z) < 3000;
+        if (again) continue;
+        starts.push_back({x, z});
+      }
+      ++followed;
+      const double x0 = x, z0 = z;
+      bool reached = false, dry = false, lake = false;
+      double travelled = 0, maxDelta = 0, widest = r.width;
+      while (travelled < 600000) {
+        const double stepM = std::max(4.0, 0.25 * r.width);
+        const double nx = x + r.flowX * stepM, nz = z + r.flowZ * stepM;
+        // Keep to the middle: of a few points across the stream, the one deepest in it.
+        const double px = -r.flowZ, pz = r.flowX;
+        double best = 1e9, bx = nx, bz = nz;
+        for (int a = -3; a <= 3; ++a) {
+          const double ox = nx + px * a * 0.12 * r.width, oz = nz + pz * a * 0.12 * r.width;
+          const double b = g.river(ox, oz).bank;
+          if (b < best) {
+            best = b;
+            bx = ox;
+            bz = oz;
+          }
+        }
+        x = bx;
+        z = bz;
+        travelled += stepM;
+        double c = 0;
+        const double e = g.elevationM(x, z, &c);
+        (void)e;
+        r = g.river(x, z);
+        widest = std::max(widest, r.width);
+        maxDelta = std::max(maxDelta, r.delta);
+        const Column col = g.column(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM)));
+        if (col.height >= 0) {
+          dry = true;
+          std::printf("  seed %llu: dry at %.0f, %.0f m (river %.0f m wide, bank %.1f)\n", (unsigned long long)seed, x, z,
+                      r.width, r.bank);
+          break;
+        }
+        if (c < 0 && e < -1.5 && col.height <= -8 && r.delta < 0.5) {  // out at sea, a metre deep and more
+          reached = true;
+          break;
+        }
+        if (r.flowX == 0 && r.flowZ == 0 && r.bank < 0) {  // a lake in a hollow, the river's end
+          lake = true;
+          break;
+        }
+      }
+      std::printf("  seed %llu: a river from %.0f, %.0f m followed %.1f km to %s, widening to %.0f m%s\n",
+                  (unsigned long long)seed, x0, z0, travelled / 1000,
+                  reached ? "the sea" : lake ? "a lake" : "nowhere", widest, maxDelta > 0.5 ? ", through a delta" : "");
+      CHECK((reached || lake) && !dry);
+      lakes += lake;
+      deltas += maxDelta > 0.5;
+    }
+    CHECK(followed >= 4);
+    CHECK(deltas >= 1);
+    CHECK(lakes <= 1);  // a few end in lakes; most reach the sea
+
+    // The start: dry, gentle land.
+    const Column c = g.column(sx, sz);
+    CHECK(c.height >= 12 && c.biome != Biome::Ocean);
+    CHECK(g.river(sx * kCellM, sz * kCellM).bank > 0);
+  }
+
+  // Climate over a 1000 km square of land: hot and cold places, but they don't sit side by side; every biome somewhere.
+  {
+    std::set<int> seen;
+    int land = 0, hot = 0, cold = 0, clash = 0;
+    for (std::uint64_t seed : {2ull, 3ull}) {
+      WorldSettings s;
+      s.seed = seed;
+      WorldGen g(s, &g_features);
+      for (std::int64_t z = -1660000; z <= 1660000; z += 33000)  // every 10 km
+        for (std::int64_t x = -1660000; x <= 1660000; x += 33000) {
+          const Column c = g.column(x, z);
+          seen.insert(int(c.biome));
+          if (c.height <= 0) continue;
+          ++land;
+          hot += c.temperature > 21;
+          cold += c.temperature < 0;
+          // Ten km on: never desert to ice.
+          const Column n = g.column(x + 33000, z);
+          if (n.height > 0 && ((c.biome == Biome::Desert && n.biome == Biome::Arctic) ||
+                               (c.biome == Biome::Arctic && n.biome == Biome::Desert)))
+            ++clash;
+        }
+    }
+    std::printf("  seaways: of the land %.0f%% hot and %.0f%% below freezing; %zu biomes; %d desert-to-ice neighbours\n",
+                100.0 * hot / land, 100.0 * cold / land, seen.size(), clash);
+    CHECK(hot > land / 8 && hot < land / 2);
+    CHECK(cold > land / 10 && cold < land * 2 / 5);
+    CHECK(seen.size() == std::size_t(kBiomeCount));
+    CHECK(clash == 0);
+  }
+
+  // More or less land, as the world's setting asks.
+  {
+    double share[2] = {};
+    for (int k = 0; k < 2; ++k) {
+      WorldSettings s;
+      s.seed = 5;
+      s.landAmount = k ? 0.9f : 0.1f;
+      WorldGen g(s, &g_features);
+      int land = 0, n = 0;
+      for (int j = 0; j < 120; ++j)
+        for (int i = 0; i < 120; ++i) {
+          double c = 0;
+          g.elevationM((i - 60) * 20000.0, (j - 60) * 20000.0, &c);
+          land += c > 0;
+          ++n;
+        }
+      share[k] = double(land) / n;
+    }
+    std::printf("  seaways: land setting 0.1: %.0f%% land, 0.9: %.0f%%\n", share[0] * 100, share[1] * 100);
+    CHECK(share[0] < 0.2 && share[1] > 0.4);
+  }
+
+  // Starts over many seeds: dry, gentle land in many biomes.
+  std::set<int> spawnBiomes;
+  for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features);
+    std::int64_t x, z;
+    g.findSpawn(x, z);
+    const Column c = g.column(x, z);
+    CHECK(c.height >= 12 && c.biome != Biome::Ocean);
+    for (int d = -3; d <= 3; d += 3)
+      for (int e = -3; e <= 3; e += 3) CHECK(std::abs(g.column(x + d, z + e).height - c.height) <= 2);
+    spawnBiomes.insert(int(c.biome));
+  }
+  std::printf("  seaways: starts over 30 seeds land in %zu biomes\n", spawnBiomes.size());
   CHECK(spawnBiomes.size() >= 5);
 }
 
@@ -788,6 +1069,7 @@ static void testClimate() {
   // Snow on the tops of a cold chunk in winter, and none in summer.
   WorldSettings s;
   s.seed = 4;
+  s.generatorVersion = 4;
   WorldGen g(s, &g_features);
   Terrain t(g);
   std::int64_t cx = 0, cz = 0;
@@ -838,6 +1120,7 @@ int main() {
   testBiomesAndShape();
   testInfinite();
   testContinents();
+  testSeaways();
   testFeatures();
   testTerrainCells();
   testTerrainAsGround();

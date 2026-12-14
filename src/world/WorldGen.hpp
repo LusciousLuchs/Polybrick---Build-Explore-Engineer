@@ -12,7 +12,9 @@
 //   4. a biome from the climate, so neighbouring biomes make sense together. From version 4 the land is cut into
 //      regions about 1.5 km across, each with one biome (so no small patches); before, each column had its own.
 // Then natural features (trees, bushes, rocks, ore outcrops) are scattered on a jittered grid by biome.
-// Not yet: rivers, caves, settlements, weather (later slices).
+// From version 5 continents have open sea all round them (a strait wherever two come close), and rivers run from their
+// middles to the sea, building deltas where they reach it (world/Plates.cpp).
+// Not yet: caves, settlements, weather (later slices).
 #pragma once
 
 #include <array>
@@ -25,9 +27,9 @@
 
 namespace pb::world {
 
-// 4: continents, biome regions (0.15.1); 3: infinite worlds, climate regions from noise (0.15); 2: real-world hills
-// (0.11); 1: noise only
-inline constexpr int kGeneratorVersion = 4;
+// 5: continents with open sea between them, rivers and deltas (0.16); 4: continents, biome regions (0.15.1);
+// 3: infinite worlds, climate regions from noise (0.15); 2: real-world hills (0.11); 1: noise only
+inline constexpr int kGeneratorVersion = 5;
 inline constexpr int kChunkCells = 32;        // columns per chunk side (9.6 m)
 inline constexpr double kCellM = pb::kStudM;   // a cell: one stud across, one plate (pb::kPlateM) tall
 
@@ -169,7 +171,9 @@ class WorldGen {
   std::int64_t halfCells() const;
 
   // Climate pieces, for tests and the HUD.
-  double elevationM(double mx, double mz, double* continent = nullptr, double* mountainMask = nullptr) const;
+  // plateEdge: as plateEdge() below.
+  double elevationM(double mx, double mz, double* continent = nullptr, double* mountainMask = nullptr,
+                    double* plateEdge = nullptr) const;
   // The real-world patch (and its family) most shaping the land at (mx, mz), or null (generator version 2).
   const TopoPatch* topoAt(double mx, double mz) const;
   // How cold the region is, 0 (the hottest) to 1 (the coldest): latitude in a finite world, broad noise in an
@@ -187,10 +191,41 @@ class WorldGen {
   };
   Region region(double mx, double mz) const;
 
+  // Rivers (generator version 5): the nearest river or delta channel. Rivers run at sea level, so a boat can go from
+  // the sea up any of them.
+  struct River {
+    double bank = 1e9;              // metres from its nearest bank (negative: in the water); 1e9: no river near
+    double width = 0;               // metres across
+    double flowX = 0, flowZ = 0;    // downstream, a unit vector
+    double delta = 0;               // 0..1: how much this is the flat land of a delta
+    double deltaLevel = 0;          // that flat's height (metres)
+  };
+  River river(double mx, double mz) const;
+  // Version 5: about how far (metres) from the strait between this continent and the next (below 0: in it, and so
+  // always open sea); 1e6 where no other continent is near. Older versions: 1e9.
+  double plateEdge(double mx, double mz) const;
+
+  struct RiverSite;   // a point of the drainage network (Plates.cpp)
+  struct RiverShape;  // a river's course from one site to the next, and its delta
+
  private:
+  double continentV5(double mx, double mz, double* edge = nullptr) const;
+  double continentAt(double mx, double mz) const;  // the version's continent field
+  // The continent field (metres; above 0 is land), how far from a strait (as plateEdge()), and what water runs down.
+  // exact: work it out on the spot, not blended from the grid the terrain uses.
+  double plateField(double mx, double mz, double* edge, double* potential, bool exact = false) const;
+  RiverSite& riverSite(std::int64_t i, std::int64_t j) const;
+  void riverDown(RiverSite& s, bool resolved) const;
+  int riverAcc(std::int64_t i, std::int64_t j) const;
+  const RiverShape& riverShape(std::int64_t i, std::int64_t j) const;
+  // The lowest the rivers and their valleys cut the ground at (mx, mz) (metres; 1e9 where none reach), and the river
+  // and delta there.
+  double carveRivers(double mx, double mz, double edge, double mask, River* out) const;
   Column columnV4(std::int64_t x, std::int64_t z) const;
   double continentV4(double mx, double mz) const;
   double mountainMask(double mx, double mz, double c) const;
+  double moistScale() const;     // metres: how broad wet and dry lands are
+  double mountainScale() const;  // metres: how broad mountain ranges are
   double volcano(double mx, double mz) const;
   Biome regionBiome(std::int64_t i, std::int64_t j, double sx, double sz) const;
   double hillsV2(double mx, double mz, double c) const;

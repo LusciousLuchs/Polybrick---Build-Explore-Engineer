@@ -2241,16 +2241,18 @@ static void testIceAndPreserving() {
   CHECK(r.ok && pl.needs.thirst < 41 && r.message.find("salty") != std::string::npos);
 }
 
-// A world from the continents generator (version 4, every new world from 0.15.1): you start on dry land, animals
-// come out on dry ground, a hole dug near the far border stays dug, and the world reloads as version 4.
-static void testContinentWorld() {
-  CHECK(world::kGeneratorVersion == 4);
+// A world from the continents generators (version 4, new worlds in 0.15.1; version 5, rivers and seaways, every new
+// world from 0.16): you start on dry land, animals come out on dry ground, a hole dug near the far border stays dug,
+// and the world reloads as the version it was made with.
+static void testContinentWorld(int version) {
+  CHECK(world::kGeneratorVersion == 5);
   WorldInfo info;
   info.name = "Continents";
   info.gen.seed = 9;
+  info.gen.generatorVersion = version;
   SurvivalWorld w(g_rules, g_features, info, &g_species);
   w.startNew();
-  CHECK(w.info().gen.generatorVersion == 4);
+  CHECK(w.info().gen.generatorVersion == version);
   const Player& pl = w.player();
   const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
   CHECK(w.terrain().surfaceY(px, pz) > 0 && !w.terrain().water(px, w.terrain().surfaceY(px, pz), pz));
@@ -2265,20 +2267,20 @@ static void testContinentWorld() {
   const std::int32_t top = w.terrain().surfaceY(fx, fz);
   w.terrain().setCell(fx, top - 1, fz, world::Mat::Air);
   CHECK(w.terrain().surfaceY(fx, fz) == top - 1);
-  const std::string dir = "build/test_continents";
+  const std::string dir = "build/test_continents" + std::to_string(version);
   std::filesystem::remove_all(dir);
   std::string errors;
   CHECK(w.save(dir, errors));
   WorldInfo info2;
   double t2 = 0;
   CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
-  CHECK(info2.gen.generatorVersion == 4 && info2.gen.seed == 9);
+  CHECK(info2.gen.generatorVersion == version && info2.gen.seed == 9);
   SurvivalWorld w2(g_rules, g_features, info2, &g_species);
   CHECK(w2.load(dir, errors));
   if (!errors.empty()) std::printf("load: %s\n", errors.c_str());
   CHECK(w2.terrain().surfaceY(fx, fz) == top - 1);
   CHECK(std::abs(w2.player().pos.x - pl.pos.x) < 1e-6 && std::abs(w2.player().pos.z - pl.pos.z) < 1e-6);
-  std::printf("  continents: start in %s, %zu animals about; a hole 40,000 km out kept\n",
+  std::printf("  continents (version %d): start in %s, %zu animals about; a hole 40,000 km out kept\n", version,
               world::biomeName(w.terrain().column(px, pz).biome), w.life()->creatures().size());
 }
 
@@ -2308,6 +2310,7 @@ int main() {
   testSeasons();
   testSpoilage();
   testIceAndPreserving();
-  testContinentWorld();
+  testContinentWorld(4);
+  testContinentWorld(5);
   return testResult();
 }

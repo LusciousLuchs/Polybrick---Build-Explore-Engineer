@@ -36,8 +36,8 @@ add_library(pb_net STATIC src/net/Wire.cpp src/net/Session.cpp)
 target_link_libraries(pb_net PUBLIC pb_core)
 
 # pb_world: world generation and terrain (the ground of survival worlds). No rendering.
-add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Topo.cpp src/world/Terrain.cpp src/world/TerrainMesher.cpp
-  src/world/Climate.cpp)
+add_library(pb_world STATIC src/world/WorldGen.cpp src/world/Plates.cpp src/world/Topo.cpp src/world/Terrain.cpp
+  src/world/TerrainMesher.cpp src/world/Climate.cpp)
 target_link_libraries(pb_world PUBLIC pb_core)
 
 # pb_life: wildlife (species, behaviour, spawning, fights). No rendering.

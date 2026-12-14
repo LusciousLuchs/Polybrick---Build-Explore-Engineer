@@ -32,6 +32,9 @@ constexpr double kBorderKm = 50000;
 // side by side ones hundreds of kilometres across), biome regions this far apart (each about this wide, all one biome),
 // and the warm and cold regions this broad.
 constexpr double kContinentScale = 60000, kRegionSpacing = 1500, kClimateScale4 = 25000;
+// Version 5's continents are hundreds of kilometres across, so its climate, wet and dry lands and mountain ranges are
+// broader too (metres): a continent spans a few climates, not dozens.
+constexpr double kClimateScale5 = 160000, kMoistScale5 = 22000, kMountainScale5 = 16000, kBadlandsScale5 = 12000;
 constexpr double kLandShare = 0.45;  // of continent sites: a little less land than sea, so landmasses stay apart
 constexpr double kEdgeFade = 150;   // metres inside a region over which its own shaping (dunes, flat swamp) comes in
 
@@ -217,7 +220,8 @@ std::int64_t WorldGen::halfCells() const {
 
 double WorldGen::coldness(double mx, double mz) const {
   if (s_.generatorVersion >= 4) {
-    const double n = noise::fbm(s_.seed, kClimate4, mx / kClimateScale4, mz / kClimateScale4, 3);
+    const double sc = s_.generatorVersion >= 5 ? kClimateScale5 : kClimateScale4;
+    const double n = noise::fbm(s_.seed, kClimate4, mx / sc, mz / sc, 3);
     return std::clamp(0.5 * std::erfc(-n / (kClimateSpread * 1.4142135623730951)), 0.0, 1.0);
   }
   if (infinite()) {
@@ -276,9 +280,13 @@ double WorldGen::continentV4(double mx, double mz) const {
   return c;
 }
 
+double WorldGen::moistScale() const { return s_.generatorVersion >= 5 ? kMoistScale5 : 6000.0; }
+double WorldGen::mountainScale() const { return s_.generatorVersion >= 5 ? kMountainScale5 : 7000.0; }
+
 double WorldGen::mountainMask(double mx, double mz, double c) const {
   if (s_.generatorVersion >= 4)  // broader ranges, rising a little way in from the coast
-    return noise::smoothstep(0.10, 0.50, noise::fbm(s_.seed, kMountainMask4, mx / 7000.0, mz / 7000.0, 3)) *
+    return noise::smoothstep(0.10, 0.50, noise::fbm(s_.seed, kMountainMask4, mx / mountainScale(), mz / mountainScale(),
+                                                    3)) *
            noise::smoothstep(0.02, 0.10, c);
   return noise::smoothstep(0.10, 0.50, noise::fbm(s_.seed, kMountainMask, mx / 1700.0, mz / 1700.0, 3)) *
          noise::smoothstep(0.03, 0.18, c);
@@ -289,12 +297,15 @@ double WorldGen::volcano(double mx, double mz) const {
   return noise::fbm(s_.seed, kVolcano, mx / 2600.0, mz / 2600.0, 2);
 }
 
-double WorldGen::elevationM(double mx, double mz, double* continentOut, double* maskOut) const {
+double WorldGen::elevationM(double mx, double mz, double* continentOut, double* maskOut, double* edgeOut) const {
   const std::uint64_t seed = s_.seed;
   const bool v4 = s_.generatorVersion >= 4;
   // Continents: large blobs of land; a finite world's edge sinks into ocean.
   double c;
-  if (v4) {
+  if (edgeOut) *edgeOut = 1e9;
+  if (s_.generatorVersion >= 5) {
+    c = continentV5(mx, mz, edgeOut);
+  } else if (v4) {
     c = continentV4(mx, mz);
   } else {
     c = noise::fbm(seed, kContinent, mx / 1500.0, mz / 1500.0, 5, 0.55);
@@ -478,12 +489,12 @@ const TopoPatch* WorldGen::topoAt(double mx, double mz) const {
 Biome WorldGen::regionBiome(std::int64_t i, std::int64_t j, double sx, double sz) const {
   const std::uint64_t seed = s_.seed;
   const std::uint64_t h = noise::hash(seed, kRegion, i, j);
-  const double c = continentV4(sx, sz);
+  const double c = continentAt(sx, sz);
   if (volcano(sx, sz) > 0.58 && c > 0.05) return Biome::Volcanic;
   if (mountainMask(sx, sz, c) > 0.45) return Biome::Mountains;
   // The climate where the region's site is, nudged a little either way so neighbours don't all agree.
   const double t = baseTemperature(sx, sz) + (noise::unit(h) * 2 - 1) * 2.0;
-  double m = noise::fbm(seed, kMoist4, sx / 6000.0, sz / 6000.0, 3) * 0.9 + 0.5;
+  double m = noise::fbm(seed, kMoist4, sx / moistScale(), sz / moistScale(), 3) * 0.9 + 0.5;
   m += (noise::unit(noise::mix64(h)) * 2 - 1) * 0.08 + 0.12 * (1.0 - noise::smoothstep(0.0, 0.15, c));
   if (t < -8) return Biome::Arctic;
   if (t < 0) return Biome::Tundra;
@@ -492,7 +503,8 @@ Biome WorldGen::regionBiome(std::int64_t i, std::int64_t j, double sx, double sz
     if (c < 0.06) return Biome::TropicalCoast;
     if (m > 0.62) return Biome::Jungle;
     if (m > 0.42) return Biome::Savannah;
-    return noise::fbm(seed, kBadlands4, sx / 5000.0, sz / 5000.0, 2) > 0.1 ? Biome::Badlands : Biome::Desert;
+    const double bs = s_.generatorVersion >= 5 ? kBadlandsScale5 : 5000.0;
+    return noise::fbm(seed, kBadlands4, sx / bs, sz / bs, 2) > 0.1 ? Biome::Badlands : Biome::Desert;
   }
   if (m > 0.72 && c < 0.15) return Biome::Swamp;
   if (m > 0.46) return Biome::TemperateForest;
@@ -562,19 +574,26 @@ WorldGen::Region WorldGen::region(double mx, double mz) const {
 Column WorldGen::columnV4(std::int64_t x, std::int64_t z) const {
   const std::uint64_t seed = s_.seed;
   const double mx = (double(x) + 0.5) * kCellM, mz = (double(z) + 0.5) * kCellM;
-  double c = 0, mask = 0;
-  double e = elevationM(mx, mz, &c, &mask);
+  const bool v5 = s_.generatorVersion >= 5;
+  double c = 0, mask = 0, edge = 1e9;
+  double e = elevationM(mx, mz, &c, &mask, &edge);
   const Region reg = region(mx, mz);
+  // Version 5: rivers cut to sea level in their valleys, and deltas lay low, flat land out into the sea.
+  River riv;
+  const double cut = v5 && e > -15.0 ? carveRivers(mx, mz, edge, mask, &riv) : 1e9;  // (no river or delta out at sea)
+  auto deltaFlat = [&](double h) {
+    return riv.delta > 0 ? h + (riv.deltaLevel - h) * riv.delta * (1.0 - noise::smoothstep(3.5, 6.0, h)) : h;
+  };
 
   const double t = baseTemperature(mx, mz) - std::max(0.0, e) * 0.16;  // colder higher up
-  double m = noise::fbm(seed, kMoist4, mx / 6000.0, mz / 6000.0, 3) * 0.9 + 0.5;
+  double m = noise::fbm(seed, kMoist4, mx / moistScale(), mz / moistScale(), 3) * 0.9 + 0.5;
   m = std::clamp(m + 0.12 * (1.0 - noise::smoothstep(0.0, 0.15, c)), 0.0, 1.0);
 
   Column col;
   col.temperature = float(t);
   col.moisture = float(m);
-  // The whole region has one biome; only the sea is decided column by column.
-  const Biome b = e < -1.2 ? Biome::Ocean : reg.biome;
+  // The whole region has one biome; only the sea is decided column by column (a river is the land's).
+  const Biome b = (v5 ? deltaFlat(e) : e) < -1.2 ? Biome::Ocean : reg.biome;
   col.biome = b;
 
   // A region's own shaping fades in from its border, so neighbours meet without a step.
@@ -582,7 +601,15 @@ Column WorldGen::columnV4(std::int64_t x, std::int64_t z) const {
   e += noise::gradient(seed, kDetail, mx / 18.0, mz / 18.0) * 0.35;
   if (b == Biome::Swamp) e += (0.3 + (e - 0.3) * 0.25 - e) * inside;                             // low and flat
   if (b == Biome::Desert) e += noise::ridged(seed, kDetail + 1, mx / 60.0, mz / 60.0, 2) * 3.0 * inside;  // dunes
+  if (v5) {
+    e = deltaFlat(e);
+    // The river cuts in: a smooth minimum, so the valley's walls meet the land without a crease.
+    const double k = 2.0, hk = std::max(k - std::fabs(e - cut), 0.0) / k;
+    e = std::min(e, cut) - hk * hk * k * 0.25;
+  }
   col.height = std::int32_t(std::floor(e / kPlate));
+  const bool riverBed = v5 && riv.bank < 0 && e < 0.1 && b != Biome::Ocean;
+  const bool marsh = v5 && !riverBed && b != Biome::Ocean && riv.delta > 0.5 && e < 0.8 && t > 0;
 
   switch (b) {
     case Biome::Ocean: col.surface = e < -12 ? Mat::Gravel : Mat::Sand; col.sub = Mat::Sand; break;
@@ -614,7 +641,7 @@ Column WorldGen::columnV4(std::int64_t x, std::int64_t z) const {
   }
   // Beaches along the sea, and sand or gravel under shallow water.
   const bool shore = b != Biome::Ocean && b != Biome::Swamp && b != Biome::Volcanic && b != Biome::TropicalCoast &&
-                     b != Biome::Arctic;
+                     b != Biome::Arctic && !marsh;
   if (shore && (e < 0 || (e < 1.0 && c < 0.1))) {
     col.surface = col.sub = t < 2 ? Mat::Gravel : Mat::Sand;
     col.subDepth = 4;
@@ -627,6 +654,22 @@ Column WorldGen::columnV4(std::int64_t x, std::int64_t z) const {
   }
   // Steep mountainsides show rock.
   if (b != Biome::Mountains && mask > 0.3 && e > 20 && col.surface != Mat::Snow) col.surface = Mat::Stone;
+  if (riverBed) {
+    // Gravel in cold rivers, mud in swampy and jungle ones and through deltas, sand in the rest.
+    col.surface = col.sub = t < 2                                                        ? Mat::Gravel
+                            : (b == Biome::Swamp || b == Biome::Jungle || riv.delta > 0.4) ? Mat::Mud
+                                                                                         : Mat::Sand;
+    col.subDepth = 3;
+  } else if (marsh) {
+    // A delta's marsh: mud with patches of the land's own ground.
+    if (noise::fbm(seed, kClay + 1, mx / 70.0, mz / 70.0, 2) > -0.1) {
+      col.surface = Mat::Mud;
+      col.sub = Mat::Mud;
+    }
+  } else if (v5 && riv.bank < 2.5 && e < 0.9 && b != Biome::Ocean && b != Biome::Swamp && b != Biome::Volcanic) {
+    col.surface = col.sub = t < 2 ? Mat::Gravel : Mat::Sand;  // a little beach on the bank
+    col.subDepth = 3;
+  }
   return col;
 }
 
@@ -754,6 +797,17 @@ void WorldGen::features(std::int64_t cx, std::int64_t cz, std::vector<Feature>& 
 }
 
 bool WorldGen::goodSpawn(std::int64_t x, std::int64_t z, bool mildOnly) const {
+  // Version 5: the sea, the shore and steep ground are ruled out first, cheaply (a column's rivers take a while to work
+  // out the first time).
+  if (s_.generatorVersion >= 5) {
+    const double mx = (double(x) + 0.5) * kCellM, mz = (double(z) + 0.5) * kCellM;
+    if (continentAt(mx, mz) < 0.01) return false;
+    const double e = elevationM(mx, mz);
+    if (e < 1.5) return false;
+    for (int d = -1; d <= 1; d += 2)
+      if (std::fabs(elevationM(mx + d * 3 * kCellM, mz) - e) > 0.5 || std::fabs(elevationM(mx, mz + d * 3 * kCellM) - e) > 0.5)
+        return false;
+  }
   const Column c = column(x, z);
   if (c.biome == Biome::Ocean || c.height < 12) return false;  // dry land, above the beach
   if (mildOnly && c.biome != Biome::Grasslands && c.biome != Biome::TemperateForest && c.biome != Biome::Savannah)
@@ -769,8 +823,10 @@ void WorldGen::findSpawn(std::int64_t& x, std::int64_t& z) const {
     // Anywhere on dry, gentle land, in whatever biome the seed lands on: points scattered over a wide square until
     // one is good (so every biome gets its share, not just coasts).
     for (std::int64_t i = 0; i < 4000; ++i) {
-      // From version 4 the square widens as the tries go, so a start out at sea still finds a continent.
-      const double range = (s_.generatorVersion >= 4 ? 12000.0 * (1.0 + double(i) / 400.0) : 12000.0) / kCellM;
+      // From version 4 the square widens as the tries go, so a start out at sea still finds a continent (version 5's
+      // oceans can be hundreds of kilometres across).
+      const double grow = s_.generatorVersion >= 5 ? 40.0 : s_.generatorVersion >= 4 ? 400.0 : 0.0;
+      const double range = (grow > 0 ? 12000.0 * (1.0 + double(i) / grow) : 12000.0) / kCellM;
       const std::uint64_t h = noise::hash(s_.seed, kSpawn, i, 0);
       const std::int64_t cx = std::int64_t((noise::unit(h) * 2 - 1) * range);
       const std::int64_t cz = std::int64_t((noise::unit(noise::mix64(h)) * 2 - 1) * range);
