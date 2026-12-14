@@ -743,11 +743,24 @@ void SurvivalGame::update(float dt) {
     ~Timer() { out += nowMs() - t0; }
   } timer{t0, perf_.updateMs};
   frameTime_ = dt;
+  if (scriptGod_) {
+    world_->player().needs.health = 100;
+    world_->player().dead = false;
+  }
   for (Message& m : messages_) m.age += dt;
   while (!messages_.empty() && messages_.front().age > settings_.messageSeconds) messages_.pop_front();
 
   const Camera3D cam = camera();
   terrain_.update(cam.position, settings_.terrainDistance);
+  // Keep only the generated ground within the render distance (or where animals still roam, if that's further) in
+  // memory, so exploring a big world doesn't keep every chunk you've passed.
+  trimClock_ += dt;
+  if (trimClock_ > 2) {
+    trimClock_ = 0;
+    const DVec3& p = world_->player().pos;
+    const int keep = int(std::ceil(std::max(double(settings_.terrainDistance), 180.0) / kChunkM)) + 3;
+    world_->terrain().trimCache(std::int64_t(std::floor(p.x / kChunkM)), std::int64_t(std::floor(p.z / kChunkM)), keep);
+  }
   updateFeatures();
 
   if (loading_) {
@@ -2287,21 +2300,66 @@ void SurvivalGame::drawAnimalNames() {
   }
 }
 
+SurvivalGame::Perf SurvivalGame::Perf::since(const Perf& o) const {
+  Perf d;
+  d.frames = frames - o.frames;
+  d.updateMs = updateMs - o.updateMs;
+  d.terrainMs = terrainMs - o.terrainMs;
+  d.natureMs = natureMs - o.natureMs;
+  d.creaturesMs = creaturesMs - o.creaturesMs;
+  d.partsMs = partsMs - o.partsMs;
+  d.uiMs = uiMs - o.uiMs;
+  d.terrainDraws = terrainDraws - o.terrainDraws;
+  d.natureDraws = natureDraws - o.natureDraws;
+  d.creatureDraws = creatureDraws - o.creatureDraws;
+  d.partDraws = partDraws - o.partDraws;
+  d.draws = draws - o.draws;
+  d.triangles = triangles - o.triangles;
+  d.terrainTris = terrainTris - o.terrainTris;
+  d.natureTris = natureTris - o.natureTris;
+  d.creatureTris = creatureTris - o.creatureTris;
+  d.partTris = partTris - o.partTris;
+  return d;
+}
+
+std::string SurvivalGame::perfReport(const Perf& p) const {
+  const double n = std::max(1.0, p.frames);
+  std::size_t nf = 0;
+  for (auto& [k, v] : featureCache_) nf += v.size();
+  std::size_t animals = 0, dead = 0;
+  if (const life::Ecosystem* eco = world_->life())
+    for (const life::Creature& c : eco->creatures()) (c.alive() ? animals : dead) += 1;
+  char buf[640];
+  std::snprintf(buf, sizeof buf,
+                "cpu ms update %.1f terrain %.1f nature %.1f animals %.1f builds %.1f ui %.1f; draws %.0f (terrain %.0f "
+                "nature %.0f animals %.0f builds %.0f), %.0fk triangles; terrain %zu chunks; features %zu in %zu chunks; "
+                "animals %zu + %zu dead; effects %zu bits %zu splats; parts %zu; at %.0f %.0f %.0f",
+                p.updateMs / n, p.terrainMs / n, p.natureMs / n, p.creaturesMs / n, p.partsMs / n, p.uiMs / n, p.draws / n,
+                p.terrainDraws / n, p.natureDraws / n, p.creatureDraws / n, p.partDraws / n, p.triangles / n / 1000,
+                terrain_.chunkCount(), nf, featureCache_.size(), animals, dead, effects_.bits(), effects_.splats(),
+                world_->scene().partCount(), world_->player().pos.x, world_->player().pos.y, world_->player().pos.z);
+  return buf;
+}
+
 void SurvivalGame::drawStats() {
   ImGui::SetNextWindowPos(ImVec2(10, 50 * settings_.uiScale), ImGuiCond_Always);
   ImGui::Begin("##stats", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs);
   const DVec3& p = world_->player().pos;
   ImGui::Text("%d fps", GetFPS());
   ImGui::Text("pos %.1f %.1f %.1f", p.x, p.y, p.z);
-  ImGui::Text("terrain: %zu chunks, %zu triangles, %zu building", terrain_.chunkCount(), terrain_.lastTriangles(), terrain_.pending());
+  ImGui::Text("render distance %.0f m (%d chunks of %.1f m)", settings_.terrainDistance,
+              int(std::lround(settings_.terrainDistance / kChunkM)), kChunkM);
+  ImGui::Text("terrain: %zu chunks meshed, %zu drawn, %zu triangles, %zu building; %zu chunks of ground in memory",
+              terrain_.chunkCount(), terrain_.lastDrawn(), terrain_.lastTriangles(), terrain_.pending(),
+              world_->terrain().cachedChunks());
   ImGui::Text("draws %zu, triangles %zu", r_.drawCalls(), r_.triangles());
-  if (perf_.frames > 0) {
-    const double n = perf_.frames;
-    ImGui::Text("cpu ms: update %.1f  terrain %.1f  nature %.1f  animals %.1f  builds %.1f  ui %.1f", perf_.updateMs / n,
-                perf_.terrainMs / n, perf_.natureMs / n, perf_.creaturesMs / n, perf_.partsMs / n, perf_.uiMs / n);
-    ImGui::Text("draws: terrain %.0f  nature %.0f  animals %.0f  builds %.0f", perf_.terrainDraws / n, perf_.natureDraws / n,
-                perf_.creatureDraws / n, perf_.partDraws / n);
-    if (n >= 120) resetPerf();
+  if (const Perf pf = perf_.since(statsBase_); pf.frames > 0) {
+    const double n = pf.frames;
+    ImGui::Text("cpu ms: update %.1f  terrain %.1f  nature %.1f  animals %.1f  builds %.1f  ui %.1f", pf.updateMs / n,
+                pf.terrainMs / n, pf.natureMs / n, pf.creaturesMs / n, pf.partsMs / n, pf.uiMs / n);
+    ImGui::Text("draws: terrain %.0f  nature %.0f  animals %.0f  builds %.0f", pf.terrainDraws / n, pf.natureDraws / n,
+                pf.creatureDraws / n, pf.partDraws / n);
+    if (n >= 120) statsBase_ = perf_;
   }
   std::size_t nf = 0;
   for (auto& [k, v] : featureCache_) nf += v.size();

@@ -728,6 +728,7 @@ static std::uint32_t placeAnimal(SurvivalWorld& w, const char* species, double a
 
 static void clearAnimals(SurvivalWorld& w) {
   w.life()->autoSpawn = false;
+  w.safeRadius = 0;  // these tests want enemies right at the spawn
   std::vector<std::uint32_t> ids;
   for (const auto& c : w.life()->creatures()) ids.push_back(c.id);
   for (auto id : ids) w.life()->remove(id);
@@ -1540,6 +1541,55 @@ static void testGear() {
   CHECK(w2.worn(WornSlot::Shield).item == item("pb:copper_shield"));
 }
 
+static void testSafeSpawn() {
+  WorldInfo info;
+  info.gen.seed = 7;  // savannah: lions about
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  CHECK(w.safeRadius == SurvivalWorld::kSafeRadius);
+  // Walk round the spawn so the regions round it fill: no enemy starts inside the safe area.
+  const DVec3 spawn = w.player().spawn;
+  for (int i = 0; i < 8; ++i) {
+    const double a = i * 0.785;
+    w.player().pos = {spawn.x + std::sin(a) * 40, spawn.y, spawn.z + std::cos(a) * 40};
+    tickFine(w, 0.5f);
+  }
+  w.player().pos = spawn;
+  tickFine(w, 1.0f);
+  int enemies = 0;
+  for (const auto& c : w.life()->creatures()) {
+    if (!g_species.def(c.species).enemy()) continue;
+    ++enemies;
+    CHECK(std::hypot(c.pos.x - spawn.x, c.pos.z - spawn.z) >= SurvivalWorld::kSafeRadius - 1);
+  }
+  std::printf("  safe spawn: %d enemies about, none inside\n", enemies);
+
+  // A lion that finds itself inside walks out, and doesn't touch you on the way.
+  w.life()->autoSpawn = false;
+  {
+    std::vector<std::uint32_t> ids;
+    for (const auto& c : w.life()->creatures()) ids.push_back(c.id);
+    for (auto id : ids) w.life()->remove(id);
+  }
+  Player& pl = w.player();
+  pl.needs = Needs{};
+  const std::uint32_t lion = placeAnimal(w, "pb:lion", 4);
+  w.takeHits();
+  tickFine(w, 50.0f);
+  CHECK(pl.needs.health >= 99);
+  const life::Creature* c = w.life()->find(lion);
+  if (c) std::printf("  lion at %.1f m, mode %s\n", std::hypot(c->pos.x - spawn.x, c->pos.z - spawn.z), life::modeName(c->mode));
+  CHECK(c && std::hypot(c->pos.x - spawn.x, c->pos.z - spawn.z) > SurvivalWorld::kSafeRadius - 2);
+  // Step out to it and it's a lion again.
+  if (c) {
+    const double dx = c->pos.x - spawn.x, dz = c->pos.z - spawn.z, l = std::hypot(dx, dz);
+    const double x = c->pos.x - dx / l * 3, z = c->pos.z - dz / l * 3;
+    pl.pos = {x, w.terrain().surfaceY(std::int64_t(std::floor(x / world::kCellM)), std::int64_t(std::floor(z / world::kCellM))) * kPlateM, z};
+    tickFine(w, 15.0f);
+    CHECK(pl.needs.health < 95 || pl.dead);
+  }
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1561,5 +1611,6 @@ int main() {
   testWeapons();
   testThrown();
   testGear();
+  testSafeSpawn();
   return testResult();
 }

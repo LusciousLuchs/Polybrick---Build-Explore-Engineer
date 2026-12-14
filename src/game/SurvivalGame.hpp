@@ -53,6 +53,7 @@ class SurvivalGame {
   void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
   void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
   void setScriptBlock(bool on) { scriptBlock_ = on; }                                  // hold Block
+  void setScriptGod(bool on) { scriptGod_ = on; }                                      // can't be hurt
   void openInventory() { showInventory_ = true; }
   void openStation(std::uint32_t id) { stationWindow_ = id; }
   bool loading() const { return loading_; }
@@ -62,9 +63,13 @@ class SurvivalGame {
     double frames = 0, updateMs = 0, terrainMs = 0, natureMs = 0, creaturesMs = 0, partsMs = 0, uiMs = 0;
     double terrainDraws = 0, natureDraws = 0, creatureDraws = 0, partDraws = 0, draws = 0, triangles = 0;
     double terrainTris = 0, natureTris = 0, creatureTris = 0, partTris = 0;
+    Perf since(const Perf& o) const;  // this minus an earlier reading
   };
+  // Running totals since the world opened (or since resetPerf).
   const Perf& perf() const { return perf_; }
-  void resetPerf() { perf_ = {}; }
+  void resetPerf() { perf_ = {}; statsBase_ = {}; }
+  // One line for the log: per-frame figures for a stretch of frames, and what's in the world now.
+  std::string perfReport(const Perf& stretch) const;
 
  private:
   enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass, Spent };
@@ -157,7 +162,9 @@ class SurvivalGame {
   float shieldUp_ = 0, shieldJolt_ = 0;         // 0..1: how far the shield is raised; a blow on it
   bool drawWarned_ = false;                     // said why a bow can't draw, until the button is let go
   bool blockWarned_ = false;                    // said why the shield can't go up, until Block is let go
-  bool scriptBlock_ = false;
+  bool scriptBlock_ = false, scriptGod_ = false;
+  Perf statsBase_;  // the F3 figures count from here
+  float trimClock_ = 0;
   DVec3 hurtFrom_;
 
   // Features near the player, by chunk

@@ -294,6 +294,8 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     const DifficultyRules& dr = difficultyRules(info_.difficulty);
     life_->healthScale = dr.creatureHealth;
     life_->enemySpawnScale = dr.enemySpawns;
+    life_->safeCentre = player_.spawn;
+    life_->safeRadius = float(safeRadius);
     life_->update(dt, habitat_, o, {time_, daySeconds(), timeOfDay()});
     for (life::HitEvent& h : life_->takeHits()) {
       if (h.victim == life::kPlayer) {
@@ -378,6 +380,12 @@ void SurvivalWorld::standingFeatures(std::int64_t cx, std::int64_t cz, std::vect
 }
 
 bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
+  // The game asks about the same tree every frame while you aim at it; features never move, so remember the last few.
+  for (std::size_t i = 0; i < foundCount_; ++i)
+    if (foundFeatures_[i].id == id) {
+      out = foundFeatures_[i];
+      return true;
+    }
   const std::int64_t gx = std::int32_t(std::uint32_t(id >> 32)), gz = std::int32_t(std::uint32_t(id));
   constexpr std::int64_t G = 6;
   std::vector<Feature> fs;
@@ -388,6 +396,9 @@ bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
       for (const Feature& f : fs)
         if (f.id == id) {
           out = f;
+          foundFeatures_[foundNext_] = f;
+          foundNext_ = (foundNext_ + 1) % foundFeatures_.size();
+          foundCount_ = std::max(foundCount_, foundNext_ == 0 ? foundFeatures_.size() : foundNext_);
           return true;
         }
     }

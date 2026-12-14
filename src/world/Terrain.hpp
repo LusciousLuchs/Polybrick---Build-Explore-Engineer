@@ -69,6 +69,7 @@ class Terrain : public Ground {
 
   // Drops cached columns of chunks farther than `keepRadius` chunks from (cx, cz).
   void trimCache(std::int64_t cx, std::int64_t cz, int keepRadius);
+  std::size_t cachedChunks() const;  // chunks of generated columns held in memory
 
  private:
   const WorldGen& gen_;

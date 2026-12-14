@@ -104,6 +104,8 @@ struct Activity {
 class SurvivalWorld {
  public:
   static constexpr float kReach = 5.0f;       // metres: how far you can work
+  static constexpr double kSafeRadius = 50;   // metres round the spawn point where enemies leave you alone
+  double safeRadius = kSafeRadius;            // (tests that need a bear at the spawn turn it off)
   static constexpr float kPlayerWidth = 0.6f, kPlayerHeight = 1.8f;
   static constexpr int kMaxQueue = 8;
 
@@ -310,6 +312,8 @@ class SurvivalWorld {
   Player player_;
   std::vector<Station> stations_;
   std::uint32_t nextStation_ = 1;
+  mutable std::array<world::Feature, 8> foundFeatures_{};  // findFeature's last answers
+  mutable std::size_t foundNext_ = 0, foundCount_ = 0;
   std::unordered_map<std::uint64_t, double> harvested_;  // feature id -> time it was harvested
   double time_ = 0;
   std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls

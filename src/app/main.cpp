@@ -15,6 +15,7 @@
 //   --quality low|medium|high|ultra   graphics preset for this run
 //   --bench N           time the last N frames and print where the time went
 //   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
+//   --god               scripted runs: you can't be hurt
 //   --slot N            hold hotbar slot N (survival, 1..9)    --hand ITEM  put that item from the pack in your hand
 //   --wear ITEM         put on armour or a shield (repeat)     --block      hold the shield up
 //   --diet P,S,G,F      set the four food groups (survival; protein, starch, greens, fat), --eat ID,N: eaten lately
@@ -95,6 +96,7 @@ void fatal(const std::string& msg) {
 void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw) {
   pb::life::Ecosystem* eco = w.life();
   if (!eco) return;
+  w.safeRadius = 0;  // they're put right in front of you to be looked at: no safe area
   std::vector<pb::life::SpeciesIndex> ids;
   std::vector<double> dist;  // "pb:deer@2.5": that far ahead instead
   std::vector<bool> tame;    // "pb:wolf!": yours
@@ -204,7 +206,7 @@ int main(int argc, char** argv) {
   bool hasDiet = false;
   std::string handItem;
   std::vector<std::string> wearItems;
-  bool scriptBlock = false;
+  bool scriptBlock = false, god = false;
   int slot = -1;
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
@@ -236,6 +238,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--hand")) handItem = next();
     else if (!std::strcmp(argv[i], "--wear")) wearItems.push_back(next());
     else if (!std::strcmp(argv[i], "--block")) scriptBlock = true;
+    else if (!std::strcmp(argv[i], "--god")) god = true;
     else if (!std::strcmp(argv[i], "--diet")) hasDiet = std::sscanf(next(), "%f,%f,%f,%f", &diet[0], &diet[1], &diet[2], &diet[3]) == 4;
     else if (!std::strcmp(argv[i], "--eat")) {
       const std::string a = next();
@@ -453,6 +456,7 @@ int main(int argc, char** argv) {
         }
     }
     if (scriptBlock) game->setScriptBlock(true);
+    if (god) game->setScriptGod(true);
     if (!handItem.empty()) {
       // Swap that item from the pack into the hand.
       pb::survival::Player& pl = game->world().player();
@@ -498,6 +502,12 @@ int main(int argc, char** argv) {
   // --bench N: the last N frames are timed (whole frame, wall clock) and broken down by stage.
   double benchMs = 0, benchMax = 0;
   auto benchT = std::chrono::steady_clock::now();
+  struct {
+    std::chrono::steady_clock::time_point start;
+    pb::SurvivalGame::Perf perf;
+    int frames = 0;
+    double best = 0;
+  } watch;
   while (!quit && (frames < 0 || frame < frames)) {
     if (bench > 0 && mode == Mode::Survival && frames > 0 && frame >= frames - bench) {
       if (frame == frames - bench) game->resetPerf();
@@ -508,6 +518,29 @@ int main(int argc, char** argv) {
       }
     }
     benchT = std::chrono::steady_clock::now();
+    // Slow stretches go in the log with where the time went, so a report of "it got slow" can be tracked down: every
+    // five seconds, if frames took more than twice as long as in the best stretch so far (and under 40 fps).
+    if (game && mode == Mode::Survival && !game->loading() && !scripted) {
+      const auto nowT = std::chrono::steady_clock::now();
+      if (watch.frames == 0) {
+        watch.start = nowT;
+        watch.perf = game->perf();
+      }
+      ++watch.frames;
+      const double ms = std::chrono::duration<double, std::milli>(nowT - watch.start).count();
+      if (ms > 5000) {
+        const double avg = ms / watch.frames;
+        if (avg > 25 && avg > 2 * watch.best && watch.best > 0) {
+          logLine("slow: " + std::to_string(int(1000 / avg)) + " fps (best stretch " + std::to_string(int(1000 / watch.best)) +
+                  " fps): " + game->perfReport(game->perf().since(watch.perf)));
+        }
+        watch.best = watch.best > 0 ? std::min(watch.best, avg) : avg;
+        watch.frames = 0;
+      }
+    } else {
+      watch.frames = 0;
+      if (!game) watch.best = 0;
+    }
     const float dt = scripted ? 1.0f / 60.0f : std::min(GetFrameTime(), 0.1f);
     // Full screen (General > Full screen on/off), in every mode.
     if (!scripted && !pb::bindingInProgress() && pb::actPressed(settings.controls, pb::Act::Fullscreen)) {

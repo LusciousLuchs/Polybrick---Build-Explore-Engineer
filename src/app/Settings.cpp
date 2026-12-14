@@ -23,7 +23,7 @@ void clampSettings(Settings& s) {
   s.viewDistance = std::clamp(s.viewDistance, 50.0f, 2000.0f);
   s.uiScale = std::clamp(s.uiScale, 0.75f, 2.5f);
   s.mouseSensitivity = std::clamp(s.mouseSensitivity, 0.1f, 5.0f);
-  s.terrainDistance = std::clamp(s.terrainDistance, 64.0f, 480.0f);
+  s.terrainDistance = std::clamp(s.terrainDistance, 38.4f, 480.0f);
   s.renderScale = std::clamp(s.renderScale, 0.5f, 1.0f);
   s.autosaveMinutes = std::clamp(s.autosaveMinutes, 0, 60);
   s.messageSeconds = std::clamp(s.messageSeconds, 2.0f, 20.0f);

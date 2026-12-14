@@ -114,6 +114,11 @@ void Terrain::clearEdits() {
   for (auto& [k, v] : versions_) ++v;
 }
 
+std::size_t Terrain::cachedChunks() const {
+  std::shared_lock<std::shared_mutex> l(cacheMu_);
+  return cache_.size();
+}
+
 void Terrain::trimCache(std::int64_t cx, std::int64_t cz, int keepRadius) {
   std::unique_lock<std::shared_mutex> l(cacheMu_);
   for (auto it = cache_.begin(); it != cache_.end();) {

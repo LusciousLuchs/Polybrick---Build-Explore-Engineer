@@ -458,6 +458,10 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 - **Difficulty (0.7.0):** `DifficultyRules` scales wild animals' health (`creatureHealth`) and how many enemies live in a
   region (`enemySpawns`). Demanding: health x1.5, enemies x2. Relaxed and Normal: x1. `SurvivalWorld` copies both into
   the ecosystem each tick.
+- **Safe spawn (0.10.1):** within 50 m of the world's spawn point (`SurvivalWorld::kSafeRadius`; `Ecosystem::safeCentre`
+  and `safeRadius`) enemies never spawn, can't step in (`canStand`; one already inside may only step outwards), don't
+  sense you while you're inside, give up a chase when you get in, and walk out if they find themselves inside.
+  Neutrals come and go as usual. Scripted runs that place animals in front of you (`--animals`) turn it off.
 - **Taming (0.7.0):** a species with a `tame` entry (rabbit, fox, deer, boar, wolf, elephant) lists its foods and a
   range of feeds. Holding one of its foods, without sprinting, draws it to you (`lured`); enemies only come if you
   crouch. Each feed from your hand (`Ecosystem::feed`, `SurvivalWorld::feed`) is one step; the last makes it tame: it
@@ -657,7 +661,15 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.
-- **Measuring:** F3 shows CPU time, draw calls and triangles per stage; `--bench N` prints them for scripted runs.
+- **Render distance** (Settings > Graphics, in chunks of 32 studs = 9.6 m; 4–50, default 21): how far the ground,
+  trees, rocks and animals are loaded and drawn, and where the fog closes in. At the default that is about 1,500
+  terrain chunks meshed (a few hundred drawn, after culling) and features for about 1,850 chunks. Generated ground
+  columns further than the render distance (or 180 m, where animals still roam) plus 3 chunks are let go from memory
+  every two seconds (`Terrain::trimCache`), so exploring a big world doesn't keep every chunk passed.
+- **Measuring:** F3 shows CPU time, draw calls and triangles per stage, chunk counts and the render distance;
+  `--bench N` prints them for scripted runs. In play, any five seconds running at under 40 fps and at less than half
+  the speed of the best stretch so far go in the log (`slow: ...`) with the same breakdown, so a slowdown someone
+  reports can be traced.
   Seed 3's forest edge at High went from 5,500 draws and 3.4 million triangles to about 830 draws and 0.5 million.
 
 **Planned, for builds:**

@@ -298,6 +298,7 @@ void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer&
         if (h.water(x, z) || d.density[int(h.biome(x, z))] <= 0) continue;
         const double y = h.groundY(x, z);
         if (player.present && hdist({x, y, z}, player.pos) < 28) continue;
+        if (d.enemy() && inSafe({x, y, z})) continue;
         const double half = d.width * 0.5;
         if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
         at = {x, y, z};
@@ -364,7 +365,31 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   float sight = d.sight * (sentinel ? 1.5f : 1.0f) * (d.schedule == Schedule::Day && !on ? 0.6f : 1.0f);
   if (asleep) sight = 0;
   float hearing = d.hearing * (player.sprinting ? 2.0f : player.sneaking ? 0.5f : 1.0f) * (asleep ? 0.5f : 1.0f);
-  const bool sensesPlayer = player.present && std::abs(player.pos.y - c.pos.y) < 12 && pd < std::max(sight, hearing);
+  const bool playerSafe = d.enemy() && player.present && inSafe(player.pos);
+  const bool sensesPlayer =
+      player.present && !playerSafe && std::abs(player.pos.y - c.pos.y) < 12 && pd < std::max(sight, hearing);
+  // The safe area: an enemy in it walks out, and one after you gives up when you're in it.
+  if (d.enemy() && c.alive() && safeRadius > 0) {
+    const bool inside = inSafe(c.pos);
+    if (inside || (playerSafe && (c.target == kPlayer || c.angerAt == kPlayer))) {
+      if (c.target == kPlayer) c.target = 0;
+      if (c.angerAt == kPlayer) c.anger = 0;
+      c.windup = -1;
+      if (inside) {
+        double ox = c.pos.x - safeCentre.x, oz = c.pos.z - safeCentre.z;
+        const double ol = std::hypot(ox, oz);
+        if (ol < 0.01) ox = 1, oz = 0;
+        else ox /= ol, oz /= ol;
+        c.goal = {safeCentre.x + ox * (safeRadius + 12), c.pos.y, safeCentre.z + oz * (safeRadius + 12)};
+        setMode(c, Mode::Wander);
+        c.hold = 6;
+      } else if (!calm(c.mode)) {
+        setMode(c, Mode::Idle);
+        c.hold = 2;
+      }
+      return;
+    }
+  }
   if (c.target == kPlayer && !player.present) {
     c.target = 0;
     c.anger = 0;
@@ -1032,9 +1057,13 @@ int Ecosystem::tameCount() const {
 
 // ---- Movement ----------------------------------------------------------------------------------------------------------
 
+bool Ecosystem::inSafe(DVec3 p) const { return safeRadius > 0 && hdist(p, safeCentre) < safeRadius; }
+
 bool Ecosystem::canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* yOut) const {
   const SpeciesDef& d = lib_.def(c.species);
   if (h.water(at.x, at.z)) return false;
+  // Enemies stay out of the safe area (one already in it may only step outwards).
+  if (d.enemy() && !c.tame && inSafe(at) && hdist(at, safeCentre) < hdist(c.pos, safeCentre)) return false;
   const double y = h.groundY(at.x, at.z);
   if (y - fromY > d.stepHeight + 0.01) return false;  // too steep to step up
   if (fromY - y > 3.0) return false;                    // a cliff

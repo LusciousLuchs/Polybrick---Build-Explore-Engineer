@@ -325,8 +325,19 @@ bool pageGraphics(Settings& s) {
     tip("Draws the world at a lower resolution and stretches it to the window.\n"
         "The biggest saving on a slow graphics chip; the interface stays sharp.");
   }
-  ch |= ImGui::SliderFloat("Terrain distance", &s.terrainDistance, 64.0f, 480.0f, "%.0f m");
-  tip("How far the ground, trees and rocks are drawn in survival.");
+  {
+    // In chunks (32 studs, 9.6 m across), stored in metres.
+    constexpr float kChunk = 9.6f;
+    int chunks = int(std::lround(s.terrainDistance / kChunk));
+    char label[48];
+    std::snprintf(label, sizeof label, "%%d chunks (%.0f m)", float(chunks) * kChunk);
+    if (ImGui::SliderInt("Render distance", &chunks, 4, 50, label)) {
+      s.terrainDistance = float(chunks) * kChunk;
+      ch = true;
+    }
+    tip("How much of the world round you is loaded and drawn in survival: the ground, trees, rocks and animals.\n"
+        "Lower it on a slow computer. Fog closes in at the edge. Ground further off is let go from memory.");
+  }
   ch |= ImGui::SliderFloat("Detail distance", &s.detailDistance, 5.0f, 200.0f, "%.0f m");
   tip("Nearer than this, trees, rocks and parts are drawn with every stud.");
 

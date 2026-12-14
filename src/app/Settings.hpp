@@ -50,7 +50,7 @@ struct Settings {
   float viewDistance = 400.0f;   // metres: fog reaches full strength here
   float uiScale = 1.0f;
 
-  float terrainDistance = 200.0f; // metres: how far survival terrain is drawn
+  float terrainDistance = 201.6f; // metres: survival render distance (21 chunks of 9.6 m)
   float brightness = 1.0f;        // 0.5..2: survival ambient light (shadows and nights)
   float animalDistance = 160.0f;  // metres: animals further than this aren't drawn (they still live)
   float renderScale = 1.0f;       // 0.5..1: the 3D view is drawn at this fraction of the window's size, then stretched

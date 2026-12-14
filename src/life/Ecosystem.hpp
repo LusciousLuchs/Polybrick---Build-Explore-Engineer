@@ -167,6 +167,11 @@ class Ecosystem {
   float healthScale = 1;          // wild animals spawn with this much more health (difficulty)
   float enemySpawnScale = 1;      // regions hold this many times the enemies (difficulty)
   float tameLeash = 48;           // metres: a following animal further than this catches up at once
+  // A safe area (round the world's spawn): enemies don't spawn in it, don't step into it, and leave you be while
+  // you're inside. 0: none.
+  DVec3 safeCentre{};
+  float safeRadius = 0;
+  bool inSafe(DVec3 p) const;
 
   void update(float dt, const Habitat& h, const Observer& player, const Clock& clock);
 
