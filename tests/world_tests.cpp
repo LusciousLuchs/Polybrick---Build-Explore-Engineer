@@ -120,7 +120,7 @@ static void testInfinite() {
     s.seed = seed;
     WorldGen g(s, &g_features);
     CHECK(g.infinite());
-    CHECK(g.halfCells() * kCellM > 1.9e6);  // the far border, 2000 km out
+    CHECK(g.halfCells() * kCellM > 4.9e7);  // the far border, 50,000 km out: 100,000 km across
     // A 24 km square, every 120 m.
     int highest = -1000, lowest = 1000;
     for (std::int64_t z = -40000; z <= 40000; z += 400)
@@ -235,9 +235,10 @@ static void testFeatures() {
 }
 
 static void testTerrainCells() {
-  // Cell keys survive negative coordinates.
-  for (CellPos c : {CellPos{0, 0, 0}, CellPos{-1, -1, -1}, CellPos{123456, -300, -654321}, CellPos{-8000000, 32000, 7}})
-    CHECK(cellFromKey(cellKey(c.x, c.y, c.z)) == c);
+  // Cell keys survive negative coordinates, and with their chunk's key they work anywhere in a 100,000 km world.
+  for (CellPos c : {CellPos{0, 0, 0}, CellPos{-1, -1, -1}, CellPos{123456, -300, -654321}, CellPos{-8000000, 32000, 7},
+                    CellPos{166666666, 40, -166666666}, CellPos{-166666667, -2000, 9000001}, CellPos{8388608, 0, -8388609}})
+    CHECK(cellFromKey(chunkKey(floorDiv(c.x, kChunkCells), floorDiv(c.z, kChunkCells)), cellKey(c.x, c.y, c.z)) == c);
 
   WorldSettings s;
   s.seed = 4;

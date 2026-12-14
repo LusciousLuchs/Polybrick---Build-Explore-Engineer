@@ -280,7 +280,7 @@ int main(int argc, char** argv) {
   int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
-  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, atXZ[2] = {0, 0}, stand[6] = {0, 0, 0, 0, 0, 0};
+  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem, openDef;
@@ -292,6 +292,7 @@ int main(int argc, char** argv) {
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
   bool hasAt = false;
+  double atXZ[2] = {0, 0};  // metres: doubles, so a spot thousands of km out is exact
   std::string settingsPage, controlsSearch;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
@@ -314,7 +315,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--difficulty")) difficulty = next();
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--day")) dayArg = float(std::atof(next()));
-    else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%f,%f", &atXZ[0], &atXZ[1]) == 2;
+    else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%lf,%lf", &atXZ[0], &atXZ[1]) == 2;
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
     else if (!std::strcmp(argv[i], "--animals")) animals = next();

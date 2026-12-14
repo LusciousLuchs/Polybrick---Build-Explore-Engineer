@@ -264,16 +264,14 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   for (int m = 0; m < world::kMatCount; ++m) t.value(world::matInfo(world::Mat(m)).id);
   t.endArray().newline().key("cells").beginArray();
   // Ordered, so the same world saves to the same bytes.
-  std::vector<std::pair<std::uint64_t, world::Mat>> cells;
+  std::vector<std::pair<world::CellPos, world::Mat>> cells;
   for (auto& [ck, e] : terrain_.edits())
-    for (auto& [k, m] : e) cells.push_back({k, m});
+    for (auto& [k, m] : e) cells.push_back({world::cellFromKey(ck, k), m});
   std::sort(cells.begin(), cells.end(), [](auto& a, auto& b) {
-    const world::CellPos x = world::cellFromKey(a.first), y = world::cellFromKey(b.first);
-    return std::tie(x.x, x.z, x.y) < std::tie(y.x, y.z, y.y);
+    return std::tie(a.first.x, a.first.z, a.first.y) < std::tie(b.first.x, b.first.z, b.first.y);
   });
   int n = 0;
-  for (auto& [k, m] : cells) {
-    const world::CellPos c = world::cellFromKey(k);
+  for (auto& [c, m] : cells) {
     if (n++ % 8 == 0) t.newline();
     t.value(c.x).value(c.y).value(c.z).value(int(m));
   }

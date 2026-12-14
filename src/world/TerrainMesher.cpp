@@ -231,7 +231,7 @@ EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
       auto it = t.edits().find(chunkKey(cx + dx, cz + dz));
       if (it == t.edits().end()) continue;
       for (auto& [k, m] : it->second) {
-        const CellPos c = cellFromKey(k);
+        const CellPos c = cellFromKey(it->first, k);
         s.columns[EditSnapshot::key(c.x, c.z)].push_back({std::int32_t(c.y), m});
       }
     }

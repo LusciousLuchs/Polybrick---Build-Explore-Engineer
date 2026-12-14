@@ -284,7 +284,7 @@ void SurvivalGame::updateMovement(float dt) {
                                  [this](DVec3 q) { return inWater(q); });
   p = walk_.pos;
   if (jumped) pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
-  // Stay inside the world: a finite one is ringed by ocean anyway; an infinite one has a border 2000 km out.
+  // Stay inside the world: a finite one is ringed by ocean anyway; an infinite one has a border 50,000 km out.
   const double lim = world_->gen().halfCells() * kCellM;
   p.x = std::clamp(p.x, -lim, lim);
   p.z = std::clamp(p.z, -lim, lim);

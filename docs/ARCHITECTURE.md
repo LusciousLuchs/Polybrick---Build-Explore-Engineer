@@ -452,7 +452,8 @@ same thing wherever it makes sense. Actions are in groups:
     still land in the right places.
   - A random start (`findSpawn`): points scattered over a 24 km square, hashed from the seed, until one is dry (1.4 m
     above the sea), not ocean, and gentle. Any biome can come up: over 30 seeds the starts land in eight.
-  - The far border is 2000 km out (`halfCells`), where cell keys (24 bits a side) run out: about 110 hours' walk.
+  - The far border is 50,000 km out (`halfCells`): the world is 100,000 km across, months of walking. Cell keys keep 24
+    bits a side and are read back with their chunk's key (`cellFromKey(chunk, key)`), so edits work anywhere in it.
   - Old worlds generate bit for bit as before (checked against the 0.14 generator: heights, biomes, temperatures,
     features and spawn for versions 1 and 2 at several seeds and sizes).
 - **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
@@ -961,7 +962,7 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 
 ## Decided
 
-- **World size:** infinite, as in Minecraft, with a far border 2000 km out (section 9). Each world starts somewhere
+- **World size:** infinite, as in Minecraft, with a far border 50,000 km out: 100,000 km across (section 9). Each world starts somewhere
   random.
 - **Blood effects default:** Stylized (section 11).
 - **Demanding difficulty:** wild animals have half again as much health, and twice as many enemies roam (section 11).

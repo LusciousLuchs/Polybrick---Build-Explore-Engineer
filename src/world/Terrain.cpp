@@ -16,17 +16,21 @@ std::uint64_t chunkKey(std::int64_t cx, std::int64_t cz) {
   return (std::uint64_t(std::uint32_t(cx)) << 32) | std::uint32_t(cz);
 }
 
-// 24 bits each for x and z (+-8 million cells, 2500 km), 16 for y (+-32768 plates, 3.9 km).
+// 24 bits each for x and z (the low bits; the chunk gives the rest), 16 for y (+-32768 plates, 3.9 km).
 std::uint64_t cellKey(std::int64_t x, std::int64_t y, std::int64_t z) {
   return ((std::uint64_t(x) & 0xFFFFFF) << 40) | ((std::uint64_t(y) & 0xFFFF) << 24) | (std::uint64_t(z) & 0xFFFFFF);
 }
 
-CellPos cellFromKey(std::uint64_t k) {
-  auto sext = [](std::uint64_t v, int bits) {
-    const std::uint64_t sign = 1ull << (bits - 1);
-    return std::int64_t((v ^ sign) - sign);
+CellPos cellFromKey(std::uint64_t chunk, std::uint64_t k) {
+  const std::uint64_t sign = 1ull << 15;
+  const std::int64_t y = std::int64_t((((k >> 24) & 0xFFFF) ^ sign) - sign);
+  // The cell is one of the chunk's 32 columns along each axis: its low 24 bits pick which.
+  auto unwrap = [](std::uint64_t low, std::int64_t chunkCoord) {
+    const std::int64_t base = chunkCoord * kChunkCells;
+    return base + std::int64_t((low - std::uint64_t(base)) & 0xFFFFFF);
   };
-  return {sext((k >> 40) & 0xFFFFFF, 24), sext((k >> 24) & 0xFFFF, 16), sext(k & 0xFFFFFF, 24)};
+  const std::int64_t cx = std::int32_t(std::uint32_t(chunk >> 32)), cz = std::int32_t(std::uint32_t(chunk));
+  return {unwrap((k >> 40) & 0xFFFFFF, cx), y, unwrap(k & 0xFFFFFF, cz)};
 }
 
 std::shared_ptr<const ChunkColumns> Terrain::chunk(std::int64_t cx, std::int64_t cz) const {
@@ -82,7 +86,7 @@ std::int64_t Terrain::surfaceY(std::int64_t x, std::int64_t z) const {
   // Placed cells above, then dug cells at the top.
   std::int64_t top = y;
   for (const auto& [k, m] : ce->second) {
-    const CellPos c = cellFromKey(k);
+    const CellPos c = cellFromKey(ce->first, k);
     if (c.x == x && c.z == z && m != Mat::Air && c.y + 1 > top) top = c.y + 1;
   }
   while (top > y - 4096 && !solid(x, top - 1, z)) --top;
@@ -111,7 +115,7 @@ void Terrain::setIceYear(double yearFraction) {
   for (auto& [ck, e] : edits_)
     for (auto& [k, m] : e) {
       if (m != Mat::Air) continue;
-      const CellPos c = cellFromKey(k);
+      const CellPos c = cellFromKey(ck, k);
       if (c.y == kIceY && column(c.x, c.z).height <= kIceY) holes.push_back(c);
     }
   for (const CellPos& c : holes) {

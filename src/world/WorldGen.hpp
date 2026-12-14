@@ -161,7 +161,8 @@ class WorldGen {
   void findSpawn(std::int64_t& x, std::int64_t& z) const;
   // Does the land go on (generator version 3), rather than ending in a ring of ocean?
   bool infinite() const;
-  // Half the world's width, in cells: a finite world's size, or an infinite one's far border (2000 km).
+  // Half the world's width, in cells: a finite world's size, or an infinite one's far border (50,000 km out: the world
+  // is 100,000 km across).
   std::int64_t halfCells() const;
 
   // Climate pieces, for tests and the HUD.

@@ -23,8 +23,10 @@ struct CellPos {
 };
 
 std::uint64_t chunkKey(std::int64_t cx, std::int64_t cz);
+// A cell's key within its chunk's edits. It keeps 24 bits of x and z, so it only means something together with the
+// chunk it's filed under: cellFromKey takes that chunk's key too, and gives back the cell anywhere in the world.
 std::uint64_t cellKey(std::int64_t x, std::int64_t y, std::int64_t z);
-CellPos cellFromKey(std::uint64_t key);
+CellPos cellFromKey(std::uint64_t chunk, std::uint64_t key);
 
 struct ChunkColumns {
   std::int64_t cx = 0, cz = 0;

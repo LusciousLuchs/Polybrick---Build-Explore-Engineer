@@ -18,11 +18,11 @@ enum Salt : std::uint64_t {
   kRelief = 1414, kHillDrop = 1515, kMountainDrop = 1616, kClimate = 1717, kSpawn = 1818,
 };
 
-// Generator version 3 (infinite worlds): warm and cold regions come from noise this broad (metres), not from latitude,
-// and the land goes on to a border this far out (km), where cell keys (world/Terrain.hpp) run out.
+// Generator version 3 (infinite worlds): warm and cold regions come from noise this broad (metres), not from latitude.
+// Infinite worlds (versions 3 and on) go on to a border this far out (km): the world is 100,000 km across.
 constexpr double kClimateScale = 7000;
 constexpr double kClimateSpread = 0.200;  // the standard deviation of a 3-octave fbm, measured
-constexpr double kBorderKm = 2000;
+constexpr double kBorderKm = 50000;
 
 // Real-world hills (generator version 2): drops of each layer this far apart (metres), and how high each family
 // stands at its tallest (metres, before the world's Hills or Mountains setting).
