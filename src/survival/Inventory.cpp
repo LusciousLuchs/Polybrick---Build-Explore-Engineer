@@ -26,8 +26,8 @@ int Inventory::add(ItemIndex item, int count, float durability) {
   const int lim = stackLimit(item);
   const bool tool = rules_ && rules_->item(item).isTool;
   if (durability < 0) durability = tool ? float(rules_->item(item).tool.durability) : 0;
-  // Top up partial stacks first (tools never stack), then fill empty slots: hotbar first.
-  if (!tool)
+  // Top up partial stacks first (tools stack only when their item says so: javelins), then fill empty slots.
+  if (!tool || lim > 1)
     for (ItemStack& s : slots)
       if (count > 0 && s.item == item && s.count > 0 && s.count < lim) {
         const int n = std::min(count, lim - s.count);
@@ -82,6 +82,12 @@ bool Inventory::wear(int slot, float uses) {
   if (s.empty()) return false;
   s.durability -= uses;
   if (s.durability <= 0) {
+    // A stack of tools (javelins) loses one, and the next is fresh.
+    if (s.count > 1 && rules_) {
+      s.count -= 1;
+      s.durability = float(rules_->item(s.item).tool.durability);
+      return true;
+    }
     s = {};
     return true;
   }

@@ -1166,6 +1166,141 @@ static void testWeapons() {
   CHECK(charge > calm * 1.4f);
 }
 
+static void testThrown() {
+  // Data: javelins stack and throw themselves; the atlatl throws darts; the slingshot shoots stones.
+  const WeaponStats jav = g_rules.weapon(item("pb:flint_javelin")), atl = g_rules.weapon(item("pb:atlatl"));
+  const WeaponStats shot = g_rules.weapon(item("pb:slingshot")), sling = g_rules.weapon(item("pb:sling"));
+  CHECK(jav.ranged && jav.ammo == "javelin" && g_rules.item(item("pb:flint_javelin")).isAmmo);
+  CHECK(atl.ranged && atl.ammo == "dart" && atl.launch > jav.launch);
+  CHECK(shot.ranged && shot.ammo == "shot" && shot.draw < sling.draw);
+  CHECK(g_rules.item(item("pb:bronze_javelin")).ammo.damage > g_rules.item(item("pb:flint_javelin")).ammo.damage);
+  CHECK(g_rules.item(item("pb:flint_dart")).ammo.damage > g_rules.item(item("pb:flint_arrow")).ammo.damage);
+  std::map<ItemIndex, int> made;
+  for (const auto& pr : g_rules.processes())
+    for (const auto& o : pr.outputs) made[o.item] += 1;
+  for (const char* id : {"pb:flint_javelin", "pb:bronze_javelin", "pb:atlatl", "pb:flint_dart", "pb:bronze_dart",
+                         "pb:slingshot"}) {
+    if (!made.count(item(id))) std::printf("nothing makes %s\n", id);
+    CHECK(made.count(item(id)) == 1);
+  }
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  info.name = "Thrown";
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  Player& pl = w.player();
+  pl.inv.clear();
+  tickFine(w, 0.1f);
+
+  // ---- Javelins stack in one slot and are thrown from the hand ----
+  pl.inv.add(item("pb:flint_javelin"), 5);
+  pl.hotbar = slotOf(w, item("pb:flint_javelin"));
+  CHECK(pl.inv.slots[std::size_t(pl.hotbar)].count == 5);
+  CHECK(w.ammoSlot() == pl.hotbar && w.canDraw().ok);
+  const std::uint32_t bear = placeAnimal(w, "pb:bear", 7);
+  w.life()->findMut(bear)->mode = life::Mode::Sleep;
+  w.life()->findMut(bear)->hold = 1000;
+  tickFine(w, 0.1f);
+  const float bearHealth = w.life()->find(bear)->health;
+  for (int i = 0; i < 4; ++i) {
+    for (int k = 0; k < 20; ++k) w.drawWeapon(0.05f);
+    w.life()->findMut(bear)->health = bearHealth;  // keep it alive to collect them
+    CHECK(w.loose(eyeOf(w), aimAt(w, bear)).ok);
+    tickFine(w, 0.6f);
+  }
+  CHECK(pl.inv.count(item("pb:flint_javelin")) == 1);
+  CHECK(pl.inv.slots[std::size_t(pl.hotbar)].durability > 0);  // throwing doesn't wear what's left
+  const int stuck = w.lodgedIn(bear);
+  CHECK(stuck >= 2 && stuck <= 4);
+  // The last one kills it; butchering gets the javelins back.
+  w.life()->findMut(bear)->health = 1;
+  for (int k = 0; k < 20; ++k) w.drawWeapon(0.05f);
+  CHECK(w.loose(eyeOf(w), aimAt(w, bear)).ok);
+  tickFine(w, 0.6f);
+  CHECK(pl.inv.count(item("pb:flint_javelin")) == 0);
+  CHECK(!w.life()->find(bear)->alive());
+  const int stuckAll = w.lodgedIn(bear);
+  CHECK(stuckAll >= stuck);
+  pl.inv.add(item("pb:flint_knife"), 1);
+  pl.pos.z += 4.5;
+  tickFine(w, 0.1f);
+  const Result b = w.butcher(bear);
+  CHECK(b.ok && b.message.find("back") != std::string::npos);
+  CHECK(pl.inv.count(item("pb:flint_javelin")) == stuckAll);
+  CHECK(w.lodgedIn(bear) == 0);
+  // A javelin's stack keeps together in the pack.
+  if (stuckAll > 1) CHECK(pl.inv.slots[std::size_t(slotOf(w, item("pb:flint_javelin")))].count == stuckAll);
+
+  // ---- Atlatl darts, picked up by aiming at them ----
+  pl.inv.clear();
+  pl.inv.add(item("pb:atlatl"), 1);
+  pl.inv.add(item("pb:flint_dart"), 8);
+  pl.hotbar = slotOf(w, item("pb:atlatl"));
+  CHECK(w.ammoSlot() == slotOf(w, item("pb:flint_dart")));
+  std::uint32_t spent = 0;
+  for (int i = 0; i < 8 && !spent; ++i) {
+    for (int k = 0; k < 20; ++k) w.drawWeapon(0.05f);
+    CHECK(w.loose(eyeOf(w), {0.05 * (i - 4), -0.45, 0.89}).ok);
+    tickFine(w, 0.5f);
+    for (const Projectile& p : w.projectiles())
+      if (p.landed && p.keep && g_rules.item(p.ammo).id == "pb:flint_dart") spent = p.id;
+  }
+  CHECK(spent != 0);
+  if (spent) {
+    DVec3 at;
+    for (const Projectile& p : w.projectiles())
+      if (p.id == spent) at = p.pos;
+    const DVec3 e = eyeOf(w);
+    const double l = std::sqrt((at.x - e.x) * (at.x - e.x) + (at.y - e.y) * (at.y - e.y) + (at.z - e.z) * (at.z - e.z));
+    double t = 0;
+    CHECK(w.raycastProjectile(e, {(at.x - e.x) / l, (at.y - e.y) / l, (at.z - e.z) / l}, 6, t) == spent);
+    CHECK(w.raycastProjectile(e, {0, 1, 0}, 6, t) == 0);
+    const int before = pl.inv.count(item("pb:flint_dart"));
+    const Result r = w.pickUp(spent);
+    CHECK(r.ok && r.message.find("dart") != std::string::npos);
+    CHECK(pl.inv.count(item("pb:flint_dart")) == before + 1);
+    CHECK(!w.pickUp(spent).ok);
+  }
+
+  // ---- Slingshot ----
+  pl.inv.clear();
+  pl.inv.add(item("pb:slingshot"), 1);
+  pl.inv.add(item("pb:stone"), 3);
+  pl.hotbar = 0;
+  CHECK(w.canDraw().ok);
+  for (int k = 0; k < 8; ++k) w.drawWeapon(0.05f);
+  CHECK(w.drawFraction() > 0.99f);  // quick to draw
+  CHECK(w.loose(eyeOf(w), {0, 0.1, 1}).ok);
+  CHECK(pl.inv.count(item("pb:stone")) == 2);
+
+  // ---- Spent shots lying about are saved ----
+  pl.inv.clear();
+  pl.inv.add(item("pb:short_bow"), 1);
+  pl.inv.add(item("pb:flint_arrow"), 10);
+  pl.hotbar = 0;
+  for (int i = 0; i < 10; ++i) {
+    for (int k = 0; k < 20; ++k) w.drawWeapon(0.05f);
+    w.loose(eyeOf(w), {0.1 * (i - 5), -0.5, -0.86});
+    tickFine(w, 0.4f);
+  }
+  int lying = 0;
+  for (const Projectile& p : w.projectiles()) lying += p.landed && p.keep;
+  CHECK(lying >= 1);
+  const std::string dir = "build/test_thrown";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  SurvivalWorld w2(g_rules, g_features, info, &g_species);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("thrown save: %s\n", errors.c_str());
+  int lying2 = 0;
+  for (const Projectile& p : w2.projectiles()) lying2 += p.landed && p.keep;
+  if (lying2 != lying) std::printf("lying %d, after load %d of %zu\n", lying, lying2, w2.projectiles().size());
+  CHECK(lying2 == lying);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -1185,5 +1320,6 @@ int main() {
   testWildlife();
   testTamingInWorld();
   testWeapons();
+  testThrown();
   return testResult();
 }

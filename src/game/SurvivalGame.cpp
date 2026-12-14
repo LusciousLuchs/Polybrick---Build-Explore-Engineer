@@ -384,6 +384,15 @@ void SurvivalGame::updateTarget() {
       target_.creature = id;
     }
   }
+  // Spent arrows, darts and javelins: picked out generously, since they are thin.
+  {
+    double t = 0;
+    if (const std::uint32_t id = world_->raycastProjectile(o, d, std::min(best + 0.3, reach), t)) {
+      best = std::min(best, t);
+      target_.kind = TargetKind::Spent;
+      target_.spent = id;
+    }
+  }
   // Water, if nothing solid is nearer.
   for (double t = 0.2; t < best; t += 0.15) {
     const DVec3 q{o.x + d.x * t, o.y + d.y * t, o.z + d.z * t};
@@ -491,6 +500,11 @@ void SurvivalGame::updateActions(float dt) {
       }
       break;
     case TargetKind::Water: targetText_ = "Water  [E] drink"; break;
+    case TargetKind::Spent:
+      for (const survival::Projectile& p : world_->projectiles())
+        if (p.id == target_.spent)
+          targetText_ = rules_.item(p.ammo).name + "  [" + actionKeys(settings_.controls, Act::Interact) + "] pick up";
+      break;
     case TargetKind::Creature:
       if (const life::Creature* c = world_->life()->find(target_.creature)) {
         const life::SpeciesDef& sd = world_->life()->species().def(c->species);
@@ -533,6 +547,8 @@ void SurvivalGame::updateActions(float dt) {
       if (can.ok) targetText_ = can.message;
       else if (const life::Creature* c = world_->life()->find(target_.creature))
         targetText_ = "Dead " + lowerFirst(world_->life()->species().def(c->species).name);
+      if (const int n = world_->lodgedIn(target_.creature))
+        targetText_ += "  (" + std::to_string(n) + (n == 1 ? " shot" : " shots") + " in it: butcher it to get them back)";
       key = "c" + std::to_string(target_.creature);
       break;
     default: break;
@@ -639,6 +655,9 @@ void SurvivalGame::updateActions(float dt) {
       petWindow_ = pet;
       petRelease_ = false;
       std::snprintf(petName_, sizeof petName_, "%s", world_->life()->find(petWindow_)->name.c_str());
+    } else if (target_.kind == TargetKind::Spent) {
+      const Result r = world_->pickUp(target_.spent);
+      say(r.message, !r.ok);
     } else if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
     else if (target_.kind == TargetKind::Water || walk_.swimming) {
       const Result r = world_->drinkWater();
@@ -1065,10 +1084,12 @@ void SurvivalGame::drawProjectiles() {
     const survival::ItemDef& d = rules_.item(p.ammo);
     const std::string model = held3d_.modelFor(d);
     const Vector3 dir = v3n({float(p.vel.x), float(p.vel.y), float(p.vel.z)});
-    // A spent arrow stands with its head in the ground.
-    // Drawn larger than life, so a spent one can be found again.
-    const float k = model == "arrow" ? 1.6f : 1.5f;
-    const Vector3 o = p.landed && model == "arrow" ? v3a(at, v3s(dir, -0.3f * k)) : at;
+    // A spent arrow, dart or javelin stands with its head in the ground. Small ones are drawn larger than life, so a
+    // spent one can be found again.
+    const bool longOne = model == "arrow" || model == "dart" || model == "javelin";
+    const float k = model == "arrow" ? 1.6f : model == "dart" ? 1.2f : model == "javelin" ? 1.0f : 1.5f;
+    const float sink = model == "arrow" ? 0.3f : model == "dart" ? 0.55f : 0.62f;
+    const Vector3 o = p.landed && longOne ? v3a(at, v3s(dir, -sink * k)) : at;
     HeldRenderer::Frame f = HeldRenderer::along(o, dir);
     held3d_.draw(r_, model, f, Color{d.r, d.g, d.b, 255}, k);
   }
@@ -1133,6 +1154,48 @@ void SurvivalGame::drawHeld() {
     fr.x = v3n(v3a(f, v3s(fr.y, -v3d(f, fr.y))));
     fr.z = v3x(fr.x, fr.y);
     held3d_.draw(r_, model, fr, head);
+    return;
+  }
+  if (kind == "javelin" || kind == "atlatl") {
+    // Held level over the shoulder, pointing ahead, and drawn back and up as you wind up.
+    const float df = world_->drawFraction();
+    const Vector3 ahead = v3n(v3a(f, v3s(u, 0.06f)));
+    const Vector3 o = place(0.24f, 0.16f - 0.08f * df + sway, 0.30f - 0.22f * df);
+    if (kind == "javelin") {
+      fr = HeldRenderer::along(v3a(o, v3s(ahead, 0.15f)), ahead);
+      held3d_.draw(r_, model, fr, head, 0.85f);
+      return;
+    }
+    // The atlatl's board runs back from the hand to its hook; the dart lies over it, its butt in the hook.
+    const float s = 0.85f;
+    fr.y = v3s(ahead, -1);
+    fr.z = v3n(v3a(u, v3s(ahead, -v3d(u, ahead))));
+    fr.x = v3x(fr.y, fr.z);
+    fr.origin = o;
+    held3d_.draw(r_, model, fr, head, s);
+    const int as = world_->ammoSlot();
+    if (as >= 0) {
+      const survival::ItemDef& a = rules_.item(pl.inv.slots[std::size_t(as)].item);
+      const Vector3 butt = v3a(v3a(o, v3s(fr.y, 0.49f * s)), v3s(fr.z, 0.04f * s));
+      held3d_.draw(r_, held3d_.modelFor(a), HeldRenderer::along(v3a(butt, v3s(ahead, 0.62f * s)), ahead),
+                   Color{a.r, a.g, a.b, 255}, s);
+    }
+    return;
+  }
+  if (kind == "slingshot") {
+    // Upright in front, the band towards you; drawing pulls a stone back from it.
+    const float df = world_->drawFraction(), s = 0.5f;
+    fr.y = u;
+    fr.z = f;
+    fr.x = v3x(fr.y, fr.z);
+    fr.origin = place(0.20f, 0.30f + sway, 0.55f);
+    held3d_.draw(r_, model, fr, head, s);
+    const int as = world_->ammoSlot();
+    if (as >= 0 && df > 0) {
+      const survival::ItemDef& a = rules_.item(pl.inv.slots[std::size_t(as)].item);
+      const Vector3 at = v3a(v3a(fr.origin, v3s(u, 0.176f * s)), v3s(f, -0.054f * s - 0.2f * df));
+      held3d_.draw(r_, held3d_.modelFor(a), HeldRenderer::along(at, f), Color{a.r, a.g, a.b, 255}, 0.6f);
+    }
     return;
   }
   // Everything else: a handle in the right hand, the edge forward.
@@ -1241,7 +1304,13 @@ std::string SurvivalGame::itemLabel(ItemIndex item) const {
     return x;
   };
   if (words.empty()) return {};
-  if (words.size() == 1) return fit(words[0]);
+  if (words.size() == 1) {
+    // One long word goes over two lines: "Camp-" "fire", "Sling-" "shot".
+    const std::string& one = words[0];
+    if (one.size() <= 7) return one;
+    const std::size_t half = (one.size() + 1) / 2;
+    return fit(one.substr(0, half)) + "-\n" + fit(one.substr(half));
+  }
   std::string second = words[1];
   for (std::size_t i = 2; i < words.size(); ++i) second += " " + words[i];
   return fit(words[0]) + "\n" + fit(second);

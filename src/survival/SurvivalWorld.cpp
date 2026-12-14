@@ -1083,6 +1083,8 @@ int SurvivalWorld::ammoSlot() const {
   if (hand.empty()) return -1;
   const WeaponStats w = rules_.weapon(hand.item);
   if (!w.ranged) return -1;
+  // Something thrown (javelins) throws the stack in your hand first.
+  if (rules_.item(hand.item).isAmmo && rules_.item(hand.item).ammo.kind == w.ammo) return player_.hotbar;
   int best = -1;
   float bestDamage = -1;
   for (int i = 0; i < Inventory::kSlots; ++i) {
@@ -1160,12 +1162,66 @@ Result SurvivalWorld::loose(DVec3 eye, DVec3 dir) {
   player_.swing = 0.25f;
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - w.stamina);
   Result r = Result::yes("");
+  // Thrown weapons are their own ammo: nothing in hand to wear (and it may be gone, if that was the last one).
+  if (as == slot || player_.inv.slots[std::size_t(slot)].empty() || rules_.item(player_.inv.slots[std::size_t(slot)].item).isAmmo)
+    return r;
   const std::string kind = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool.kind;
   if (player_.inv.wear(slot, wearAmount())) r.message = "Your " + kind + " broke!";
   return r;
 }
 
+std::uint32_t SurvivalWorld::raycastProjectile(DVec3 o, DVec3 d, double maxT, double& tOut) const {
+  std::uint32_t best = 0;
+  double bt = maxT;
+  for (const Projectile& p : projectiles_) {
+    if (!p.landed || !p.keep) continue;
+    // A sphere around the visible part: an arrow stands up out of the ground, back along its flight.
+    const double vl = std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vel.z * p.vel.z);
+    const bool longOne = rules_.item(p.ammo).ammo.kind != "shot";
+    const double back = longOne && vl > 1e-6 ? 0.45 : 0.0, rad = longOne ? 0.4 : 0.25;
+    const DVec3 c{p.pos.x - p.vel.x / std::max(vl, 1e-6) * back, p.pos.y - p.vel.y / std::max(vl, 1e-6) * back + 0.05,
+                  p.pos.z - p.vel.z / std::max(vl, 1e-6) * back};
+    const DVec3 oc{c.x - o.x, c.y - o.y, c.z - o.z};
+    const double along = oc.x * d.x + oc.y * d.y + oc.z * d.z;
+    if (along < 0 || along > bt + rad) continue;
+    const double dd = oc.x * oc.x + oc.y * oc.y + oc.z * oc.z - along * along;
+    if (dd > rad * rad) continue;
+    const double t = std::max(0.0, along - std::sqrt(rad * rad - dd));
+    if (t < bt) {
+      bt = t;
+      best = p.id;
+    }
+  }
+  tOut = bt;
+  return best;
+}
+
+Result SurvivalWorld::pickUp(std::uint32_t id) {
+  if (player_.dead) return Result::no("");
+  for (std::size_t i = 0; i < projectiles_.size(); ++i) {
+    Projectile& p = projectiles_[i];
+    if (p.id != id || !p.landed || !p.keep) continue;
+    if (!inReach(p.pos)) return Result::no("Too far away");
+    if (player_.inv.add(p.ammo, 1) > 0) return Result::no("Your pack is full");
+    const std::string name = lowerName(rules_.item(p.ammo).name);
+    projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
+    return Result::yes("Picked up a " + name);
+  }
+  return Result::no("");
+}
+
+int SurvivalWorld::lodgedIn(std::uint32_t creature) const {
+  const auto it = lodged_.find(creature);
+  int n = 0;
+  if (it != lodged_.end())
+    for (const auto& [item, k] : it->second) n += k;
+  return n;
+}
+
 void SurvivalWorld::updateProjectiles(float dt) {
+  // Forget what was lodged in animals that are gone.
+  if (life_ && !lodged_.empty())
+    for (auto it = lodged_.begin(); it != lodged_.end();) it = life_->find(it->first) ? std::next(it) : lodged_.erase(it);
   const life::Clock clock{time_, daySeconds(), timeOfDay()};
   for (std::size_t i = 0; i < projectiles_.size();) {
     Projectile& p = projectiles_[i];
@@ -1230,7 +1286,15 @@ void SurvivalWorld::updateProjectiles(float dt) {
             hits_.push_back(e);
           }
         }
-        // It falls where it hit (whole, or broken).
+        if (c && !c->tame) {
+          // Whole ones stay in the animal, to be had back when it's butchered; broken ones are gone.
+          if (pb::noise::unit(rollSeed(0xA770, rolls_++)) < ad.ammo.recover) lodged_[cid][p.ammo] += 1;
+          p.landed = true;
+          p.keep = false;
+          p.age = kLandedSeconds;  // gone at once
+          break;
+        }
+        // Your own animal: it bounces off and falls.
         const CellPos cc = cellAt(at);
         land({at.x, std::min(at.y, double(terrain_.surfaceY(cc.x, cc.z)) * kPlateM + 0.05), at.z});
         break;
@@ -1284,6 +1348,15 @@ Result SurvivalWorld::butcher(std::uint32_t id) {
     got += std::to_string(n) + " " + rules_.item(item).name;
   }
   ++rolls_;
+  if (auto it = lodged_.find(id); it != lodged_.end()) {
+    for (auto& [item, n] : it->second) {
+      const int over = player_.inv.add(item, n);
+      if (over > 0) player_.handOutput.items[item] += over;
+      if (!got.empty()) got += ", ";
+      got += std::to_string(n) + " " + rules_.item(item).name + " back";
+    }
+    lodged_.erase(it);
+  }
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 4.0f);
   life_->remove(id);
   r.message += got.empty() ? "Nothing useful" : "+ " + got;

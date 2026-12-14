@@ -66,7 +66,7 @@ class SurvivalGame {
   void resetPerf() { perf_ = {}; }
 
  private:
-  enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass };
+  enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass, Spent };
   struct Target {
     TargetKind kind = TargetKind::None;
     world::CellPos cell;        // terrain
@@ -75,6 +75,7 @@ class SurvivalGame {
     std::uint32_t station = 0;
     world::Feature feature;
     std::uint32_t creature = 0;
+    std::uint32_t spent = 0;    // an arrow, dart or javelin lying where it landed
     double distance = 0;        // metres
     DVec3 point;                // metres
   };

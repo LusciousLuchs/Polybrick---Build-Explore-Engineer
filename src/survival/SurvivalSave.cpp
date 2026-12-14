@@ -161,7 +161,14 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   w.endObject().endObject();
   w.key("fatigue").beginObject();
   for (auto& [food, f] : player_.fatigue) w.key(food).value(double(f));
-  w.endObject()
+  w.endObject();
+  // Spent arrows, darts and javelins lying whole, to be picked up.
+  w.key("spent").beginArray();
+  for (const Projectile& pr : projectiles_)
+    if (pr.landed && pr.keep)
+      w.beginArray().value(rules_.item(pr.ammo).id).value(pr.pos.x).value(pr.pos.y).value(pr.pos.z)
+          .value(pr.vel.x).value(pr.vel.y).value(pr.vel.z).value(double(pr.age)).endArray();
+  w.endArray()
       .key("dead").value(player_.dead)
       .newline().key("slots").beginArray();
   for (const ItemStack& s : player_.inv.slots) {
@@ -291,6 +298,19 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   const json::Value fat = p.get("fatigue");
   for (const std::string& k : fat.keys()) player_.fatigue[k] = std::max(0.0f, float(fat.number(k.c_str(), 0)));
   player_.dead = p.get("dead").asBool(false);
+  projectiles_.clear();
+  for (json::Value a : p.get("spent").items()) {
+    if (!a.isArray() || a.size() < 8) continue;
+    Projectile pr;
+    pr.ammo = rules_.findItem(std::string(a.at(0).asString()));
+    if (pr.ammo == kNoItem) continue;
+    pr.id = nextProjectile_++;
+    pr.pos = {a.at(1).asNumber(), a.at(2).asNumber(), a.at(3).asNumber()};
+    pr.vel = {a.at(4).asNumber(), a.at(5).asNumber(), a.at(6).asNumber()};
+    pr.age = float(a.at(7).asNumber());
+    pr.landed = pr.keep = true;
+    projectiles_.push_back(pr);
+  }
   std::string warnings;
   std::size_t i = 0;
   for (json::Value s : p.get("slots").items()) {

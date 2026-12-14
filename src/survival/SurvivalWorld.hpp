@@ -9,6 +9,7 @@
 #include <memory>
 #include <string>
 #include <unordered_map>
+#include <map>
 #include <vector>
 
 #include "core/assembly/Scene.hpp"
@@ -204,6 +205,11 @@ class SurvivalWorld {
   void cancelDraw() { player_.draw = -1; }
   int ammoSlot() const;                                // the pack slot of the best ammo for what's in hand; -1: none
   const std::vector<Projectile>& projectiles() const { return projectiles_; }
+  // Spent shots lying whole: aim at one (nearest along the ray, within maxT) and pick it up.
+  std::uint32_t raycastProjectile(DVec3 eye, DVec3 dir, double maxT, double& t) const;
+  Result pickUp(std::uint32_t projectile);
+  // Arrows, darts and javelins stuck in an animal: you get them back when you butcher it.
+  int lodgedIn(std::uint32_t creature) const;
   static constexpr float kGravity = 9.8f;
   static constexpr float kPickupRange = 1.6f;          // metres: walk this close to a spent arrow to pick it up
   static constexpr float kLandedSeconds = 300;         // spent arrows lie this long
@@ -294,6 +300,7 @@ class SurvivalWorld {
   std::vector<life::HitEvent> hits_;
   std::vector<life::Notice> notices_;
   std::vector<Projectile> projectiles_;
+  std::unordered_map<std::uint32_t, std::map<ItemIndex, int>> lodged_;  // by creature
   std::uint32_t nextProjectile_ = 1;
   void updateProjectiles(float dt);
   float habitatRefresh_ = 0;

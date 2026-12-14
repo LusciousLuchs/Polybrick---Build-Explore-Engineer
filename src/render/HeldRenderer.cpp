@@ -85,6 +85,8 @@ std::string HeldRenderer::modelFor(const survival::ItemDef& d) const {
   if (d.isTool && has(d.tool.kind)) return d.tool.kind;
   if (d.isAmmo) {
     if (d.ammo.kind == "arrow" && has("arrow")) return "arrow";
+    if (d.ammo.kind == "dart" && has("dart")) return "dart";
+    if (d.ammo.kind == "javelin" && has("javelin")) return "javelin";
     if (d.ammo.kind == "shot" && has("stone")) return "stone";
   }
   return "item";

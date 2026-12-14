@@ -21,7 +21,8 @@ inline constexpr ItemIndex kNoItem = 0xFFFF;
 inline constexpr StationIndex kHand = 0xFFFF;  // "made by hand": no station
 
 struct ToolInfo {
-  // Tools: axe, pick, shovel, knife, hammer. Weapons: spear, club, mace, sword, war_axe (melee); bow, sling (ranged).
+  // Tools: axe, pick, shovel, knife, hammer. Weapons: spear, club, mace, sword, war_axe (melee); bow, sling,
+  // slingshot, atlatl (ranged); javelin (thrown: the item is its own ammo, and stacks).
   std::string kind;
   int tier = 0;            // 0 stone or wood, 1 copper, 2 bronze
   float speed = 1;
@@ -30,7 +31,7 @@ struct ToolInfo {
   float damage = 0, reach = 0, swing = 0, stagger = -1, sweep = -1, charge = 0, stamina = 0;
   std::string type;        // damage type id ("cut", "blunt", "pierce")
   // Ranged weapons: what they shoot and how hard.
-  std::string ammo;        // ammo kind: "arrow", "shot"
+  std::string ammo;        // ammo kind: "arrow", "shot", "dart", "javelin"
   float draw = 0;          // seconds to full draw
   float launch = 0;        // metres per second at full draw
   float power = 0;         // multiplies the ammo's damage

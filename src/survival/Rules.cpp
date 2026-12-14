@@ -372,6 +372,8 @@ WeaponStats Rules::weapon(ItemIndex item) const {
       {"club", 9, 2.8f, 0.8f, DT::Blunt, 0.6f, 0, 1, 4},       {"mace", 13, 2.8f, 0.85f, DT::Blunt, 0.9f, 0, 1, 5},
       {"sword", 12, 3.0f, 0.5f, DT::Cut, 0, 0.5f, 1, 3},       {"war_axe", 17, 3.2f, 0.95f, DT::Cut, 0.3f, 0.35f, 1, 6},
       {"bow", 3, 2.4f, 0.6f, DT::Blunt, 0, 0, 1, 2},           {"sling", 2, 2.4f, 0.55f, DT::Blunt, 0, 0, 1, 2},
+      {"javelin", 9, 3.0f, 0.65f, DT::Pierce, 0, 0, 1.3f, 3},  {"atlatl", 3, 2.4f, 0.6f, DT::Blunt, 0, 0, 1, 2},
+      {"slingshot", 2, 2.4f, 0.5f, DT::Blunt, 0, 0, 1, 2},
   };
   for (const Kind& k : kinds)
     if (t.kind == k.kind) {

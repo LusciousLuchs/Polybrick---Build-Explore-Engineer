@@ -9,7 +9,7 @@ Writes art/weapons/weapons.blend (every model laid out in a row), and for the ga
 
 Each model is a list of boxes in millimetres, built in game axes: x the edge side (an axe's blade, a pick's point),
 y along the handle (up, towards the head), z across. A bow shoots along +z. The origin is where the hand grips, so the game can put it in a hand.
-Arrows and stones point along +Y; the game turns them to their flight. Boxes marked studded carry small studs on
+Arrows, darts, javelins and stones point along +Y; the game turns them to their flight. Boxes marked studded carry small studs on
 their tops, the brick look at hand size.
 
 Colour groups: "grip" (dark wood and leather), "head" (the game tints it with the item's colour: copper, bronze,
@@ -124,6 +124,33 @@ def arrow():
             B(-15, 15, -345, -255, -1, 1, "fletch"), B(-1, 1, -345, -255, -15, 15, "fletch")]
 
 
+def javelin():
+    """A light throwing spear, gripped near its balance point."""
+    return [B(-8, 8, -620, 640, -8, 8, "shaft"), B(-13, 13, -70, 70, -13, 13, "grip", True),
+            B(-16, 16, 640, 700, -4, 4), B(-9, 9, 700, 745, -4, 4), B(-4, 4, 745, 765, -3, 3),
+            B(-12, 12, -620, -560, -1, 1, "fletch")]
+
+
+def atlatl():
+    """A spear-thrower: a flat board with a hook at the far end for the dart's butt."""
+    return grip(-60, 60, 26) + [B(-10, 10, 60, 480, -16, 16, "shaft"), B(-12, 12, 480, 500, -16, 30, studs=True),
+                                 B(-6, 6, 470, 490, 30, 44), B(-14, 14, -76, -60, -14, 14)]
+
+
+def dart():
+    """An atlatl dart: a long, thin arrow."""
+    return [B(-5, 5, -620, 620, -5, 5, "shaft"), B(-13, 13, 620, 668, -3, 3), B(-6, 6, 668, 692, -3, 3),
+            B(-18, 18, -615, -490, -1, 1, "fletch"), B(-1, 1, -615, -490, -18, 18, "fletch")]
+
+
+def slingshot():
+    """A forked stick and a hide band between the prongs."""
+    fork = [B(-50, -30, 70, 100, -10, 10, "shaft"), B(-62, -42, 100, 190, -10, 10, "shaft", True)]
+    return grip(-80, 70, 24) + fork + [(-x1, -x0, y0, y1, z0, z1, g, s) for (x0, x1, y0, y1, z0, z1, g, s) in fork] + [
+        B(-30, 30, 70, 100, -10, 10, "shaft"), B(-56, -48, 170, 182, -48, -10, "string"),
+        B(48, 56, 170, 182, -48, -10, "string"), B(-56, 56, 168, 184, -60, -48, "head")]
+
+
 def stone():
     return [B(-20, 20, -16, 16, -20, 20, studs=True), B(-14, 14, -22, 22, -14, 14), B(-24, 24, -10, 10, -14, 14),
             B(-14, 14, -10, 10, -24, 24)]
@@ -136,7 +163,8 @@ def item():
 
 MODELS_DEF = {"knife": knife, "sword": sword, "axe": axe, "war_axe": war_axe, "pick": pick, "hammer": hammer,
               "shovel": shovel, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
-              "arrow": arrow, "stone": stone, "item": item}
+              "javelin": javelin, "atlatl": atlatl, "slingshot": slingshot,
+              "arrow": arrow, "dart": dart, "stone": stone, "item": item}
 
 
 # ---------------------------------------------------------------- meshing
