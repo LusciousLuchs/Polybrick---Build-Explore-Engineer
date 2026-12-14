@@ -77,6 +77,11 @@ std::string fmtSeconds(float s) {
   return buf;
 }
 
+std::string lowerName(std::string s) {
+  for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
+  return s;
+}
+
 }  // namespace
 
 // ---- Ground: terrain plus stations ------------------------------------------------------------------------------------
@@ -254,6 +259,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     e.working = act.working || !player_.handQueue.empty();
     e.swimming = act.swimming;
     updateNeeds(player_.needs, info_.difficulty, e, dt);
+    fadeFatigue(player_.fatigue, info_.difficulty, dt);
     if (!player_.needs.alive()) player_.dead = true;
   }
 
@@ -397,6 +403,7 @@ Result SurvivalWorld::canHarvest(std::uint64_t id, float* seconds) const {
     s /= rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed * 1.25f;  // a blade helps cut plants
   }
   if (player_.needs.stamina < 5) s *= 1.5f;  // tired
+  s /= dietState(player_.needs).work;        // short of protein
   if (seconds) *seconds = s;
   return Result::yes(d.name + " (" + fmtSeconds(s) + ")");
 }
@@ -504,6 +511,7 @@ Result SurvivalWorld::canDig(CellPos c, float* seconds) const {
     s = mi.hardness * 0.4f / rules_.item(player_.inv.slots[std::size_t(slot)].item).tool.speed;
   }
   if (player_.needs.stamina < 5) s *= 1.5f;
+  s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
   return Result::yes(std::string(mi.name) + " (" + fmtSeconds(s) + ")");
 }
@@ -805,23 +813,44 @@ Result SurvivalWorld::cancel(std::uint32_t owner, std::size_t index) {
 
 // ---- Eating and drinking ----------------------------------------------------------------------------------------------
 
+float SurvivalWorld::variety(ItemIndex item) const {
+  if (item == kNoItem) return 1;
+  const auto it = player_.fatigue.find(rules_.item(item).id);
+  return varietyFactor(it == player_.fatigue.end() ? 0.0f : it->second, info_.difficulty);
+}
+
 Result SurvivalWorld::consume(int slot) {
   if (player_.dead || slot < 0 || slot >= Inventory::kSlots) return Result::no("");
   ItemStack& s = player_.inv.slots[std::size_t(slot)];
   if (s.empty() || !rules_.item(s.item).isFood) return Result::no("You can't eat that");
   const ItemDef& d = rules_.item(s.item);
   Needs& n = player_.needs;
-  if (n.hunger >= 99.5f && d.food.hunger > 0 && d.food.thirst <= 0) return Result::no("You're full");
-  n.hunger = std::min(100.0f, n.hunger + d.food.hunger);
+  // Full: only if it would add nothing you're short of.
+  bool wanted = d.food.thirst > 0 && n.thirst < 99.5f;
+  for (int i = 0; i < kNutrients; ++i) wanted |= d.food.nutrients[std::size_t(i)] > 0 && n.diet[std::size_t(i)] < 95;
+  if (n.hunger >= 99.5f && d.food.hunger > 0 && !wanted) return Result::no("You're full");
+  // The same food again and again fills you less: water still quenches, and bad food is still bad.
+  const float v = d.food.nourishes() || d.food.hunger > 0 ? variety(s.item) : 1.0f;
+  const DietState before = dietState(n);
+  n.hunger = std::min(100.0f, n.hunger + d.food.hunger * v);
   n.thirst = std::min(100.0f, n.thirst + d.food.thirst);
+  for (int i = 0; i < kNutrients; ++i)
+    n.diet[std::size_t(i)] = std::min(100.0f, n.diet[std::size_t(i)] + d.food.nutrients[std::size_t(i)] * v);
   // Bad food makes you ill, but never kills you outright.
-  n.health = d.food.health < 0 ? std::max(1.0f, n.health + d.food.health) : std::min(100.0f, n.health + d.food.health);
+  n.health = d.food.health < 0 ? std::max(1.0f, n.health + d.food.health) : std::min(100.0f, n.health + d.food.health * v);
+  if (d.food.nourishes() || d.food.hunger > 0) addMeal(player_.fatigue, d.id, d.food.hunger, info_.difficulty);
   const ItemIndex ret = d.returns;
-  const std::string name = d.name;
+  const std::string name = lowerName(d.name);
   const bool ill = d.food.health < 0;
   if (--s.count <= 0) s = {};
   if (ret != kNoItem && player_.inv.add(ret, 1) > 0) player_.handOutput.items[ret] += 1;
-  return Result::yes("Ate " + name + (ill ? ". You feel queasy." : ""));
+  std::string msg = (d.food.hunger > 0 || d.food.nourishes() ? "Ate " : "Drank ") + name;
+  if (v <= 0.45f) msg += ". You're sick of " + name + ": it barely fills you. Eat something else for a while";
+  else if (v < 0.99f) msg += " (" + std::to_string(int(std::lround(v * 100))) + "%: you've had a lot of it lately)";
+  if (ill) msg += ". You feel queasy";
+  const DietState after = dietState(n);
+  if (after.wellFed && !before.wellFed) msg += ". You're well fed";
+  return Result::yes(msg);
 }
 
 Result SurvivalWorld::drinkWater() {
@@ -914,13 +943,6 @@ Result SurvivalWorld::dismantle(PartId id) {
 
 // ---- Wildlife ---------------------------------------------------------------------------------------------------------
 
-namespace {
-std::string lowerName(std::string s) {
-  for (char& c : s) c = char(std::tolower(static_cast<unsigned char>(c)));
-  return s;
-}
-}  // namespace
-
 const std::vector<Feature>& SurvivalWorld::WorldHabitat::features(std::int64_t cx, std::int64_t cz) const {
   const std::uint64_t key = world::chunkKey(cx, cz);
   auto it = features_.find(key);
@@ -1006,6 +1028,7 @@ Result SurvivalWorld::strike(std::uint32_t id, DVec3 eye, DVec3 dir) {
   const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
   float dmg = w.damage;
   if (player_.needs.stamina < 5) dmg *= 0.6f;  // tired
+  dmg *= dietState(player_.needs).strike;      // short of protein
   // A sleeping or resting animal doesn't see it coming.
   if (c.mode == life::Mode::Sleep || c.mode == life::Mode::Rest) dmg *= 2;
   std::uint32_t got = 0;

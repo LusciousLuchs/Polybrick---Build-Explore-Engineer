@@ -9,6 +9,7 @@
 
 #include "core/parts/PartLibrary.hpp"
 #include "life/Species.hpp"
+#include "survival/Needs.hpp"
 #include "world/WorldGen.hpp"
 
 namespace pb::survival {
@@ -38,6 +39,8 @@ struct WeaponStats {
 
 struct FoodInfo {
   float hunger = 0, thirst = 0, health = 0;
+  NutrientSet nutrients{};  // what it adds to each food group
+  bool nourishes() const { return nutrients[0] + nutrients[1] + nutrients[2] + nutrients[3] > 0; }
 };
 
 struct ItemDef {

@@ -9,7 +9,7 @@
       "density": {"temperate_forest": 3.0, "grasslands": 0.35, "swamp": 1.2, "tropical_coast": 0.2},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 6,
                   "drops": [{"item": "pb:log", "min": 3, "max": 5}, {"item": "pb:stick", "min": 1, "max": 3},
-                            {"item": "pb:leaves", "min": 2, "max": 4}]}
+                            {"item": "pb:leaves", "min": 2, "max": 4}, {"item": "pb:nuts", "min": 1, "max": 3}]}
     },
     {
       "id": "tree_conifer", "name": "Conifer",
@@ -19,7 +19,7 @@
       "density": {"taiga": 3.5, "mountains": 0.9, "tundra": 0.15, "temperate_forest": 0.8},
       "harvest": {"tool": "axe", "tier": 0, "seconds": 10, "regrowDays": 8,
                   "drops": [{"item": "pb:log", "min": 3, "max": 6}, {"item": "pb:stick", "min": 1, "max": 2},
-                            {"item": "pb:resin", "min": 0, "max": 2}]}
+                            {"item": "pb:resin", "min": 0, "max": 2}, {"item": "pb:nuts", "min": 0, "max": 2}]}
     },
     {
       "id": "tree_jungle", "name": "Jungle tree",
@@ -74,7 +74,7 @@
       "density": {"grasslands": 1.0, "temperate_forest": 1.5, "savannah": 0.6, "jungle": 3.0, "swamp": 1.0,
                   "tropical_coast": 0.6, "taiga": 0.6, "mountains": 0.3},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 2,
-                  "drops": [{"item": "pb:fiber", "min": 1, "max": 3}, {"item": "pb:stick", "min": 1, "max": 2}]}
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 3}, {"item": "pb:stick", "min": 1, "max": 2}, {"item": "pb:wild_greens", "min": 0, "max": 2}]}
     },
     {
       "id": "grass_tuft", "name": "Tall grass",
@@ -83,7 +83,7 @@
       "density": {"grasslands": 6.0, "savannah": 5.0, "temperate_forest": 1.0, "tundra": 1.0, "swamp": 2.0,
                   "tropical_coast": 1.0, "mountains": 0.5, "taiga": 0.5},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 1,
-                  "drops": [{"item": "pb:fiber", "min": 1, "max": 2}]}
+                  "drops": [{"item": "pb:fiber", "min": 1, "max": 2}, {"item": "pb:wild_grain", "min": 0, "max": 2}]}
     },
     {
       "id": "reeds", "name": "Reeds",
@@ -91,7 +91,7 @@
       "scaleMin": 0.8, "scaleMax": 1.2, "radius": 0, "height": 1.4, "onWater": true,
       "density": {"swamp": 5.0, "tropical_coast": 0.5, "grasslands": 0.2},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 2,
-                  "drops": [{"item": "pb:fiber", "min": 2, "max": 3}]}
+                  "drops": [{"item": "pb:fiber", "min": 2, "max": 3}, {"item": "pb:reed_root", "min": 0, "max": 2}]}
     },
     {
       "id": "cactus", "name": "Cactus",
@@ -108,7 +108,7 @@
       "density": {"temperate_forest": 1.2, "taiga": 1.0, "jungle": 0.8, "grasslands": 0.3, "savannah": 0.3,
                   "swamp": 0.5, "tropical_coast": 0.6, "mountains": 0.2},
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1, "regrowDays": 2,
-                  "drops": [{"item": "pb:stick", "min": 2, "max": 4}]}
+                  "drops": [{"item": "pb:stick", "min": 2, "max": 4}, {"item": "pb:mushroom", "min": 0, "max": 1}]}
     },
     {
       "id": "loose_stones", "name": "Loose stones",

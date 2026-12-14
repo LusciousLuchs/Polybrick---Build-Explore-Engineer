@@ -4,6 +4,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 #include "TestMain.hpp"
 #include "editor/Placer.hpp"
@@ -156,6 +157,137 @@ static void testNeeds() {
   s.thirst = 0;
   for (int i = 0; i < 60 * 30 && s.alive(); ++i) updateNeeds(s, Difficulty::Normal, mild, 1.0f);
   CHECK(!s.alive());
+}
+
+static void testNutrition() {
+  // Every food that fills you feeds at least one food group; water only quenches.
+  NutrientSet sources{};
+  for (const auto& d : g_rules.items()) {
+    if (!d.isFood) continue;
+    if (d.food.hunger > 0) {
+      if (!d.food.nourishes()) std::printf("%s fills you but feeds no food group\n", d.id.c_str());
+      CHECK(d.food.nourishes());
+    }
+    for (int i = 0; i < kNutrients; ++i)
+      if (d.food.nutrients[std::size_t(i)] >= 5) sources[std::size_t(i)] += 1;
+  }
+  // Every group has several real sources, so no one food is the answer.
+  for (int i = 0; i < kNutrients; ++i) {
+    if (sources[std::size_t(i)] < 3) std::printf("only %d foods give %s\n", int(sources[std::size_t(i)]), nutrientId(Nutrient(i)));
+    CHECK(sources[std::size_t(i)] >= 3);
+  }
+  // No single raw food covers all four groups.
+  for (const auto& d : g_rules.items()) {
+    if (!d.isFood) continue;
+    int groups = 0;
+    for (float v : d.food.nutrients) groups += v >= 5 ? 1 : 0;
+    CHECK(groups < 4);
+  }
+  // The new dishes are cooked at a campfire.
+  for (const char* id : {"bake_flatbread", "roast_roots", "cook_meat_stew", "cook_root_stew"}) {
+    CHECK(proc(id) < g_rules.processes().size());
+    if (proc(id) < g_rules.processes().size()) CHECK(g_rules.station(g_rules.process(proc(id)).station).id == "pb:campfire");
+  }
+  // Names round-trip.
+  for (int i = 0; i < kNutrients; ++i) {
+    Nutrient n{};
+    CHECK(nutrientFromId(nutrientId(Nutrient(i)), n) && n == Nutrient(i));
+    CHECK(std::string(nutrientName(Nutrient(i))).size() > 2 && std::string(dietLowTag(Nutrient(i))).size() > 2);
+  }
+  Nutrient bad{};
+  CHECK(!nutrientFromId("vitamins", bad));
+
+  // The diet runs down slowly; harder settings drain it faster.
+  Exposure mild;
+  mild.airC = 18;
+  Needs r, nm, dm;
+  for (int i = 0; i < 60 * 20; ++i) {
+    updateNeeds(r, Difficulty::Relaxed, mild, 1.0f);
+    updateNeeds(nm, Difficulty::Normal, mild, 1.0f);
+    updateNeeds(dm, Difficulty::Demanding, mild, 1.0f);
+  }
+  CHECK(r[Nutrient::Protein] > nm[Nutrient::Protein] && nm[Nutrient::Protein] > dm[Nutrient::Protein]);
+  CHECK(nm[Nutrient::Starch] < 70 && nm[Nutrient::Starch] > 40);
+  // Work burns it faster.
+  Needs idle, busy;
+  Exposure working = mild;
+  working.working = true;
+  for (int i = 0; i < 600; ++i) {
+    updateNeeds(idle, Difficulty::Normal, mild, 1.0f);
+    updateNeeds(busy, Difficulty::Normal, working, 1.0f);
+  }
+  CHECK(busy[Nutrient::Fat] < idle[Nutrient::Fat]);
+
+  // Well fed: everything at or above half.
+  Needs fed;
+  fed.diet = {80, 80, 80, 80};
+  DietState ds = dietState(fed);
+  CHECK(ds.wellFed && ds.lowCount() == 0 && ds.regen > 1 && ds.stamina > 1 && ds.hunger < 1);
+  CHECK(ds.strike == 1 && ds.work == 1 && ds.cold == 1);
+  // Each low group has its own cost.
+  auto lowOnly = [](Nutrient n) {
+    Needs x;
+    x.diet = {60, 60, 60, 60};
+    x[n] = 10;
+    return dietState(x);
+  };
+  ds = lowOnly(Nutrient::Protein);
+  CHECK(!ds.wellFed && ds.lowCount() == 1 && ds.low[0] && ds.strike < 1 && ds.work < 1 && ds.stamina == 1);
+  ds = lowOnly(Nutrient::Starch);
+  CHECK(ds.stamina < 1 && ds.strike == 1);
+  ds = lowOnly(Nutrient::Produce);
+  CHECK(ds.regen == 0);
+  ds = lowOnly(Nutrient::Fat);
+  CHECK(ds.cold > 1);
+
+  // A well-fed player heals; one living on meat alone doesn't (no fruit and greens), and an empty group hurts.
+  Needs good, meatOnly, empty;
+  good.health = meatOnly.health = 60;
+  good.diet = {90, 90, 90, 90};
+  meatOnly.diet = {90, 30, 10, 60};
+  empty.diet = {90, 90, 0, 90};
+  for (int i = 0; i < 120; ++i) {
+    updateNeeds(good, Difficulty::Normal, mild, 1.0f);
+    updateNeeds(meatOnly, Difficulty::Normal, mild, 1.0f);
+    updateNeeds(empty, Difficulty::Normal, mild, 1.0f);
+  }
+  CHECK(good.health > 60);
+  CHECK(meatOnly.health == 60);
+  CHECK(empty.health < 100);
+  // Relaxed: an empty group stops you healing but never hurts.
+  Needs relaxed;
+  relaxed.diet = {0, 0, 0, 0};
+  for (int i = 0; i < 600; ++i) updateNeeds(relaxed, Difficulty::Relaxed, mild, 1.0f);
+  CHECK(relaxed.health == 100);
+  // Low fat: you chill faster.
+  Needs warmFat, coldFat;
+  coldFat.diet = {60, 60, 60, 5};
+  warmFat.diet = {60, 60, 60, 60};
+  Exposure chilly;
+  chilly.airC = 0;
+  for (int i = 0; i < 60; ++i) {
+    updateNeeds(warmFat, Difficulty::Normal, chilly, 1.0f);
+    updateNeeds(coldFat, Difficulty::Normal, chilly, 1.0f);
+  }
+  CHECK(coldFat.warmth < warmFat.warmth);
+
+  // Variety: each repeat fills less, down to a floor; harder settings tire of food faster.
+  CHECK(varietyFactor(0, Difficulty::Normal) == 1.0f);
+  CHECK(varietyFactor(1, Difficulty::Normal) < 1.0f && varietyFactor(2, Difficulty::Normal) < varietyFactor(1, Difficulty::Normal));
+  CHECK(varietyFactor(100, Difficulty::Normal) == 0.25f);
+  CHECK(varietyFactor(2, Difficulty::Relaxed) > varietyFactor(2, Difficulty::Demanding));
+  CHECK(mealWeight(2) < mealWeight(32));
+  // Fatigue fades away.
+  FoodFatigue f{{"pb:berries", 2.0f}, {"pb:nuts", 0.2f}};
+  fadeFatigue(f, Difficulty::Normal, 60 * 5);
+  CHECK(f.count("pb:nuts") == 0 && f.count("pb:berries") == 1 && f["pb:berries"] < 2.0f);
+  fadeFatigue(f, Difficulty::Normal, 60 * 60);
+  CHECK(f.empty());
+  // However much you binge, it's back to normal within the hour.
+  for (int i = 0; i < 40; ++i) addMeal(f, "pb:cooked_meat", 32, Difficulty::Normal);
+  CHECK(varietyFactor(f["pb:cooked_meat"], Difficulty::Normal) == 0.25f);
+  fadeFatigue(f, Difficulty::Normal, 60 * 60);
+  CHECK(f.empty());
 }
 
 static void testPlayThrough() {
@@ -426,6 +558,61 @@ static void testPlayThrough() {
   CHECK(!pl.dead && pl.needs.health == 100);
   CHECK(pl.inv.count(item("pb:log")) == logs);  // Normal keeps your pack
 
+  // ---- Eating the same food again fills less; a varied diet keeps you well ----
+  {
+    pl.inv.add(item("pb:cooked_meat"), 6);
+    pl.fatigue.clear();
+    std::vector<float> gains;
+    for (int i = 0; i < 5; ++i) {
+      pl.needs.hunger = 10;
+      const Result r = w.consume(slotOf(w, item("pb:cooked_meat")));
+      CHECK(r.ok);
+      gains.push_back(pl.needs.hunger - 10);
+      if (i == 4) CHECK(r.message.find("sick of") != std::string::npos || r.message.find("%") != std::string::npos);
+    }
+    CHECK(gains[0] == 32);
+    for (std::size_t i = 1; i < gains.size(); ++i) CHECK(gains[i] <= gains[i - 1]);
+    CHECK(gains[1] < gains[0] && gains[2] < gains[1] && gains[4] >= 32 * 0.25f - 0.01f);
+    CHECK(w.variety(item("pb:cooked_meat")) < 0.5f);
+    // Something else is still a full meal.
+    pl.inv.add(item("pb:flatbread"), 1);
+    CHECK(w.variety(item("pb:flatbread")) == 1.0f);
+    pl.needs.hunger = 10;
+    CHECK(w.consume(slotOf(w, item("pb:flatbread"))).ok);
+    CHECK(pl.needs.hunger == 28);
+    // Full of food, but short of greens: you can still eat them.
+    pl.inv.add(item("pb:wild_greens"), 1);
+    pl.needs.hunger = 100;
+    pl.needs[Nutrient::Produce] = 20;
+    CHECK(w.consume(slotOf(w, item("pb:wild_greens"))).ok);
+    CHECK(pl.needs[Nutrient::Produce] == 32);
+    pl.inv.add(item("pb:berries"), 1);
+    pl.needs[Nutrient::Produce] = 100;
+    pl.needs[Nutrient::Starch] = 100;
+    pl.needs.thirst = 100;
+    CHECK(!w.consume(slotOf(w, item("pb:berries"))).ok);  // nothing it gives is wanted: full
+    // A stew feeds every group and gives the pot back.
+    pl.inv.add(item("pb:meat_stew"), 1);
+    const int pots = pl.inv.count(item("pb:fired_pot"));
+    pl.needs.hunger = 20;
+    pl.needs.diet = {20, 20, 20, 20};
+    CHECK(w.consume(slotOf(w, item("pb:meat_stew"))).ok);
+    for (float v : pl.needs.diet) CHECK(v > 20);
+    CHECK(pl.inv.count(item("pb:fired_pot")) == pots + 1);
+    // The fatigue fades with time.
+    const float tired = w.variety(item("pb:cooked_meat"));
+    runFor(w, 60 * 20);
+    CHECK(!pl.dead && w.variety(item("pb:cooked_meat")) > tired);
+    // Weak from too little protein: blows and work are slower.
+    pl.needs = Needs{};
+    pl.needs[Nutrient::Protein] = 5;
+    CHECK(dietState(pl.needs).work < 1);
+    pl.needs = Needs{};
+    // Something to save: a little fatigue and a lean diet.
+    pl.fatigue["pb:berries"] = 1.5f;
+    pl.needs.diet = {41, 32, 23, 14};
+  }
+
   // ---- Save and load ----
   // Something built, so the build file has content.
   {
@@ -477,6 +664,8 @@ static void testPlayThrough() {
     CHECK(w2.player().inv.slots[std::size_t(i)].count == pl.inv.slots[std::size_t(i)].count);
   }
   CHECK(w2.player().inv.parts == pl.inv.parts);
+  for (int i = 0; i < kNutrients; ++i) CHECK(std::abs(w2.player().needs.diet[std::size_t(i)] - pl.needs.diet[std::size_t(i)]) < 1e-3f);
+  CHECK(w2.player().fatigue.count("pb:berries") == 1 && std::abs(w2.player().fatigue.at("pb:berries") - pl.fatigue.at("pb:berries")) < 1e-3f);
   CHECK(w2.scene().partCount() == 1);
   CHECK(w2.scene().stateHash() == w.scene().stateHash());
   CHECK(std::abs(w2.player().pos.x - pl.pos.x) < 1e-9);
@@ -769,6 +958,7 @@ int main() {
   testRules();
   testInventory();
   testNeeds();
+  testNutrition();
   testPlayThrough();
   testDemandingDeath();
   testWildlife();

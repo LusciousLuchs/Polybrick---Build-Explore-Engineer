@@ -3,6 +3,7 @@
 //   terrain.json  dug and placed terrain cells
 //   build.pbb     the player's constructions (a blueprint)
 // Files are written to a temporary name and renamed, so a crash mid-save leaves the last good save.
+#include <algorithm>
 #include <cmath>
 #include <filesystem>
 #include <fstream>
@@ -154,8 +155,13 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
       .key("hunger").value(double(player_.needs.hunger))
       .key("thirst").value(double(player_.needs.thirst))
       .key("stamina").value(double(player_.needs.stamina))
-      .key("warmth").value(double(player_.needs.warmth))
-      .endObject()
+      .key("warmth").value(double(player_.needs.warmth));
+  w.key("diet").beginObject();
+  for (int i = 0; i < kNutrients; ++i) w.key(nutrientId(Nutrient(i))).value(double(player_.needs.diet[std::size_t(i)]));
+  w.endObject().endObject();
+  w.key("fatigue").beginObject();
+  for (auto& [food, f] : player_.fatigue) w.key(food).value(double(f));
+  w.endObject()
       .key("dead").value(player_.dead)
       .newline().key("slots").beginArray();
   for (const ItemStack& s : player_.inv.slots) {
@@ -278,6 +284,12 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   player_.needs.thirst = float(nd.number("thirst", 100));
   player_.needs.stamina = float(nd.number("stamina", 100));
   player_.needs.warmth = float(nd.number("warmth", 100));
+  // Worlds from before 0.8.0 have no diet: start it comfortably fed.
+  const json::Value diet = nd.get("diet");
+  for (int i = 0; i < kNutrients; ++i)
+    player_.needs.diet[std::size_t(i)] = std::clamp(float(diet.number(nutrientId(Nutrient(i)), 70)), 0.0f, 100.0f);
+  const json::Value fat = p.get("fatigue");
+  for (const std::string& k : fat.keys()) player_.fatigue[k] = std::max(0.0f, float(fat.number(k.c_str(), 0)));
   player_.dead = p.get("dead").asBool(false);
   std::string warnings;
   std::size_t i = 0;

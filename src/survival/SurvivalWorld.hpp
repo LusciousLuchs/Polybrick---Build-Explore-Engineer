@@ -75,6 +75,7 @@ struct Player {
   float poison = 0;               // health still to lose to venom
   float swing = 0;                // seconds until you can strike again
   std::string killedBy;           // what killed you last ("a bear"), empty for hunger, cold, ...
+  FoodFatigue fatigue;            // recent meals by food: the same food again fills you less
 };
 
 // What the client reports about the player each frame.
@@ -165,6 +166,8 @@ class SurvivalWorld {
   bool stationWorking(const Station& s, std::string* why = nullptr) const;
 
   // ---- Eating and drinking ----
+  // How much the food in a slot would fill you now (1 = fully, down to 0.25 when you're tired of it).
+  float variety(ItemIndex item) const;
   Result consume(int slot);
   Result drinkWater();                                 // from water within reach
   Result fillPot(int slot);

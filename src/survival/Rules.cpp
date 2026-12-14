@@ -139,6 +139,13 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
       d.food.hunger = float(f.number("hunger", 0));
       d.food.thirst = float(f.number("thirst", 0));
       d.food.health = float(f.number("health", 0));
+      for (int n = 0; n < kNutrients; ++n) d.food.nutrients[std::size_t(n)] = float(f.number(nutrientId(Nutrient(n)), 0));
+      for (const std::string& k : f.keys())
+        if (Nutrient x; k != "hunger" && k != "thirst" && k != "health" && !nutrientFromId(k, x))
+        {
+          errors += path + ": item " + d.id + ": unknown food value '" + k + "'\n";
+          ok = false;
+        }
     }
     const std::string place = v.str("place");
     if (!place.empty()) {
