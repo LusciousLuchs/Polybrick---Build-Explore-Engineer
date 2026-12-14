@@ -8,7 +8,9 @@ construction and simulation core. It answers two specifications:
 - [SURVIVAL_SPEC.md](SURVIVAL_SPEC.md): the expanded survival mode (world generation, biomes, materials, manufacturing, wildlife,
   NPCs, energy).
 
-The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md).
+The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md). Seasons, food spoilage and preserving,
+farming, livestock, butchering, brewing, potions and villages are designed in [FARMING_PLAN.md](FARMING_PLAN.md), with
+their release order.
 
 **Status labels.** Every section says what exists. **Built** means it's in the repo with tests. **Planned** means it's design only.
 
@@ -23,7 +25,7 @@ The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md)
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
 | World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
-| Wildlife: 12 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
+| Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
 
@@ -559,7 +561,8 @@ The design this grows into:
 ## 13. Survival and game modes (planned, Phases 4 and 6)
 
 **Survival** (detail in SURVIVAL_SPEC) sits on sections 9–12: resources, specialised workstations, needs with difficulty
-presets, wildlife, NPCs, agriculture and energy.
+presets, wildlife, NPCs, agriculture and energy. The seasons, food, farming, husbandry and village design, and its
+releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

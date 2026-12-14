@@ -327,6 +327,7 @@ Domestic and farm animals:
 * Goats
 * Donkeys
 * Ducks
+* Llamas
 
 Wild animals:
 
@@ -347,6 +348,17 @@ Wild animals:
 * Fish
 * Sharks
 * Other marine animals
+
+Birds:
+
+* Pigeons
+* Seagulls
+* Wild chickens
+* Wild turkeys
+* Peacocks
+* Swans
+* Geese
+* Ducks
 
 Hostile creatures:
 
@@ -399,6 +411,44 @@ The world should also contain neutral and friendly NPCs, including:
 
 Players should be able to trade with settlements, accept contracts, establish relationships, and hire workers.
 
+### Villagers
+
+Villages should be home to NPC villagers with specific jobs, who trade with players. Jobs include:
+
+* Farming jobs:
+  * Shepherds
+  * Cattlemen
+  * Pig farmers
+  * Chicken farmers
+  * Farmers who grow crops
+* Masons
+* Smiths
+* Carpenters
+* Miners
+* Woodcutters
+* Clerics
+* Priests
+* Cooks
+* Innkeepers
+* Guards
+* Laborers
+* Layabouts: villagers who don't do anything and are useless
+
+### Villages
+
+Villages should come in a few varieties:
+
+* **Unprotected (unwalled):** just a collection of buildings.
+* **Walled with a wooden palisade:** bigger, and safer than the unprotected ones.
+* **Castle town:** the biggest settlement type, with a castle and noble NPCs.
+
+Villages should have biome variations so that they match their region, for example:
+
+* Nordic in the taiga
+* Middle Eastern in deserts
+* European in temperate biomes
+* Perhaps Roman in coastal regions
+
 Pirates should primarily inhabit coastal regions and oceans, providing a meaningful reason to develop maritime transportation and infrastructure.
 
 Hostile encounter frequency and difficulty should be configurable.
@@ -424,6 +474,50 @@ Early farming should rely on manual labor.
 Advanced farming should allow players to construct their own tractors, harvesting machines, irrigation systems, conveyor networks, and automated processing facilities.
 
 Agriculture should provide another meaningful application for player-built machinery.
+
+Animal husbandry and farming should be a major focus, developed in depth.
+
+### Seasons
+
+* The world should have seasons.
+* Most food can't be grown in winter.
+* Some foods can't grow in some seasons.
+
+### Crops
+
+* Fruit trees: apples, oranges, peaches, apricots, lemons, limes
+* Fruit bushes: strawberries, blueberries
+* Vegetables: carrots, potatoes, onions, cabbages
+* Grains: wheat, barley, rye, maize
+* Other plants: peanuts, soybeans, and beans in general
+
+### Food spoilage and storage
+
+* Food should spoil over time.
+* Cellars, and later iceboxes and (with sufficient technology) fridges, should slow down the decay of food.
+
+### Preserving meat
+
+* Salting meat preserves it.
+* Drying meat outside makes jerky.
+* Meat can be mixed with nuts and berries to make pemmican.
+
+### Butchering
+
+* Butchering should have a mini-game. A botched job gives less meat; a perfect job gives everything.
+* A meathook to hang the animal's carcass on.
+
+### Alcohol and potions
+
+* Players can make alcohol, such as wine, and brew it.
+* Players who brew alcohol can sell it to villagers for money.
+* Alcohol is the base for potion making.
+
+### Breeding, milking and dairy
+
+* Male and female animals, for breeding. This doesn't need to be in depth.
+* Female animals that give milk, such as cows, goats and sheep, can be milked.
+* Milk can be made into cheese.
 
 ## 11. Survival Mechanics
 
