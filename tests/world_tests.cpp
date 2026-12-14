@@ -1,4 +1,5 @@
 // Tests for world generation and terrain (src/world). Run from the repository root.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <set>
@@ -66,12 +67,15 @@ static void testDeterminism() {
 }
 
 static void testBiomesAndShape() {
-  // Across a few seeds, a 4 km world has land and sea, ocean at its edges, and a spread of biomes.
+  // Across a few seeds, a finite 4 km world (generator version 2) has land and sea, ocean at its edges, and a spread
+  // of biomes.
   std::set<int> seen;
   for (std::uint64_t seed : {1ull, 2ull, 3ull, 77ull}) {
     WorldSettings s;
     s.seed = seed;
+    s.generatorVersion = 2;
     WorldGen g(s, &g_features);
+    CHECK(!g.infinite() && g.halfCells() == std::int64_t(2000 / kCellM));
     const std::int64_t half = g.halfCells();
     int land = 0, total = 0, highest = -1000, lowest = 1000;
     for (std::int64_t z = -half; z <= half; z += 97)
@@ -103,6 +107,99 @@ static void testBiomesAndShape() {
   std::printf("%zu of %d biomes seen\n", seen.size(), kBiomeCount);
   CHECK(seen.size() >= 9);
   CHECK(seen.count(int(Biome::Ocean)) == 1);
+}
+
+// Infinite worlds (generator version 3, every new world): no ocean ring, broad warm and cold regions instead of
+// latitude, land a thousand km out as good as at the middle, and a start in whatever biome the seed gives.
+static void testInfinite() {
+  CHECK(kGeneratorVersion == 3);
+  std::set<int> seen;
+  int land = 0, total = 0, hot = 0, cold = 0;
+  for (std::uint64_t seed : {1ull, 2ull, 3ull, 77ull}) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features);
+    CHECK(g.infinite());
+    CHECK(g.halfCells() * kCellM > 1.9e6);  // the far border, 2000 km out
+    // A 24 km square, every 120 m.
+    int highest = -1000, lowest = 1000;
+    for (std::int64_t z = -40000; z <= 40000; z += 400)
+      for (std::int64_t x = -40000; x <= 40000; x += 400) {
+        const Column c = g.column(x, z);
+        seen.insert(int(c.biome));
+        ++total;
+        highest = std::max(highest, c.height);
+        lowest = std::min(lowest, c.height);
+        if (c.height <= 0) continue;
+        ++land;
+        const double t = g.baseTemperature((x + 0.5) * kCellM, (z + 0.5) * kCellM);
+        hot += t > 21;
+        cold += t < 0;
+      }
+    CHECK(highest > 150 && lowest < -50);
+    // Coldness comes out even from 0 to 1, like latitude did.
+    int q[4] = {};
+    for (int i = 0; i < 2000; ++i) {
+      const double c = g.coldness(i * 7919.0 - 5e6, i * 6271.0 + 3e6);
+      CHECK(c >= 0 && c <= 1);
+      ++q[std::min(3, int(c * 4))];
+    }
+    for (int k = 0; k < 4; ++k) CHECK(q[k] > 300 && q[k] < 700);
+    // The edge of the old world is just more world: no ring of ocean at 2 km, 8 km or 32 km.
+    int farLand = 0;
+    for (double km : {2.0, 8.0, 32.0})
+      for (int a = 0; a < 64; ++a) {
+        const double ang = a * 6.283185307179586 / 64;
+        farLand += g.column(std::int64_t(std::cos(ang) * km * 1000 / kCellM), std::int64_t(std::sin(ang) * km * 1000 / kCellM)).height > 0;
+      }
+    CHECK(farLand > 192 / 4);
+    // A thousand km out: land and sea, hills, features, the same as anywhere.
+    {
+      const std::int64_t far = std::int64_t(1.0e6 / kCellM);
+      int fl = 0, fh = -1000, fn = 0;
+      std::set<int> fb;
+      for (std::int64_t z = far; z < far + 20000; z += 400)
+        for (std::int64_t x = -far; x < -far + 20000; x += 400) {
+          const Column c = g.column(x, z);
+          fl += c.height > 0;
+          fh = std::max(fh, c.height);
+          fb.insert(int(c.biome));
+          ++fn;
+        }
+      std::vector<Feature> fs;
+      for (int i = 0; i < 40 && fs.empty(); ++i) g.features(floorDiv(-far, kChunkCells) + i * 7, floorDiv(far, kChunkCells) + i * 3, fs);
+      std::printf("  seed %llu, 1000 km out: land %.0f%%, highest %.1f m, %zu biomes, features %zu\n",
+                  (unsigned long long)seed, 100.0 * fl / fn, fh * kPlateM, fb.size(), fs.size());
+      CHECK(fl > fn / 5 && fl < fn && fh > 80 && fb.size() >= 4 && !fs.empty());
+    }
+  }
+  const double landFrac = double(land) / total;
+  std::printf("  infinite: land %.0f%%, of it %.0f%% hot and %.0f%% below freezing; %zu biomes\n", landFrac * 100,
+              100.0 * hot / land, 100.0 * cold / land, seen.size());
+  CHECK(landFrac > 0.4 && landFrac < 0.9);
+  CHECK(hot > land / 8 && hot < land / 2);
+  CHECK(cold > land / 10 && cold < land * 2 / 5);
+  CHECK(seen.size() >= 12);
+
+  // Spawn: dry, gentle land in any biome, different from seed to seed, the same for one seed.
+  std::set<int> spawnBiomes;
+  for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features), again(s, &g_features);
+    std::int64_t x, z, x2, z2;
+    g.findSpawn(x, z);
+    again.findSpawn(x2, z2);
+    CHECK(x == x2 && z == z2);
+    const Column c = g.column(x, z);
+    CHECK(c.height >= 12 && c.biome != Biome::Ocean);
+    for (int d = -3; d <= 3; d += 3)
+      for (int e = -3; e <= 3; e += 3) CHECK(std::abs(g.column(x + d, z + e).height - c.height) <= 2);
+    CHECK(std::llabs(x) * kCellM <= 12001 && std::llabs(z) * kCellM <= 12001);
+    spawnBiomes.insert(int(c.biome));
+  }
+  std::printf("  spawns over 30 seeds land in %zu biomes\n", spawnBiomes.size());
+  CHECK(spawnBiomes.size() >= 5);
 }
 
 static void testFeatures() {
@@ -496,6 +593,7 @@ int main() {
   testFeatureData();
   testDeterminism();
   testBiomesAndShape();
+  testInfinite();
   testFeatures();
   testTerrainCells();
   testTerrainAsGround();

@@ -69,8 +69,22 @@ class BrickRenderer {
   // A mesh with a colour per vertex (multiplied by `tint`).
   void drawBatch(const foundry::compat::Mesh& m, foundry::compat::Matrix t, float spec,
                  foundry::compat::Color tint = {255, 255, 255, 255});
-  // A terrain mesh (vertex colours; UVs count studs and plates) with the two-tile texture `tiles`: stud | plate side.
-  void drawTerrain(const foundry::compat::Mesh& m, const foundry::compat::Texture2D& tiles, float spec);
+  // A terrain mesh (vertex colours; UVs count studs and plates) with the two-tile texture `tiles`: stud | plate side,
+  // moved by `t` (a chunk's mesh is made relative to its corner).
+  void drawTerrain(const foundry::compat::Mesh& m, const foundry::compat::Texture2D& tiles, float spec,
+                   foundry::compat::Matrix t);
+
+  // A floating origin, for survival worlds thousands of km across: everything is drawn relative to this point (whole
+  // ticks, on the ground plane), so positions near the camera stay small and precise in floats. The camera, lamps and
+  // matrices handed in are already relative to it; parts and outlines (in ticks) are moved here. 0 in the editor.
+  void setOrigin(std::int64_t xTicks, std::int64_t zTicks) { origin_ = {xTicks, 0, zTicks}; }
+  IVec3 originTicks() const { return origin_; }
+  DVec3 originM() const { return toMeters(origin_); }
+  // A point in the world (metres) where the renderer draws it.
+  foundry::compat::Vector3 rel(DVec3 m) const {
+    const DVec3 o = originM();
+    return {float(m.x - o.x), float(m.y - o.y), float(m.z - o.z)};
+  }
 
   // Is any of this box (or sphere), in metres, inside the camera's view and within the view distance?
   bool inView(foundry::compat::Vector3 lo, foundry::compat::Vector3 hi) const;
@@ -117,6 +131,7 @@ class BrickRenderer {
   LitShader batch_, terrain_;
   float planes_[6][4] = {};  // the view volume: a x + b y + c z + d >= 0 inside
   foundry::compat::Vector3 camPos_{};
+  IVec3 origin_{};
   ViewSettings view_;
   std::size_t drawCalls_ = 0, triangles_ = 0;
   bool ready_ = false;

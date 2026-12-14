@@ -33,8 +33,6 @@ std::uint64_t seedFromText(const std::string& s) {
   return h % 1000000000000ull;
 }
 
-const char* kSizes[] = {"Small (2 km)", "Medium (4 km)", "Large (8 km)", "Huge (16 km)"};
-const int kSizeKm[] = {2, 4, 8, 16};
 
 }  // namespace
 
@@ -233,11 +231,7 @@ void MainMenu::drawNewWorld(Action& a) {
   ImGui::SetItemTooltip("How fast food goes off. Keep it cool to keep it longer: a cellar, or winter.\n"
                         "Off: food never spoils.");
   if (ImGui::CollapsingHeader("World")) {
-    int size = 1;
-    for (int i = 0; i < 4; ++i)
-      if (kSizeKm[i] == in.gen.sizeKm) size = i;
-    ImGui::Combo("Size", &size, kSizes, 4);
-    in.gen.sizeKm = kSizeKm[size];
+    ImGui::TextDisabled("The world goes on as far as you walk, made as you go: no two seeds are alike.");
     ImGui::SliderFloat("Land", &in.gen.landAmount, 0.1f, 0.9f, in.gen.landAmount < 0.35f ? "Islands" : in.gen.landAmount > 0.65f ? "Continents" : "Mixed");
     ImGui::SliderFloat("Hills", &in.gen.hills, 0.0f, 2.0f, in.gen.hills < 0.05f ? "Flat" : "%.1fx");
     if (ImGui::IsItemHovered())
@@ -292,10 +286,12 @@ void MainMenu::drawLoadWorld(Action& a) {
     const Entry& w = worlds_[std::size_t(i)];
     ImGui::PushID(i);
     const survival::Calendar cal = survival::calendarAt(w.time, w.info.dayMinutes * 60.0, w.info.seasonDays);
+    char size[24] = "infinite";
+    if (w.info.gen.generatorVersion < 3) std::snprintf(size, sizeof size, "%d km", w.info.gen.sizeKm);
     char line[256];
-    std::snprintf(line, sizeof line, "%s\n  Day %d of %s, year %d, %s, %d km, seed %llu   %s", w.info.name.c_str(),
+    std::snprintf(line, sizeof line, "%s\n  Day %d of %s, year %d, %s, %s, seed %llu   %s", w.info.name.c_str(),
                   cal.dayOfSeason, survival::seasonName(cal.season), cal.year,
-                  survival::difficultyName(w.info.difficulty), w.info.gen.sizeKm, (unsigned long long)w.info.gen.seed,
+                  survival::difficultyName(w.info.difficulty), size, (unsigned long long)w.info.gen.seed,
                   w.modified.c_str());
     if (ImGui::Selectable(line, false, ImGuiSelectableFlags_AllowDoubleClick | ImGuiSelectableFlags_AllowOverlap,
                           ImVec2(0, ImGui::GetTextLineHeight() * 2.2f)) &&

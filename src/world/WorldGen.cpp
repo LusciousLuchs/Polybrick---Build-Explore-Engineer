@@ -15,8 +15,14 @@ namespace {
 enum Salt : std::uint64_t {
   kContinent = 101, kHills = 202, kMountainMask = 303, kRidge = 404, kTemp = 505, kMoist = 606, kBadlands = 707,
   kVolcano = 808, kClay = 909, kDetail = 1010, kFeature = 1111, kFeatureJitter = 1212, kIslands = 1313,
-  kRelief = 1414, kHillDrop = 1515, kMountainDrop = 1616,
+  kRelief = 1414, kHillDrop = 1515, kMountainDrop = 1616, kClimate = 1717, kSpawn = 1818,
 };
+
+// Generator version 3 (infinite worlds): warm and cold regions come from noise this broad (metres), not from latitude,
+// and the land goes on to a border this far out (km), where cell keys (world/Terrain.hpp) run out.
+constexpr double kClimateScale = 7000;
+constexpr double kClimateSpread = 0.200;  // the standard deviation of a 3-octave fbm, measured
+constexpr double kBorderKm = 2000;
 
 // Real-world hills (generator version 2): drops of each layer this far apart (metres), and how high each family
 // stands at its tallest (metres, before the world's Hills or Mountains setting).
@@ -185,20 +191,45 @@ WorldGen::WorldGen(WorldSettings settings, const FeatureLibrary* features) : s_(
   s_.hills = std::clamp(s_.hills, 0.0f, 3.0f);
   std::uint32_t hb = 0;
   std::memcpy(&hb, &s_.hills, sizeof hb);
-  dropKey_ = noise::mix64(s_.seed ^ noise::mix64(std::uint64_t(hb) << 16 ^ std::uint64_t(s_.sizeKm)));
+  dropKey_ = noise::mix64(s_.seed ^ noise::mix64(std::uint64_t(hb) << 16 ^ std::uint64_t(s_.sizeKm) ^
+                                                 std::uint64_t(s_.generatorVersion) << 48));
 }
 
-std::int64_t WorldGen::halfCells() const { return std::int64_t(s_.sizeKm * 500.0 / kCellM); }
+bool WorldGen::infinite() const { return s_.generatorVersion >= 3; }
+
+std::int64_t WorldGen::halfCells() const {
+  return std::int64_t((infinite() ? kBorderKm * 1000.0 : s_.sizeKm * 500.0) / kCellM);
+}
+
+double WorldGen::coldness(double mx, double mz) const {
+  if (infinite()) {
+    // Broad regions kilometres across, as much land at each coldness as the old latitudes gave: the noise is mapped
+    // through its own distribution so it comes out even from 0 to 1.
+    const double n = noise::fbm(s_.seed, kClimate, mx / kClimateScale, mz / kClimateScale, 3);
+    return std::clamp(0.5 * std::erfc(-n / (kClimateSpread * 1.4142135623730951)), 0.0, 1.0);
+  }
+  return std::min(1.0, std::fabs(mz) / (s_.sizeKm * 500.0));
+}
+
+double WorldGen::baseTemperature(double mx, double mz) const {
+  const double c = coldness(mx, mz);
+  const double wobble = noise::fbm(s_.seed, kTemp, mx / 900.0, mz / 900.0, 3) * 7.0;
+  if (!infinite()) return 29.0 - 52.0 * std::pow(c, 1.25) + wobble;
+  // Infinite worlds: the same range, but the cold comes on steeply only in the coldest tenth or so, so about a quarter
+  // of the land is hot, two fifths mild, and a third taiga, tundra or ice.
+  return 30.0 - 52.0 * (0.6 * c + 0.4 * std::pow(c, 8)) + wobble;
+}
 
 double WorldGen::elevationM(double mx, double mz, double* continentOut, double* maskOut) const {
   const std::uint64_t seed = s_.seed;
-  const double half = s_.sizeKm * 500.0;
-  // Continents: large blobs of land; the world's edge sinks into ocean.
+  // Continents: large blobs of land; a finite world's edge sinks into ocean.
   double c = noise::fbm(seed, kContinent, mx / 1500.0, mz / 1500.0, 5, 0.55);
   c += (s_.landAmount - 0.5) * 0.5 + 0.10;
   c += noise::fbm(seed, kIslands, mx / 380.0, mz / 380.0, 3) * 0.12;  // islands and ragged coasts
-  const double edge = std::max(std::fabs(mx), std::fabs(mz)) / half;
-  c -= noise::smoothstep(0.62, 0.98, edge) * 1.3;
+  if (!infinite()) {
+    const double edge = std::max(std::fabs(mx), std::fabs(mz)) / (s_.sizeKm * 500.0);
+    c -= noise::smoothstep(0.62, 0.98, edge) * 1.3;
+  }
   const bool real = s_.generatorVersion >= 2 && features_ && !features_->topo().empty();
   double e;
   if (c < 0) {
@@ -239,9 +270,7 @@ double WorldGen::elevationM(double mx, double mz, double* continentOut, double* 
 
 namespace {
 // The climate a drop's centre will have, roughly (as column() works it out, before height): which family suits it.
-TopoFamily familyFor(std::uint64_t seed, double mx, double mz, double half, double relief) {
-  const double lat = std::min(1.0, std::fabs(mz) / half);
-  const double t = 29.0 - 52.0 * std::pow(lat, 1.25) + noise::fbm(seed, kTemp, mx / 900.0, mz / 900.0, 3) * 7.0;
+TopoFamily familyFor(std::uint64_t seed, double mx, double mz, double t, double relief) {
   const double m = noise::fbm(seed, kMoist, mx / 800.0, mz / 800.0, 4) * 0.5 + 0.5;
   if (t > 21 && m < 0.42) return relief > 0.3 ? TopoFamily::Canyon : TopoFamily::Rolling;  // desert, badlands
   if (t > 21 && m > 0.62) return relief > 0.5 ? TopoFamily::Karst : TopoFamily::Hills;     // jungle
@@ -299,7 +328,7 @@ TopoDrop WorldGen::hillDrop(std::int64_t i, std::int64_t j) const {
   return cachedDrop(features_, dropKey_, 0, i, j, [&] {
     const double mx = double(i) * kHillSpacing, mz = double(j) * kHillSpacing;
     const double relief = std::clamp(noise::fbm(s_.seed, kRelief, mx / 2400.0, mz / 2400.0, 3) * 0.75 + 0.5, 0.0, 1.0);
-    const TopoFamily f = familyFor(s_.seed, mx, mz, s_.sizeKm * 500.0, relief);
+    const TopoFamily f = familyFor(s_.seed, mx, mz, baseTemperature(mx, mz), relief);
     const TopoLibrary& lib = features_->topo();
     const std::vector<int>& pool = lib.family(f).empty() ? lib.family(TopoFamily::Hills) : lib.family(f);
     const double height = kFamilyHeight[int(f)] * (0.6 + 0.8 * relief) * s_.hills;
@@ -339,13 +368,12 @@ const TopoPatch* WorldGen::topoAt(double mx, double mz) const {
 Column WorldGen::column(std::int64_t x, std::int64_t z) const {
   const std::uint64_t seed = s_.seed;
   const double mx = (double(x) + 0.5) * kCellM, mz = (double(z) + 0.5) * kCellM;
-  const double half = s_.sizeKm * 500.0;
   double c = 0, mask = 0;
   double e = elevationM(mx, mz, &c, &mask);
 
-  // Climate. Latitude runs along Z: warm in the middle of the map, cold towards both ends.
-  const double lat = std::min(1.0, std::fabs(mz) / half);
-  double t = 29.0 - 52.0 * std::pow(lat, 1.25) + noise::fbm(seed, kTemp, mx / 900.0, mz / 900.0, 3) * 7.0;
+  // Climate. A finite world's latitude runs along Z: warm in the middle of the map, cold towards both ends. An
+  // infinite world has broad warm and cold regions instead.
+  double t = baseTemperature(mx, mz);
   t -= std::max(0.0, e) * 0.16;  // colder higher up (exaggerated so a mountain gets a snow cap)
   double m = noise::fbm(seed, kMoist, mx / 800.0, mz / 800.0, 4) * 0.5 + 0.5;
   m += 0.18 * (1.0 - noise::smoothstep(0.0, 0.25, c));  // wetter near the sea
@@ -459,7 +487,32 @@ void WorldGen::features(std::int64_t cx, std::int64_t cz, std::vector<Feature>& 
     }
 }
 
+bool WorldGen::goodSpawn(std::int64_t x, std::int64_t z, bool mildOnly) const {
+  const Column c = column(x, z);
+  if (c.biome == Biome::Ocean || c.height < 12) return false;  // dry land, above the beach
+  if (mildOnly && c.biome != Biome::Grasslands && c.biome != Biome::TemperateForest && c.biome != Biome::Savannah)
+    return false;
+  for (int d = -3; d <= 3; d += 3)
+    for (int e = -3; e <= 3; e += 3)
+      if (std::abs(column(x + d, z + e).height - c.height) > 2) return false;
+  return true;
+}
+
 void WorldGen::findSpawn(std::int64_t& x, std::int64_t& z) const {
+  if (infinite()) {
+    // Anywhere on dry, gentle land, in whatever biome the seed lands on: points scattered over a wide square until
+    // one is good (so every biome gets its share, not just coasts).
+    const double range = 12000.0 / kCellM;
+    for (std::int64_t i = 0; i < 4000; ++i) {
+      const std::uint64_t h = noise::hash(s_.seed, kSpawn, i, 0);
+      const std::int64_t cx = std::int64_t((noise::unit(h) * 2 - 1) * range);
+      const std::int64_t cz = std::int64_t((noise::unit(noise::mix64(h)) * 2 - 1) * range);
+      if (!goodSpawn(cx, cz, false)) continue;
+      x = cx;
+      z = cz;
+      return;
+    }
+  }
   // Walk a spiral out from the middle until we find mild, dry, gentle ground.
   const double step = 30.0 / kCellM;
   for (int ring = 0; ring < 120; ++ring) {
@@ -467,13 +520,7 @@ void WorldGen::findSpawn(std::int64_t& x, std::int64_t& z) const {
     for (int i = 0; i < n; ++i) {
       const double a = 6.283185307179586 * i / n;
       const std::int64_t cx = std::int64_t(std::cos(a) * ring * step), cz = std::int64_t(std::sin(a) * ring * step);
-      const Column c = column(cx, cz);
-      const bool mild = c.biome == Biome::Grasslands || c.biome == Biome::TemperateForest || c.biome == Biome::Savannah;
-      if (!mild || c.height < 12) continue;
-      bool flat = true;
-      for (int d = -3; d <= 3 && flat; d += 3)
-        for (int e = -3; e <= 3 && flat; e += 3) flat = std::abs(column(cx + d, cz + e).height - c.height) <= 2;
-      if (!flat) continue;
+      if (!goodSpawn(cx, cz, !infinite())) continue;
       x = cx;
       z = cz;
       return;

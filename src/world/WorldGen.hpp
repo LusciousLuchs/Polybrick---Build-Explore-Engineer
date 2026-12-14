@@ -3,10 +3,11 @@
 //
 // Terrain is a field of cells on the lattice, one stud across (0.30 m) and one plate tall (0.12 m). Generation gives
 // each column a height (in plates; sea level is 0), a surface material and the material under it, from:
-//   1. continents and oceans (low-frequency noise, an ocean ring at the world's edge),
+//   1. continents and oceans (low-frequency noise; finite worlds from before version 3 have an ocean ring at the edge),
 //   2. hills and mountain ranges: from generator version 2, patches of real-world elevation (world/Topo.hpp) scattered
 //      over the land by climate and a relief field; version 1 worlds keep their noise hills and ridged ranges,
-//   3. climate: temperature from latitude and height, moisture from noise and nearness to the sea,
+//   3. climate: temperature from broad warm and cold regions (version 3; latitude before) and height, moisture from
+//      noise and nearness to the sea,
 //   4. a biome from the climate, so neighbouring biomes make sense together.
 // Then natural features (trees, bushes, rocks, ore outcrops) are scattered on a jittered grid by biome.
 // Not yet: rivers, caves, settlements, weather (later slices).
@@ -22,7 +23,8 @@
 
 namespace pb::world {
 
-inline constexpr int kGeneratorVersion = 2;  // 2: real-world hills (0.11); 1: noise only
+// 3: infinite worlds, climate regions from noise (0.15); 2: real-world hills (0.11); 1: noise only
+inline constexpr int kGeneratorVersion = 3;
 inline constexpr int kChunkCells = 32;        // columns per chunk side (9.6 m)
 inline constexpr double kCellM = pb::kStudM;   // a cell: one stud across, one plate (pb::kPlateM) tall
 
@@ -54,7 +56,7 @@ bool matFromId(const std::string& id, Mat& out);
 
 struct WorldSettings {
   std::uint64_t seed = 1;
-  int sizeKm = 4;                 // the world is sizeKm x sizeKm, ringed by ocean
+  int sizeKm = 4;                 // generator versions 1 and 2: the world is sizeKm x sizeKm, ringed by ocean
   float resourceAbundance = 1.0f; // multiplies ore and rock density
   float vegetation = 1.0f;        // multiplies tree and bush density
   float mountains = 1.0f;         // height of mountain ranges
@@ -154,21 +156,30 @@ class WorldGen {
   Column column(std::int64_t x, std::int64_t z) const;
   // Natural features standing in chunk (cx, cz), in a fixed order.
   void features(std::int64_t cx, std::int64_t cz, std::vector<Feature>& out) const;
-  // A good place to start: dry, gentle land in a mild biome, near the middle of the world. Cell coordinates.
+  // A good place to start: dry, gentle land. In an infinite world, in any biome, anywhere within a dozen km of the
+  // middle; in a finite one, in a mild biome near the middle. Cell coordinates.
   void findSpawn(std::int64_t& x, std::int64_t& z) const;
-  // Half the world's width, in cells.
+  // Does the land go on (generator version 3), rather than ending in a ring of ocean?
+  bool infinite() const;
+  // Half the world's width, in cells: a finite world's size, or an infinite one's far border (2000 km).
   std::int64_t halfCells() const;
 
   // Climate pieces, for tests and the HUD.
   double elevationM(double mx, double mz, double* continent = nullptr, double* mountainMask = nullptr) const;
   // The real-world patch (and its family) most shaping the land at (mx, mz), or null (generator version 2).
   const TopoPatch* topoAt(double mx, double mz) const;
+  // How cold the region is, 0 (the hottest) to 1 (the coldest): latitude in a finite world, broad noise in an
+  // infinite one, spread evenly either way.
+  double coldness(double mx, double mz) const;
+  // The yearly mean temperature there at sea level (degrees C), before height cools it.
+  double baseTemperature(double mx, double mz) const;
 
  private:
   double hillsV2(double mx, double mz, double c) const;
   double mountainsV2(double mx, double mz) const;
   TopoDrop hillDrop(std::int64_t i, std::int64_t j) const;
   TopoDrop mountainDrop(std::int64_t i, std::int64_t j) const;
+  bool goodSpawn(std::int64_t x, std::int64_t z, bool mildOnly) const;
 
   WorldSettings s_;
   const FeatureLibrary* features_;

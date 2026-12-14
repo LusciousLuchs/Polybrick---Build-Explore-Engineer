@@ -31,7 +31,8 @@ class NatureRenderer {
     float small = 45;     // metres: features under a metre tall (grass, stones) aren't drawn beyond this
   };
   // The features of one chunk (key = world::chunkKey). Call each frame for every chunk in range; `list` must be the
-  // same contents as long as the chunk is unchanged (it's compared to decide when to rebuild).
+  // same contents as long as the chunk is unchanged (it's compared to decide when to rebuild). `cam` is where the
+  // renderer draws the camera (relative to its origin).
   void drawChunk(BrickRenderer& r, std::uint64_t key, const std::vector<world::Feature>& list,
                  foundry::compat::Vector3 cam, const Ranges& ranges);
   // Call once a frame after the chunks: lets go of merged meshes for chunks that weren't drawn for a while.
@@ -64,13 +65,15 @@ class NatureRenderer {
     std::uint64_t signature = 0;
     foundry::compat::Mesh mesh{};
     bool has = false;
-    foundry::compat::Vector3 lo{}, hi{};
+    foundry::compat::Vector3 lo{}, hi{};  // metres from the chunk's corner
     std::uint64_t lastFrame = 0;
   };
   int meshFor(const std::string& rel, const std::string& root, std::string& errors);
   void drawModels(BrickRenderer& r, const std::vector<Model>& ms, foundry::compat::Matrix t, int lod, float alpha,
                   float tint, foundry::compat::Color tintColor, const world::Feature* f = nullptr);
-  void build(Batch& b, const std::vector<world::Feature>& list, int lod, float chunkDistance, const Ranges& ranges);
+  // Merges a chunk's features into one mesh, relative to the chunk's corner.
+  void build(Batch& b, const std::vector<world::Feature>& list, DVec3 corner, int lod, float chunkDistance,
+             const Ranges& ranges);
   static void freeBatch(Batch& b);
 
   const world::FeatureLibrary* defs_ = nullptr;

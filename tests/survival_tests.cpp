@@ -2046,6 +2046,7 @@ static void testIceAndPreserving() {
   // ---- Frozen water.
   WorldInfo info;
   info.gen.seed = 4;
+  info.gen.generatorVersion = 2;  // a finite world: its spawn is always somewhere mild, for the warm half below
   SurvivalWorld w(g_rules, g_features, info);
   w.startNew();
   Player& pl = w.player();

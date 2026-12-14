@@ -334,8 +334,8 @@ void BrickRenderer::drawWith(LitShader& s, const Mesh& m, Matrix t, Color c, flo
 
 void BrickRenderer::drawBatch(const Mesh& m, Matrix t, float spec, Color tint) { drawWith(batch_, m, t, tint, spec, nullptr); }
 
-void BrickRenderer::drawTerrain(const Mesh& m, const Texture2D& tiles, float spec) {
-  drawWith(terrain_, m, MatrixIdentity(), WHITE, spec, &tiles);
+void BrickRenderer::drawTerrain(const Mesh& m, const Texture2D& tiles, float spec, Matrix t) {
+  drawWith(terrain_, m, t, WHITE, spec, &tiles);
 }
 
 void BrickRenderer::drawMesh(const Mesh& m, Matrix t, Color c, float spec, const Texture2D* tex) {
@@ -377,7 +377,8 @@ Matrix BrickRenderer::partMatrix(PartIndex def, IVec3 pos, Orientation rot) cons
   const float w = float(kWorldScale);
   Matrix m = MatrixMultiply(MatrixScale(w, w, w), MatrixTranslate(cx, by, cz));
   m = MatrixMultiply(m, r);
-  return MatrixMultiply(m, MatrixTranslate(float(pos.x) * k, float(pos.y) * k, float(pos.z) * k));
+  const IVec3 p = pos - origin_;
+  return MatrixMultiply(m, MatrixTranslate(float(p.x) * k, float(p.y) * k, float(p.z) * k));
 }
 
 Color BrickRenderer::colorOf(ColorIndex c, MaterialIndex m) const {
@@ -414,7 +415,7 @@ void BrickRenderer::drawPart(const PartInstance& p, float alpha, float tint, Col
   if (pm.hasNear && (near || !pm.hasFar)) return drawMeshAt(pm.near, t, c, kAbsSpec);
   if (pm.hasFar) return drawMeshAt(pm.far, t, c, kAbsSpec);
   // No mesh: a box the size of the part.
-  const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos);
+  const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos - origin_);
   const float k = float(kTickM);
   const IVec3 s = b.size();
   Matrix box = MatrixMultiply(MatrixScale(float(s.x) * k, float(s.y) * k, float(s.z) * k),
@@ -435,7 +436,7 @@ void BrickRenderer::drawScene(const Scene& scene, const std::vector<PartId>& hid
       if (clear != (pass == 1) || has(hidden, p.id)) continue;
       // Off screen: not drawn.
       if (p.def < lib_->partCount()) {
-        const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos);
+        const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos - origin_);
         const float k = float(kTickM);
         if (!inView({float(b.min.x) * k, float(b.min.y) * k, float(b.min.z) * k},
                     {float(b.max.x) * k, float(b.max.y) * k, float(b.max.z) * k}))
@@ -449,7 +450,8 @@ void BrickRenderer::drawScene(const Scene& scene, const std::vector<PartId>& hid
   }
 }
 
-void BrickRenderer::drawBoxOutline(const TickBox& b, Color c) {
+void BrickRenderer::drawBoxOutline(const TickBox& box, Color c) {
+  const TickBox b{box.min - origin_, box.max - origin_};
   const float k = float(kTickM);
   const IVec3 s = b.size();
   DrawCubeWires({float(b.min.x + b.max.x) * 0.5f * k, float(b.min.y + b.max.y) * 0.5f * k,

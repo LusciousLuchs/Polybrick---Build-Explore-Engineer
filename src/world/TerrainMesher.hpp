@@ -40,6 +40,8 @@ struct ChunkMesh {
   std::int64_t cx = 0, cz = 0;
   int lod = 0;
   std::uint32_t version = 0;
+  // Positions are metres from the chunk's corner (cx * kChunkCells, 0, cz * kChunkCells cells), so they stay precise
+  // in floats however far out the chunk is; draw it moved there. Texture coordinates are in cells, from the corner too.
   MeshArrays mesh;
   float minY = 0, maxY = 0;           // metres, for culling
   double snowYear = -1;                // the fraction of the year its snow is for (-1: none)

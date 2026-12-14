@@ -106,6 +106,9 @@ class SurvivalGame {
   bool inWater(DVec3 p) const;
 
   // Drawing
+  // Moves the renderer's floating origin to the chunk the eye is in (BrickRenderer::setOrigin). Call before drawing.
+  void placeOrigin();
+  // The camera, relative to the renderer's origin.
   foundry::compat::Camera3D camera() const;
   DVec3 eye() const;
   DVec3 forward() const;

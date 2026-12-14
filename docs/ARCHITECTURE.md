@@ -23,7 +23,7 @@ their release order.
 | Three original figure designs | Built (`art/figures`) |
 | Brick lattice: units, world scale, terrain cells, the 24 orientations, part boxes | Built (`src/core/Lattice.hpp`, 2,572 test checks) |
 | Construction core and creative editor: part library, connections, placement, undo, blueprints | Built (`pb_core`, `pb_editor`) |
-| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
+| World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves; infinite worlds with a random start, drawn from a floating origin | Built (`pb_world`, sections 9 and 15); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Sky and calendar: sun, moon phases, stars and constellations; seasons of 6, 12 or 24 days; long summer days and winter nights | Built (`survival/Sky`, `render/SkyRenderer`, `art/sky`, section 13) |
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
@@ -414,7 +414,8 @@ same thing wherever it makes sense. Actions are in groups:
   (seed, feature, coordinates), so chunks come out identical in any order, on any thread. The pipeline:
   1. Continents and oceans.
   2. Mountain relief and erosion-shaped valleys.
-  3. Climate: temperature from latitude and height, moisture with rain shadows.
+  3. Climate: temperature from broad warm and cold regions (latitude, in finite worlds from before 0.15) and height,
+     moisture with rain shadows.
   4. Rivers and lakes from water flow on a coarse grid.
   5. Biomes blended from climate.
   6. Rock strata and ores where geology puts them.
@@ -440,10 +441,24 @@ same thing wherever it makes sense. Actions are in groups:
     little of the old ridged noise to join peaks into ranges.
   - Drops are cached per thread (terrain is generated on worker threads). Version 1 worlds skip all of this and keep
     exactly the terrain they had; a save without a version reads as 1.
+- **Infinite worlds (built, generator version 3, 0.15.0):** every new world goes on as far as you walk, generated as
+  you go, like Minecraft's. Worlds made before keep their size, their ocean ring and exactly their terrain.
+  - No ocean ring: the continents and islands simply continue. The menu has no Size setting any more; the world list
+    says "infinite" (or the old size, for old worlds).
+  - Climate from broad regions instead of latitude (`WorldGen::coldness`, `baseTemperature`): a 3-octave noise field
+    7 km across, mapped through its own distribution (the normal CDF, measured spread 0.200) so it is even from 0 to 1,
+    then shaped so the cold comes on steeply only in the coldest tenth. About a quarter of the land is hot, two fifths
+    mild and a third taiga, tundra or ice. The hill families use the same climate, so desert canyons and jungle karst
+    still land in the right places.
+  - A random start (`findSpawn`): points scattered over a 24 km square, hashed from the seed, until one is dry (1.4 m
+    above the sea), not ocean, and gentle. Any biome can come up: over 30 seeds the starts land in eight.
+  - The far border is 2000 km out (`halfCells`), where cell keys (24 bits a side) run out: about 110 hours' walk.
+  - Old worlds generate bit for bit as before (checked against the 0.14 generator: heights, biomes, temperatures,
+    features and spawn for versions 1 and 2 at several seeds and sizes).
 - **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
   generator. They're made of real parts, so players can use or salvage them.
-- **Large worlds:** 64-bit chunk coordinates, camera-relative rendering and double-precision physics. A 16 km world has
-  no jitter at its edges.
+- **Large worlds:** 64-bit chunk coordinates, camera-relative rendering (a floating origin, built in 0.15; section 15)
+  and double-precision physics. Ground 1,900 km out draws as cleanly as at the start.
 - **Streaming:** worker threads generate, load and build meshes for chunks around each player, by distance and view
   direction.
 - **Saves:**
@@ -591,8 +606,8 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   down, the sun as a disc that reddens near the horizon, the moon lit by the sun so it shows its phase, and a bowl in
   the sky's colour below the horizon. Lighting follows the same sun; by night the moon lights the land as brightly as
   it is full and high. Look up at a constellation at night and its lines show and its name appears under the
-  crosshair. The HUD reads "Day 5 of Spring, year 1" and, once the sun is down, the moon's phase. Scripted runs can go
-  to a day with `--day N`.
+  crosshair. The HUD reads "Day 5 of Spring, year 1"; the moon's phase is there to see in the sky, not named (0.15).
+  Scripted runs can go to a day with `--day N`.
 
 **Seasons (built, 0.12.0; `world/Climate`).**
 - Each biome has a seasonal swing (`seasonalSwing`: taiga ±16 °C, tundra 14, arctic 12, temperate forest and
@@ -813,6 +828,15 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
   models with merged faces in the middle distance; models coarsened to 2 × 2-stud, 2-brick blocks far away
   (`art/nature`). Middle and far features of a chunk are merged into one mesh with a colour per vertex
   (`polybrick_litvc` shader), built within a 3 ms budget a frame and kept until the chunk changes.
+- **A floating origin (0.15.0)**, so an infinite world stays precise in floats however far you walk:
+  - Everything is drawn relative to the corner of the chunk the eye is in (`SurvivalGame::placeOrigin`,
+    `BrickRenderer::setOrigin` and `rel`), so the numbers the GPU sees stay within a few hundred metres.
+  - Terrain chunks are meshed relative to their own corner, with texture coordinates from it too, and drawn moved
+    there; merged nature meshes likewise. Nothing drawn keeps positions relative to the origin from frame to frame,
+    so it moves freely. Parts and outlines (in ticks) are moved by the renderer; animals, stations, lamps, projectiles
+    and what's in your hand go through `rel`; hit effects keep their pieces relative to an anchor where they fly.
+  - Before this, positions were whole-world floats: 1 mm apart 10 km out (where starts now land) and 6 cm apart
+    1,000 km out, enough to make the ground shimmer and crack.
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.
@@ -937,6 +961,8 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 
 ## Decided
 
+- **World size:** infinite, as in Minecraft, with a far border 2000 km out (section 9). Each world starts somewhere
+  random.
 - **Blood effects default:** Stylized (section 11).
 - **Demanding difficulty:** wild animals have half again as much health, and twice as many enemies roam (section 11).
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
@@ -948,7 +974,7 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 ## Open questions
 
 1. **Multiplayer size:** small co-op (2–8 players) or larger public servers?
-2. **World size:** what default world size (16 km × 16 km assumed) and mountain height?
+2. **Mountain height:** are the tallest ranges (about 110 m before the Mountains setting) tall enough?
 3. **Plastic in survival:** crude oil, plant resin, or both?
 4. **Scale:** confirm 1 stud = 0.30 m (a figure about 1.8 m tall).
 5. **Target PC for the 60 fps budgets:** which graphics card and CPU?

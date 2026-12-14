@@ -328,8 +328,9 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
     const float up = (scuttle ? rig.legLength * 0.8f : rig.bodyWidth * 0.5f - rig.legLength * 0.3f) * st.dead;
     root = MatrixMultiply(MatrixMultiply(MatrixRotateZ(roll), MatrixTranslate(0, up, 0)), MatrixTranslate(0, lift * (1 - st.dead), 0));
   }
+  const Vector3 at = r.rel(c.pos);  // relative to the renderer's origin
   root = MatrixMultiply(MatrixMultiply(MatrixMultiply(root, MatrixScale(c.scale, c.scale, c.scale)), MatrixRotateY(c.yaw)),
-                        MatrixTranslate(float(c.pos.x), float(c.pos.y), float(c.pos.z)));
+                        MatrixTranslate(at.x, at.y, at.z));
 
   auto colourOf = [&](Color base) {
     Color col = tint > 0 ? mix(base, tintColor, tint) : base;

@@ -15,7 +15,7 @@ namespace pb {
 
 namespace {
 
-constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
+constexpr double kChunkM = world::kChunkCells * world::kCellM;
 float kDummyVertex[3] = {0, 0, 0};
 constexpr double kBuildBudgetMs = 3.0;  // merging per frame; the rest waits for the next frame
 
@@ -52,9 +52,10 @@ Color mix(Color a, Color b, float t) {
   return {l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), a.a};
 }
 
-Matrix featureMatrix(const world::Feature& f) {
+// Where a feature stands, relative to `o` (the renderer's origin, or a chunk's corner for a merged mesh).
+Matrix featureMatrix(const world::Feature& f, DVec3 o) {
   return MatrixMultiply(MatrixMultiply(MatrixScale(f.scale, f.scale, f.scale), MatrixRotateY(f.yaw)),
-                        MatrixTranslate(float(f.x), float(f.y), float(f.z)));
+                        MatrixTranslate(float(f.x - o.x), float(f.y - o.y), float(f.z - o.z)));
 }
 
 }  // namespace
@@ -164,15 +165,15 @@ void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, 
   }
 }
 
-void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, int lod, float chunkDistance,
-                           const Ranges& ranges) {
+void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, DVec3 corner, int lod,
+                           float chunkDistance, const Ranges& ranges) {
   std::vector<float> pos, nrm, uv;
   std::vector<std::uint8_t> col;
   for (const world::Feature& f : list) {
     if (f.def >= features_.size()) continue;
     const world::FeatureDef& def = defs_->def(f.def);
     if (def.height * f.scale < 1.0f && chunkDistance > ranges.small) continue;
-    const Matrix t = featureMatrix(f), rot = MatrixRotateY(f.yaw);
+    const Matrix t = featureMatrix(f, corner), rot = MatrixRotateY(f.yaw);
     for (const Model& m : features_[f.def]) {
       if (m.mesh < 0) continue;
       const Lods& l = meshes_[std::size_t(m.mesh)];
@@ -224,9 +225,11 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
                                const Ranges& ranges) {
   if (!ready_ || list.empty()) return;
   const std::int64_t cx = std::int32_t(std::uint32_t(key >> 32)), cz = std::int32_t(std::uint32_t(key));
-  const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
+  const DVec3 o = r.originM(), corner{double(cx) * kChunkM, 0, double(cz) * kChunkM};
+  const Vector3 at = r.rel(corner);  // the chunk's corner where it's drawn
+  const float mx = at.x + float(kChunkM) * 0.5f - cam.x, mz = at.z + float(kChunkM) * 0.5f - cam.z;
   const float d = std::sqrt(mx * mx + mz * mz);
-  const float half = kChunkM * 0.71f;  // centre to corner
+  const float half = float(kChunkM) * 0.71f;  // centre to corner
   if (d - half > ranges.far) return;
 
   // Near: each feature on its own, studs and all (the middle version for the ones a little further off).
@@ -234,12 +237,13 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
     for (const world::Feature& f : list) {
       if (f.def >= features_.size()) continue;
       const world::FeatureDef& def = defs_->def(f.def);
-      const float dx = float(f.x) - cam.x, dz = float(f.z) - cam.z;
+      const Vector3 p = r.rel({f.x, f.y, f.z});
+      const float dx = p.x - cam.x, dz = p.z - cam.z;
       const float fd = std::sqrt(dx * dx + dz * dz);
       if (def.height * f.scale < 1.0f && fd > ranges.small) continue;
       const float h = def.height * f.scale, rad = std::max(def.radius * 3.0f, h * 0.6f) * f.scale + 0.5f;
-      if (!r.inView({float(f.x), float(f.y) + h * 0.5f, float(f.z)}, rad + h * 0.5f)) continue;
-      drawModels(r, features_[f.def], featureMatrix(f), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
+      if (!r.inView({p.x, p.y + h * 0.5f, p.z}, rad + h * 0.5f)) continue;
+      drawModels(r, features_[f.def], featureMatrix(f, o), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
     }
     return;
   }
@@ -258,12 +262,13 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
   b.lastFrame = frame_;
   if (b.signature != sig && (b.lod < 0 || buildMs_ < kBuildBudgetMs)) {
     const double t0 = nowMs();
-    build(b, list, lod, d, ranges);
+    build(b, list, corner, lod, d, ranges);
     b.signature = sig;
     buildMs_ += nowMs() - t0;
   }
-  if (!b.has || !r.inView(b.lo, b.hi)) return;
-  r.drawBatch(b.mesh, MatrixIdentity(), 0.12f);
+  // Merged meshes are made relative to the chunk's corner, and drawn moved there.
+  if (!b.has || !r.inView({b.lo.x + at.x, b.lo.y, b.lo.z + at.z}, {b.hi.x + at.x, b.hi.y, b.hi.z + at.z})) return;
+  r.drawBatch(b.mesh, MatrixTranslate(at.x, at.y, at.z), 0.12f);
 }
 
 void NatureRenderer::endFrame() {

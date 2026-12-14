@@ -26,6 +26,7 @@ class HitEffects {
   // `body` is the animal's colour (chips), `blood` its blood colour.
   void spawn(const life::HitEvent& e, foundry::compat::Color body, foundry::compat::Color blood, Blood mode);
   void update(float dt, const std::function<double(double, double)>& groundY);
+  // `camera`: where the renderer draws the camera (relative to its origin).
   void draw(BrickRenderer& r, CreatureRenderer& cr, foundry::compat::Vector3 camera, float maxDistance) const;
   void clear();
   std::size_t bits() const { return bits_.size(); }
@@ -49,6 +50,7 @@ class HitEffects {
 
   std::vector<Bit> bits_;
   std::vector<Splat> splats_;
+  DVec3 anchor_{};  // world metres: bits and splats are kept relative to it
   std::uint64_t rng_ = 0x9E3779B97F4A7C15ull;
 };
 

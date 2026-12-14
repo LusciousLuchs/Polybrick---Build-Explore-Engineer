@@ -30,7 +30,17 @@ void HitEffects::clear() {
 }
 
 void HitEffects::spawn(const life::HitEvent& e, Color body, Color blood, Blood mode) {
-  const Vector3 at{float(e.point.x), float(e.point.y), float(e.point.z)};
+  // Pieces are kept relative to an anchor near where they fly, so they stay precise far from the world's middle.
+  if (bits_.empty() && splats_.empty()) {
+    anchor_ = {std::round(e.point.x), 0, std::round(e.point.z)};
+  } else if (std::abs(e.point.x - anchor_.x) > 500 || std::abs(e.point.z - anchor_.z) > 500) {
+    const DVec3 a{std::round(e.point.x), 0, std::round(e.point.z)};
+    const float sx = float(anchor_.x - a.x), sz = float(anchor_.z - a.z);
+    for (Bit& b : bits_) b.p = {b.p.x + sx, b.p.y, b.p.z + sz};
+    for (Splat& sp : splats_) sp.p = {sp.p.x + sx, sp.p.y, sp.p.z + sz};
+    anchor_ = a;
+  }
+  const Vector3 at{float(e.point.x - anchor_.x), float(e.point.y), float(e.point.z - anchor_.z)};
   const Vector3 dir{float(e.dir.x), float(e.dir.y), float(e.dir.z)};
   const bool chips = mode == Blood::Off;
   int n = chips ? 6 + int(e.damage * 0.2f) : mode == Blood::Full ? 12 + int(e.damage * 0.8f) : 6 + int(e.damage * 0.35f);
@@ -93,7 +103,7 @@ void HitEffects::addSplat(Vector3 at, float size, float life, Color c) {
 
 void HitEffects::update(float dt, const std::function<double(double, double)>& groundY) {
   for (Splat& s : splats_) {
-    if (s.p.y < -1e8f) s.p.y = float(groundY(s.p.x, s.p.z));
+    if (s.p.y < -1e8f) s.p.y = float(groundY(anchor_.x + s.p.x, anchor_.z + s.p.z));
     s.age += dt;
   }
   splats_.erase(std::remove_if(splats_.begin(), splats_.end(), [](const Splat& s) { return s.age > s.life; }), splats_.end());
@@ -106,7 +116,7 @@ void HitEffects::update(float dt, const std::function<double(double, double)>& g
     b.p = {b.p.x + b.v.x * dt, b.p.y + b.v.y * dt, b.p.z + b.v.z * dt};
     b.angle += b.spin * dt;
     // The ground, or the top of a piece already lying there (they stack).
-    float floor = float(groundY(b.p.x, b.p.z));
+    float floor = float(groundY(anchor_.x + b.p.x, anchor_.z + b.p.z));
     for (std::size_t j = 0; j < bits_.size(); ++j) {
       const Bit& o = bits_[j];
       if (j == i || !o.resting) continue;
@@ -129,11 +139,15 @@ void HitEffects::update(float dt, const std::function<double(double, double)>& g
 }
 
 void HitEffects::draw(BrickRenderer& r, CreatureRenderer& cr, Vector3 cam, float maxDistance) const {
+  // Where the anchor is drawn: every piece is moved by it.
+  const Vector3 o = r.rel(anchor_);
   auto near = [&](Vector3 p) {
     const float dx = p.x - cam.x, dz = p.z - cam.z;
     return dx * dx + dz * dz < maxDistance * maxDistance && r.inView(p, 1.0f);
   };
-  for (const Bit& b : bits_) {
+  for (const Bit& bit : bits_) {
+    Bit b = bit;
+    b.p = {b.p.x + o.x, b.p.y, b.p.z + o.z};
     if (!near(b.p)) continue;
     // Shrink away at the end.
     const float k = b.size * std::clamp((b.life - b.age) / 0.4f, 0.0f, 1.0f);
@@ -142,7 +156,9 @@ void HitEffects::draw(BrickRenderer& r, CreatureRenderer& cr, Vector3 cam, float
                                     MatrixTranslate(b.p.x, b.p.y + (b.resting ? float(kPlateM) * k * 0.5f : 0), b.p.z));
     cr.drawFx(r, b.kind, t, b.c);
   }
-  for (const Splat& s : splats_) {
+  for (const Splat& sp : splats_) {
+    Splat s = sp;
+    s.p = {s.p.x + o.x, s.p.y, s.p.z + o.z};
     if (s.p.y < -1e8f || !near(s.p)) continue;
     const float k = s.size * std::clamp((s.life - s.age) / 3.0f, 0.0f, 1.0f) * std::min(1.0f, s.age * 6 + 0.3f);
     if (k <= 0.01f) continue;

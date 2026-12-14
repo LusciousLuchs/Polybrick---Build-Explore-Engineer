@@ -11,7 +11,7 @@ namespace pb {
 
 namespace {
 
-constexpr float kChunkM = float(world::kChunkCells * world::kCellM);  // 9.6 m
+constexpr double kChunkM = world::kChunkCells * world::kCellM;  // 9.6 m
 float kDummyVertex[3] = {0, 0, 0};
 
 // Two tiles side by side, light grey (the vertex colour tints them by material):
@@ -169,7 +169,7 @@ void TerrainRenderer::upload(world::ChunkMesh& m) {
   chunks_[key] = std::move(c);
 }
 
-void TerrainRenderer::update(Vector3 cam, float distance) {
+void TerrainRenderer::update(DVec3 cam, float distance) {
   if (!ready_) return;
   // Upload what's finished, within a small time budget.
   const auto t0 = std::chrono::steady_clock::now();
@@ -195,9 +195,9 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
   for (std::int64_t dz = -R; dz <= R; ++dz)
     for (std::int64_t dx = -R; dx <= R; ++dx) {
       const std::int64_t cx = ccx + dx, cz = ccz + dz;
-      const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
-      const float d = std::sqrt(mx * mx + mz * mz);
-      if (d > distance + kChunkM) continue;
+      const double mx = (double(cx) + 0.5) * kChunkM - cam.x, mz = (double(cz) + 0.5) * kChunkM - cam.z;
+      const float d = float(std::sqrt(mx * mx + mz * mz));
+      if (d > distance + float(kChunkM)) continue;
       const int lod = lodFor(d);
       const std::uint32_t ver = terrain_->chunkVersion(cx, cz);
       const std::uint64_t key = world::chunkKey(cx, cz);
@@ -237,10 +237,10 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
   cv_.notify_all();
 
   // Forget chunks well out of range.
-  const float drop = distance + 3 * kChunkM;
+  const double drop = distance + 3 * kChunkM;
   for (auto it = chunks_.begin(); it != chunks_.end();) {
     const std::int64_t cx = std::int32_t(std::uint32_t(it->first >> 32)), cz = std::int32_t(std::uint32_t(it->first));
-    const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
+    const double mx = (double(cx) + 0.5) * kChunkM - cam.x, mz = (double(cz) + 0.5) * kChunkM - cam.z;
     if (mx * mx + mz * mz > drop * drop) {
       freeChunk(it->second);
       it = chunks_.erase(it);
@@ -250,7 +250,7 @@ void TerrainRenderer::update(Vector3 cam, float distance) {
   }
 }
 
-bool TerrainRenderer::readyAround(Vector3 p, int r) const {
+bool TerrainRenderer::readyAround(DVec3 p, int r) const {
   const std::int64_t ccx = std::int64_t(std::floor(p.x / kChunkM)), ccz = std::int64_t(std::floor(p.z / kChunkM));
   for (std::int64_t dz = -r; dz <= r; ++dz)
     for (std::int64_t dx = -r; dx <= r; ++dx)
@@ -258,19 +258,20 @@ bool TerrainRenderer::readyAround(Vector3 p, int r) const {
   return true;
 }
 
-void TerrainRenderer::draw(BrickRenderer& r, Vector3 cam, Vector3, float distance) {
+void TerrainRenderer::draw(BrickRenderer& r, DVec3 cam, Vector3, float distance) {
   lastTriangles_ = 0;
   lastDrawn_ = 0;
+  const DVec3 o = r.originM();
   for (auto& [key, c] : chunks_) {
     if (!c.has) continue;
     const std::int64_t cx = std::int32_t(std::uint32_t(key >> 32)), cz = std::int32_t(std::uint32_t(key));
-    const float mx = (float(cx) + 0.5f) * kChunkM - cam.x, mz = (float(cz) + 0.5f) * kChunkM - cam.z;
-    const float d2 = mx * mx + mz * mz;
+    const double mx = (double(cx) + 0.5) * kChunkM - cam.x, mz = (double(cz) + 0.5) * kChunkM - cam.z;
+    const double d2 = mx * mx + mz * mz;
     if (d2 > (distance + kChunkM) * (distance + kChunkM)) continue;
     // Only chunks the camera can see (their box, from the lowest to the highest face).
-    const float x0 = float(cx) * kChunkM, z0 = float(cz) * kChunkM;
-    if (!r.inView({x0, c.minY, z0}, {x0 + kChunkM, c.maxY, z0 + kChunkM})) continue;
-    r.drawTerrain(c.mesh, tiles_, 0.05f);
+    const float x0 = float(double(cx) * kChunkM - o.x), z0 = float(double(cz) * kChunkM - o.z);
+    if (!r.inView({x0, c.minY, z0}, {x0 + float(kChunkM), c.maxY, z0 + float(kChunkM)})) continue;
+    r.drawTerrain(c.mesh, tiles_, 0.05f, MatrixTranslate(x0, 0, z0));
     lastTriangles_ += std::size_t(c.mesh.triangleCount);
     ++lastDrawn_;
   }
@@ -278,7 +279,7 @@ void TerrainRenderer::draw(BrickRenderer& r, Vector3 cam, Vector3, float distanc
 
 void TerrainRenderer::drawWater(BrickRenderer& r, Vector3 cam, float distance, Color tint) {
   // One sheet at sea level, following the camera; land above it hides it.
-  const float s = distance + kChunkM;
+  const float s = distance + float(kChunkM);
   const Matrix t = MatrixMultiply(MatrixScale(s, 1, s), MatrixTranslate(cam.x, -0.03f, cam.z));
   r.drawMesh(water_, t, tint, 0.9f);
 }

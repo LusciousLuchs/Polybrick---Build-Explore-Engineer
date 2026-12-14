@@ -32,7 +32,7 @@ constexpr double kCellM = world::kCellM;
 constexpr double kHalfW = Walker::kHalfWidth, kHeight = Walker::kHeight;
 static_assert(Walker::kHalfWidth * 2 - SurvivalWorld::kPlayerWidth < 1e-6 && SurvivalWorld::kPlayerWidth - Walker::kHalfWidth * 2 < 1e-6 &&
               Walker::kHeight - SurvivalWorld::kPlayerHeight < 1e-6 && SurvivalWorld::kPlayerHeight - Walker::kHeight < 1e-6);
-constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
+constexpr double kChunkM = world::kChunkCells * world::kCellM;
 
 ImVec4 col4(std::uint8_t r, std::uint8_t g, std::uint8_t b, float a = 1) { return ImVec4(r / 255.f, g / 255.f, b / 255.f, a); }
 
@@ -186,11 +186,20 @@ DVec3 SurvivalGame::forward() const {
   return walk_.forward();
 }
 
+void SurvivalGame::placeOrigin() {
+  // Everything is drawn relative to the corner of the chunk the eye is in, so what's near stays small and precise in
+  // floats, however far from the world's middle you've walked. Nothing drawn keeps positions relative to it from one
+  // frame to the next, so it can move whenever the eye crosses into another chunk.
+  const DVec3 e = eye();
+  const std::int64_t step = world::kChunkCells * kTicksPerStud;
+  r_.setOrigin(std::int64_t(std::floor(e.x / kChunkM)) * step, std::int64_t(std::floor(e.z / kChunkM)) * step);
+}
+
 Camera3D SurvivalGame::camera() const {
   const DVec3 e = eye(), f = forward();
   Camera3D c{};
-  c.position = {float(e.x), float(e.y), float(e.z)};
-  c.target = {float(e.x + f.x), float(e.y + f.y), float(e.z + f.z)};
+  c.position = r_.rel(e);
+  c.target = {c.position.x + float(f.x), c.position.y + float(f.y), c.position.z + float(f.z)};
   c.up = {0, 1, 0};
   c.fovy = settings_.fov;
   c.projection = CAMERA_PERSPECTIVE;
@@ -275,7 +284,7 @@ void SurvivalGame::updateMovement(float dt) {
                                  [this](DVec3 q) { return inWater(q); });
   p = walk_.pos;
   if (jumped) pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
-  // Stay inside the world (it's ringed by ocean anyway).
+  // Stay inside the world: a finite one is ringed by ocean anyway; an infinite one has a border 2000 km out.
   const double lim = world_->gen().halfCells() * kCellM;
   p.x = std::clamp(p.x, -lim, lim);
   p.z = std::clamp(p.z, -lim, lim);
@@ -778,9 +787,9 @@ void SurvivalGame::update(float dt) {
   for (Message& m : messages_) m.age += dt;
   while (!messages_.empty() && messages_.front().age > settings_.messageSeconds) messages_.pop_front();
 
-  const Camera3D cam = camera();
+  placeOrigin();
   terrain_.setSnowYear(world_->snowYear());
-  terrain_.update(cam.position, settings_.terrainDistance);
+  terrain_.update(eye(), settings_.terrainDistance);
   // Keep only the generated ground within the render distance (or where animals still roam, if that's further) in
   // memory, so exploring a big world doesn't keep every chunk you've passed.
   trimClock_ += dt;
@@ -795,7 +804,7 @@ void SurvivalGame::update(float dt) {
   if (loading_) {
     loadTime_ += dt;
     // Wait for the ground under the player (and a little around) before letting physics run.
-    if (terrain_.readyAround(cam.position, 2) || loadTime_ > 20) {
+    if (terrain_.readyAround(eye(), 2) || loadTime_ > 20) {
       loading_ = false;
       const DVec3& p = world_->player().pos;
       // Not inside the ground (a build or a dig may have changed the spot since the last save).
@@ -983,7 +992,7 @@ Lighting SurvivalGame::lighting() const {
     const double dist = std::hypot(c.x - e.x, c.z - e.z);
     if (dist > 80) continue;
     Lamp l;
-    l.pos = {float(c.x), float(c.y + 0.4), float(c.z)};
+    l.pos = r_.rel({c.x, c.y + 0.4, c.z});
     const float power = 1.2f + 2.4f * (1 - day);
     l.color = {d.light[0] / 255.f * power, d.light[1] / 255.f * power, d.light[2] / 255.f * power};
     l.reach = 10;
@@ -995,7 +1004,7 @@ Lighting SurvivalGame::lighting() const {
       double vx = e.x - f.x, vy = e.y - f.y, vz = e.z - f.z;
       const double vl = std::max(1e-6, std::sqrt(vx * vx + vy * vy + vz * vz));
       Lamp g;
-      g.pos = {float(f.x + vx / vl * 0.45), float(f.y + vy / vl * 0.45), float(f.z + vz / vl * 0.45)};
+      g.pos = r_.rel({f.x + vx / vl * 0.45, f.y + vy / vl * 0.45, f.z + vz / vl * 0.45});
       g.color = {d.light[0] / 255.f * 7, d.light[1] / 255.f * 7, d.light[2] / 255.f * 7};
       g.reach = 1.1f;
       lamps.push_back({dist - 0.01, g});
@@ -1007,6 +1016,7 @@ Lighting SurvivalGame::lighting() const {
 }
 
 void SurvivalGame::drawWorld() {
+  placeOrigin();
   const Camera3D cam = camera();
   ViewSettings view;
   view.viewDistance = settings_.terrainDistance;
@@ -1038,7 +1048,7 @@ void SurvivalGame::drawWorld() {
     drawMark = r_.drawCalls();
     triMark = r_.triangles();
   };
-  terrain_.draw(r_, cam.position, fwd, settings_.terrainDistance);
+  terrain_.draw(r_, eye(), fwd, settings_.terrainDistance);
   stage(perf_.terrainMs, perf_.terrainDraws, perf_.terrainTris);
 
   // Features: studded up close, merged per chunk further off, only what the camera sees.
@@ -1055,7 +1065,7 @@ void SurvivalGame::drawWorld() {
   for (const survival::Station& s : world_->stations()) {
     CellPos lo, hi;
     world_->stationBox(s.def, s.cell, s.rot, lo, hi);
-    const Vector3 base{float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM), float((lo.z + hi.z) * 0.5 * kCellM)};
+    const Vector3 base = r_.rel({(lo.x + hi.x) * 0.5 * kCellM, lo.y * kPlateM, (lo.z + hi.z) * 0.5 * kCellM});
     const bool aimed = target_.kind == TargetKind::Station && target_.station == s.id;
     nature_.drawStation(r_, s.def, base, s.rot, s.lit, 1, aimed ? 0.15f : 0, WHITE);
   }
@@ -1105,7 +1115,7 @@ void SurvivalGame::drawWorld() {
     CellPos lo, hi;
     world_->stationBox(def, sc, stationRot_, lo, hi);
     const bool ok = world_->canPlaceStation(pl.hotbar, sc, stationRot_).ok;
-    const Vector3 base{float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM), float((lo.z + hi.z) * 0.5 * kCellM)};
+    const Vector3 base = r_.rel({(lo.x + hi.x) * 0.5 * kCellM, lo.y * kPlateM, (lo.z + hi.z) * 0.5 * kCellM});
     rlDisableDepthMask();
     nature_.drawStation(r_, def, base, stationRot_, false, 0.55f, 0.4f, ok ? Color{90, 230, 120, 255} : Color{240, 70, 60, 255});
     rlEnableDepthMask();
@@ -1132,13 +1142,14 @@ void SurvivalGame::drawCreatures(Vector3 cam, Vector3 /*fwd*/) {
   const bool bloodOff = HitEffects::bloodFrom(settings_.bloodEffects) == HitEffects::Blood::Off;
   for (const life::Creature& c : eco->creatures()) {
     if (c.mode == life::Mode::Burrowed) continue;
-    const float dx = float(c.pos.x) - cam.x, dy = float(c.pos.y) - cam.y, dz = float(c.pos.z) - cam.z;
+    const Vector3 at = r_.rel(c.pos);
+    const float dx = at.x - cam.x, dy = at.y - cam.y, dz = at.z - cam.z;
     const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (d > maxD) continue;
     // Off screen: still alive and moving (pb_life keeps them), just not drawn.
     const life::SpeciesDef& sd = eco->species().def(c.species);
     const float size = std::max({sd.width, sd.height, sd.length}) * c.scale;
-    if (!r_.inView({float(c.pos.x), float(c.pos.y) + size * 0.4f, float(c.pos.z)}, size * 0.75f + 0.5f)) continue;
+    if (!r_.inView({at.x, at.y + size * 0.4f, at.z}, size * 0.75f + 0.5f)) continue;
     float tint = 0;
     Color tc = WHITE;
     if (c.hurt > 0) {
@@ -1167,7 +1178,7 @@ float v3d(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
 void SurvivalGame::drawProjectiles() {
   if (!held3d_.ready()) return;
   for (const survival::Projectile& p : world_->projectiles()) {
-    const Vector3 at{float(p.pos.x), float(p.pos.y), float(p.pos.z)};
+    const Vector3 at = r_.rel(p.pos);
     if (!r_.inView(at, 1.0f)) continue;
     const survival::ItemDef& d = rules_.item(p.ammo);
     const std::string model = held3d_.modelFor(d);
@@ -1192,7 +1203,7 @@ void SurvivalGame::drawHeld() {
   const std::string model = held3d_.modelFor(d);
   const Color head{d.r, d.g, d.b, 255};
   const DVec3 e = eye(), fw = forward();
-  const Vector3 E{float(e.x), float(e.y), float(e.z)};
+  const Vector3 E = r_.rel(e);
   const Vector3 f = v3n({float(fw.x), float(fw.y), float(fw.z)});
   const Vector3 r = v3n(v3x(f, {0, 1, 0})), u = v3x(r, f);
   auto place = [&](float right, float down, float ahead) {
@@ -1324,7 +1335,7 @@ void SurvivalGame::drawShield() {
   if (sh.empty() || !held3d_.ready() || buildMode_ || pl.dead || !settings_.showHeldItem) return;
   const survival::ItemDef& d = rules_.item(sh.item);
   const DVec3 e = eye(), fw = forward();
-  const Vector3 E{float(e.x), float(e.y), float(e.z)};
+  const Vector3 E = r_.rel(e);
   const Vector3 f = v3n({float(fw.x), float(fw.y), float(fw.z)});
   const Vector3 r = v3n(v3x(f, {0, 1, 0})), u = v3x(r, f);
   const float k = shieldUp_, j = shieldJolt_ * shieldJolt_;
@@ -1549,9 +1560,6 @@ void SurvivalGame::drawHud() {
       if (ds.low[std::size_t(i)])
         tag(survival::dietLowTag(survival::Nutrient(i)), ds.empty[std::size_t(i)] ? IM_COL32(170, 40, 40, 220) : IM_COL32(120, 60, 40, 200));
     if (walk_.sneaking) tag("Sneaking", IM_COL32(40, 40, 60, 170));
-    // The moon's phase, once the sun is down.
-    const survival::SkyState sky = world_->sky();
-    if (sky.sun.y < 0.05) tag(survival::moonPhaseName(sky.moonPhase), IM_COL32(40, 50, 90, 170));
   }
   // The constellation you're looking at.
   if (stars_ && !paused_ && !showInventory_) {
@@ -2522,7 +2530,7 @@ void SurvivalGame::drawAnimalNames() {
     const DVec3 top{c.pos.x, c.pos.y + sd.height * c.scale + 0.35, c.pos.z};
     const double dx = top.x - e.x, dy = top.y - e.y, dz = top.z - e.z, d = std::sqrt(dx * dx + dy * dy + dz * dz);
     if (d > 45 || d < 0.5 || dx * f.x + dy * f.y + dz * f.z < d * 0.2) continue;  // far, or behind you
-    const Vector2 p = GetWorldToScreen({float(top.x), float(top.y), float(top.z)}, cam);
+    const Vector2 p = GetWorldToScreen(r_.rel(top), cam);
     const std::string t = c.stay ? c.name + " (staying)" : c.name;
     const ImVec2 sz = ImGui::CalcTextSize(t.c_str());
     const int a = int(235 * std::clamp((45 - d) / 10, 0.0, 1.0));

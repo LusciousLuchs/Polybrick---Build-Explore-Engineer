@@ -466,16 +466,17 @@ something sooner.
 | 0.12 Seasons (built) | Seasonal temperature by biome; snow; autumn colours and bare trees; the savannah's dry season; wild plants by season; bears sleep through winter |
 | 0.13 Spoilage and storage (built) | Freshness on food; stale, spoiled and rotten food; rot; food poisoning; crates, chests and storage jars; cellars, and the sun warming food left out; the Food spoilage setting |
 | 0.14 Preserving and ice (built) | Frozen ponds and sea you can walk on and cut ice from; snow to gather; ice that melts; iceboxes and ice houses; salt pans, salting, drying racks and jerky, dried berries and mushrooms, pemmican |
-| 0.15 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
-| 0.16 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
-| 0.17 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
-| 0.18 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
-| 0.19 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
-| 0.20 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
-| 0.21 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |
-| 0.22 Villages | Hamlets in the four styles; villagers with jobs and schedules; coins; trading; the inn |
-| 0.23 Towns | Palisade villages and castle towns; guards, nobles, laborers, layabouts; reputation; contracts |
-| 0.24 Distilling and potions | The still; herbs; the apothecary table; the six tinctures; clerics |
+| 0.15 Infinite worlds (built) | Worlds that go on as far as you walk, made as you go; climate from broad warm and cold regions; a random start in any biome; drawn from a floating origin so far lands stay sharp; no moon-phase readout |
+| 0.16 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
+| 0.17 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
+| 0.18 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
+| 0.19 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
+| 0.20 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
+| 0.21 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
+| 0.22 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |
+| 0.23 Villages | Hamlets in the four styles; villagers with jobs and schedules; coins; trading; the inn |
+| 0.24 Towns | Palisade villages and castle towns; guards, nobles, laborers, layabouts; reputation; contracts |
+| 0.25 Distilling and potions | The still; herbs; the apothecary table; the six tinctures; clerics |
 | Later | Fridges and freezers (with electricity); greenhouses (glass); smokehouse; irrigation ditches and pumps; mills; riding and pack animals; ox ploughs; tractors (Phase 3 mechanics) |
 
 ## 13. Performance

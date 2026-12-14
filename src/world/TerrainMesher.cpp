@@ -78,6 +78,7 @@ struct Wall {
 
 struct Builder {
   ChunkMesh& out;
+  double ox = 0, oz = 0;  // the chunk's corner, in cells: vertices are made relative to it
   float minY = 1e9f, maxY = -1e9f;
   std::uint8_t rgba[4] = {255, 255, 255, 255};
   std::vector<Wall> walls;
@@ -108,6 +109,7 @@ struct Builder {
 
   // Horizontal face at plate height y over cells [x0, x1) x [z0, z1).
   void flat(MeshArrays& m, Mat mat, double x0, double x1, double z0, double z1, std::int32_t y, bool up) {
+    x0 -= ox, x1 -= ox, z0 -= oz, z1 -= oz;
     const float X0 = float(x0 * kCellM), X1 = float(x1 * kCellM), Z0 = float(z0 * kCellM), Z1 = float(z1 * kCellM);
     const float Y = float(y * kPlateM);
     const float p[4][3] = {{X0, Y, Z0}, {X0, Y, Z1}, {X1, Y, Z1}, {X1, Y, Z0}};
@@ -153,6 +155,7 @@ struct Builder {
   // face is at x1 and x0 respectively (pass the same x twice for a merged wall), likewise z for 2 and 3.
   void emitWall(MeshArrays& m, Mat mat, double x0, double x1, double z0, double z1, int dir, std::int32_t y0, std::int32_t y1) {
     colour(mat);
+    x0 -= ox, x1 -= ox, z0 -= oz, z1 -= oz;
     const float Y0 = float(y0 * kPlateM), Y1 = float(y1 * kPlateM);
     float p[4][3], n[3] = {0, 0, 0};
     float u0, u1;
@@ -245,6 +248,8 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
   out.lod = lod;
   out.mesh = {};
   Builder b{out};
+  b.ox = double(cx * kChunkCells);
+  b.oz = double(cz * kChunkCells);
 
   // Columns for the chunk plus a one-block border (for the sides at the chunk's edge).
   const int W = N + 2;

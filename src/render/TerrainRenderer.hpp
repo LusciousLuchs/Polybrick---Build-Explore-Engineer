@@ -27,16 +27,18 @@ class TerrainRenderer {
   void init(const world::Terrain& terrain);
   void shutdown();
 
-  // Schedules missing and changed chunks around the camera and uploads finished ones. Call once a frame.
-  void update(foundry::compat::Vector3 cam, float distance);
-  void draw(BrickRenderer& r, foundry::compat::Vector3 cam, foundry::compat::Vector3 forward, float distance);
+  // Schedules missing and changed chunks around the camera (world metres) and uploads finished ones. Call once a frame.
+  void update(DVec3 cam, float distance);
+  // Chunks are drawn moved from their corners to where the renderer's origin (BrickRenderer::setOrigin) puts them.
+  void draw(BrickRenderer& r, DVec3 cam, foundry::compat::Vector3 forward, float distance);
+  // `cam` here is where the renderer draws the camera (relative to its origin).
   void drawWater(BrickRenderer& r, foundry::compat::Vector3 cam, float distance, foundry::compat::Color tint);
   // The day whose snow to show (a fraction of the year, world/Climate.hpp; -1 for none). When it changes, chunks the
   // snow could look different on are re-built in the background, nearest first.
   void setSnowYear(double yearFraction) { snowYear_ = yearFraction; }
 
   // Are the chunks around a point built (at any detail)? Used to hold the loading screen.
-  bool readyAround(foundry::compat::Vector3 p, int radiusChunks) const;
+  bool readyAround(DVec3 p, int radiusChunks) const;
   std::size_t chunkCount() const { return chunks_.size(); }
   std::size_t pending() const;
   std::size_t lastTriangles() const { return lastTriangles_; }
