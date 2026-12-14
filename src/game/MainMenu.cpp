@@ -230,7 +230,13 @@ void MainMenu::drawNewWorld(Action& a) {
     ImGui::Combo("Size", &size, kSizes, 4);
     in.gen.sizeKm = kSizeKm[size];
     ImGui::SliderFloat("Land", &in.gen.landAmount, 0.1f, 0.9f, in.gen.landAmount < 0.35f ? "Islands" : in.gen.landAmount > 0.65f ? "Continents" : "Mixed");
+    ImGui::SliderFloat("Hills", &in.gen.hills, 0.0f, 2.0f, in.gen.hills < 0.05f ? "Flat" : "%.1fx");
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("Hills, highlands, mesas and karst, shaped from real places: Tuscany, the Palouse, the Lake\n"
+                        "District, the Smokies, Monument Valley, Guilin and more, scaled down to brick size.");
     ImGui::SliderFloat("Mountains", &in.gen.mountains, 0.3f, 2.0f, "%.1fx");
+    if (ImGui::IsItemHovered())
+      ImGui::SetTooltip("Mountain ranges, shaped from the Alps, the Dolomites, the Rockies and New Zealand's Southern Alps.");
     ImGui::SliderFloat("Trees and plants", &in.gen.vegetation, 0.3f, 2.0f, "%.1fx");
     ImGui::SliderFloat("Stone and ore", &in.gen.resourceAbundance, 0.3f, 2.0f, "%.1fx");
     ImGui::SliderFloat("Day length", &in.dayMinutes, 10, 60, "%.0f minutes");

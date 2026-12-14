@@ -4,7 +4,8 @@
 // Terrain is a field of cells on the lattice, one stud across (0.30 m) and one plate tall (0.12 m). Generation gives
 // each column a height (in plates; sea level is 0), a surface material and the material under it, from:
 //   1. continents and oceans (low-frequency noise, an ocean ring at the world's edge),
-//   2. rolling hills and ridged mountain ranges,
+//   2. hills and mountain ranges: from generator version 2, patches of real-world elevation (world/Topo.hpp) scattered
+//      over the land by climate and a relief field; version 1 worlds keep their noise hills and ridged ranges,
 //   3. climate: temperature from latitude and height, moisture from noise and nearness to the sea,
 //   4. a biome from the climate, so neighbouring biomes make sense together.
 // Then natural features (trees, bushes, rocks, ore outcrops) are scattered on a jittered grid by biome.
@@ -17,10 +18,11 @@
 #include <vector>
 
 #include "core/Lattice.hpp"
+#include "world/Topo.hpp"
 
 namespace pb::world {
 
-inline constexpr int kGeneratorVersion = 1;
+inline constexpr int kGeneratorVersion = 2;  // 2: real-world hills (0.11); 1: noise only
 inline constexpr int kChunkCells = 32;        // columns per chunk side (9.6 m)
 inline constexpr double kCellM = pb::kStudM;   // a cell: one stud across, one plate (pb::kPlateM) tall
 
@@ -56,6 +58,7 @@ struct WorldSettings {
   float resourceAbundance = 1.0f; // multiplies ore and rock density
   float vegetation = 1.0f;        // multiplies tree and bush density
   float mountains = 1.0f;         // height of mountain ranges
+  float hills = 1.0f;             // height of hills, highlands, mesas and karst (generator version 2)
   float landAmount = 0.5f;        // 0 = mostly ocean and islands, 1 = mostly land
   int generatorVersion = kGeneratorVersion;
 };
@@ -109,9 +112,12 @@ class FeatureLibrary {
   const std::vector<FeatureDef>& defs() const { return defs_; }
   const FeatureDef& def(std::uint16_t i) const { return defs_[i]; }
   int find(const std::string& id) const;
+  // Real-world terrain patches, read by load() from the topo/ folder beside the features file.
+  const TopoLibrary& topo() const { return topo_; }
 
  private:
   std::vector<FeatureDef> defs_;
+  TopoLibrary topo_;
 };
 
 struct Feature {
@@ -140,10 +146,18 @@ class WorldGen {
 
   // Climate pieces, for tests and the HUD.
   double elevationM(double mx, double mz, double* continent = nullptr, double* mountainMask = nullptr) const;
+  // The real-world patch (and its family) most shaping the land at (mx, mz), or null (generator version 2).
+  const TopoPatch* topoAt(double mx, double mz) const;
 
  private:
+  double hillsV2(double mx, double mz, double c) const;
+  double mountainsV2(double mx, double mz) const;
+  TopoDrop hillDrop(std::int64_t i, std::int64_t j) const;
+  TopoDrop mountainDrop(std::int64_t i, std::int64_t j) const;
+
   WorldSettings s_;
   const FeatureLibrary* features_;
+  std::uint64_t dropKey_ = 0;  // what the drop cache must match: the seed and settings that shape the drops
 };
 
 }  // namespace pb::world

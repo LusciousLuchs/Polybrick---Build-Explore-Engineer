@@ -1583,7 +1583,7 @@ static void testSafeSpawn() {
   // Step out to it and it's a lion again.
   if (c) {
     const double dx = c->pos.x - spawn.x, dz = c->pos.z - spawn.z, l = std::hypot(dx, dz);
-    const double x = c->pos.x - dx / l * 3, z = c->pos.z - dz / l * 3;
+    const double x = c->pos.x + dx / l * 3, z = c->pos.z + dz / l * 3;  // just beyond it, outside the safe area
     pl.pos = {x, w.terrain().surfaceY(std::int64_t(std::floor(x / world::kCellM)), std::int64_t(std::floor(z / world::kCellM))) * kPlateM, z};
     tickFine(w, 15.0f);
     CHECK(pl.needs.health < 95 || pl.dead);

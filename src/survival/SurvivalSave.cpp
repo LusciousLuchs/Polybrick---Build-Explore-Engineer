@@ -103,6 +103,7 @@ void writeSettings(json::Writer& w, const world::WorldSettings& g) {
       .key("resourceAbundance").value(double(g.resourceAbundance))
       .key("vegetation").value(double(g.vegetation))
       .key("mountains").value(double(g.mountains))
+      .key("hills").value(double(g.hills))
       .key("landAmount").value(double(g.landAmount))
       .key("generatorVersion").value(g.generatorVersion)
       .endObject();
@@ -115,8 +116,9 @@ world::WorldSettings readSettings(const json::Value& v) {
   g.resourceAbundance = float(v.number("resourceAbundance", 1));
   g.vegetation = float(v.number("vegetation", 1));
   g.mountains = float(v.number("mountains", 1));
+  g.hills = float(v.number("hills", 1));
   g.landAmount = float(v.number("landAmount", 0.5));
-  g.generatorVersion = int(v.integer("generatorVersion", world::kGeneratorVersion));
+  g.generatorVersion = int(v.integer("generatorVersion", 1));  // worlds from before it was saved
   return g;
 }
 

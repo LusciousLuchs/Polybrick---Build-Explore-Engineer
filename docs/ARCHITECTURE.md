@@ -415,6 +415,25 @@ same thing wherever it makes sense. Actions are in groups:
   7. Caves.
   8. Brick-built vegetation.
   9. Structures and settlements from blueprint templates on a jittered grid.
+- **Real-world hills (built, generator version 2, 0.10.2):** hills, highlands, mesas, karst and mountain ranges are
+  shaped from patches of real elevation: 17 places (Val d'Orcia, the Palouse, the Driftless Area, the Cotswolds, the
+  Yorkshire Dales, the Black Forest, the Great Smokies, the Lake District, the Chaine des Puys, Snowdonia, the
+  Bernese Oberland, the Dolomites, Colorado's Front Range, New Zealand's Southern Alps, Monument Valley, the Grand
+  Canyon and Guilin), baked by `tools/bake_topo.py` from the open Terrain Tiles dataset (SRTM, 3DEP, ETOPO1, GMTED2010,
+  EU-DEM; attribution in `data/world/topo/README.md`) into 256 × 256 16-bit grids (`data/world/topo`, 2.2 MB).
+  - `world/Topo.hpp` lays a layer of patches as "drops" on a grid: each drop picks a patch, one of eight turns and
+    mirrorings, a window a quarter of the patch across, and a height, all hashed from the seed. Each covers the square
+    two spacings wide round it with a tent weight (cubed, so patches keep their character), so four drops cover every
+    point and no patch edge ever shows. Heights are sampled with Catmull-Rom curves, so slopes are smooth.
+  - Each drop is fitted to the lowest and highest point in its window, so its height is real peak to valley: rolling
+    18 m, hills 35 m, highlands 52 m, karst 42 m, canyon country 36 m, mountains 110 m, times 0.6–1.4 by a slow relief
+    field and the world's **Hills** and **Mountains** settings.
+  - The hill layer (drops 520 m apart) covers the land, fading out towards the coast; the family is chosen from the
+    climate the drop's centre will have (hot and dry: canyon country; hot and wet: karst; elsewhere rolling, hills or
+    highlands by the relief field). The mountain layer (900 m apart) rises where the mountain mask allows, with a
+    little of the old ridged noise to join peaks into ranges.
+  - Drops are cached per thread (terrain is generated on worker threads). Version 1 worlds skip all of this and keep
+    exactly the terrain they had; a save without a version reads as 1.
 - **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
   generator. They're made of real parts, so players can use or salvage them.
 - **Large worlds:** 64-bit chunk coordinates, camera-relative rendering and double-precision physics. A 16 km world has

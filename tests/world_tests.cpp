@@ -329,6 +329,69 @@ static void testMesher() {
   CHECK(std::abs(upArea(after.mesh) - (chunkArea + kCellM * kCellM)) < 1e-3);
 }
 
+// Real-world hills (generator version 2): the patches load, new worlds use them, old worlds don't change.
+static void testRealHills() {
+  const TopoLibrary& topo = g_features.topo();
+  CHECK(topo.patches().size() >= 12);
+  for (int f = 0; f < kTopoFamilies; ++f) CHECK(!topo.family(TopoFamily(f)).empty());
+  for (const TopoPatch& p : topo.patches()) {
+    CHECK(p.size == 256 && p.h.size() == 256u * 256u);
+    CHECK(p.highM > p.lowM);
+    const double a = p.sample(10.3, 200.7);
+    CHECK(a >= 0 && a <= 1);
+  }
+  // Land relief over a square of a 4 km world: v2 is hillier; "Hills 0" flattens it again.
+  auto relief = [](int version, float hills, double* meanOut) {
+    WorldSettings s;
+    s.seed = 7;
+    s.generatorVersion = version;
+    s.hills = hills;
+    WorldGen g(s, &g_features);
+    // Mean height, and how much the ground rises or falls from one sample to the next, 12 m on (land only).
+    double sum = 0, rise = 0;
+    int n = 0;
+    for (int i = -60; i <= 60; ++i)
+      for (int j = -60; j <= 60; ++j) {
+        const Column c = g.column(std::int64_t(i * 40), std::int64_t(j * 40));  // every 12 m over 1.45 km
+        const Column e = g.column(std::int64_t(i * 40 + 40), std::int64_t(j * 40));
+        if (c.height <= 0 || e.height <= 0) continue;
+        sum += c.height * kPlateM;
+        rise += std::abs(e.height - c.height) * kPlateM;
+        ++n;
+      }
+    if (meanOut) *meanOut = sum / std::max(1, n);
+    return rise / std::max(1, n);
+  };
+  double m1 = 0, m2 = 0;
+  const double r1 = relief(1, 1, &m1), r2 = relief(2, 1, &m2), flat = relief(2, 0, nullptr);
+  std::printf("  rise per 12 m: v1 %.2f m (mean height %.1f), v2 %.2f m (mean %.1f), v2 with no hills %.2f m\n", r1, m1, r2, m2, flat);
+  CHECK(r2 > r1 * 1.2);
+  CHECK(m2 > m1 + 3);
+  CHECK(flat < r2 * 0.8);
+  // The same answer every time, from any thread's cache.
+  {
+    WorldSettings s;
+    s.seed = 99;
+    WorldGen a(s, &g_features), b(s, &g_features);
+    bool same = true;
+    for (int i = 0; i < 400; ++i) same &= a.column(i * 97 - 2000, i * 61 - 9000).height == b.column(i * 97 - 2000, i * 61 - 9000).height;
+    CHECK(same);
+    CHECK(a.topoAt(300, 200) == b.topoAt(300, 200));
+  }
+  // Version 1 worlds keep exactly their terrain: no patches in their sums.
+  {
+    WorldSettings s1;
+    s1.seed = 7;
+    s1.generatorVersion = 1;
+    FeatureLibrary none;  // no topo folder
+    WorldGen withTopo(s1, &g_features), without(s1, &none);
+    bool same = true;
+    for (int i = 0; i < 400; ++i) same &= withTopo.column(i * 31, -i * 17).height == without.column(i * 31, -i * 17).height;
+    CHECK(same);
+    CHECK(withTopo.topoAt(0, 0) == nullptr);
+  }
+}
+
 int main() {
   std::string errors;
   if (!g_lib.loadPack("data", errors) || !g_features.load("data/world/features.json", errors)) {
@@ -343,5 +406,6 @@ int main() {
   testTerrainAsGround();
   testBuildingOnTerrain();
   testMesher();
+  testRealHills();
   return testResult();
 }

@@ -15,7 +15,13 @@ namespace {
 enum Salt : std::uint64_t {
   kContinent = 101, kHills = 202, kMountainMask = 303, kRidge = 404, kTemp = 505, kMoist = 606, kBadlands = 707,
   kVolcano = 808, kClay = 909, kDetail = 1010, kFeature = 1111, kFeatureJitter = 1212, kIslands = 1313,
+  kRelief = 1414, kHillDrop = 1515, kMountainDrop = 1616,
 };
+
+// Real-world hills (generator version 2): drops of each layer this far apart (metres), and how high each family
+// stands at its tallest (metres, before the world's Hills or Mountains setting).
+constexpr double kHillSpacing = 520, kMountainSpacing = 900;
+constexpr double kFamilyHeight[kTopoFamilies] = {18, 35, 52, 110, 36, 42};
 
 const char* kBiomeNames[kBiomeCount] = {"Ocean",  "Tropical Coast", "Grasslands", "Temperate Forest", "Desert",
                                         "Jungle", "Savannah",       "Taiga",      "Tundra",           "Arctic",
@@ -79,6 +85,11 @@ int FeatureLibrary::find(const std::string& id) const {
 bool FeatureLibrary::load(const std::string& path, std::string& errors) {
   json::Document doc;
   if (!doc.loadFile(path, errors)) return false;
+  {
+    const std::size_t slash = path.find_last_of("/\\");
+    const std::string dir = slash == std::string::npos ? std::string("topo") : path.substr(0, slash) + "/topo";
+    if (!topo_.load(dir, errors)) return false;
+  }
   defs_.clear();
   bool ok = true;
   for (json::Value f : doc.root().get("features").items()) {
@@ -141,6 +152,10 @@ bool FeatureLibrary::load(const std::string& path, std::string& errors) {
 
 WorldGen::WorldGen(WorldSettings settings, const FeatureLibrary* features) : s_(settings), features_(features) {
   s_.sizeKm = std::clamp(s_.sizeKm, 1, 32);
+  s_.hills = std::clamp(s_.hills, 0.0f, 3.0f);
+  std::uint32_t hb = 0;
+  std::memcpy(&hb, &s_.hills, sizeof hb);
+  dropKey_ = noise::mix64(s_.seed ^ noise::mix64(std::uint64_t(hb) << 16 ^ std::uint64_t(s_.sizeKm)));
 }
 
 std::int64_t WorldGen::halfCells() const { return std::int64_t(s_.sizeKm * 500.0 / kCellM); }
@@ -154,18 +169,31 @@ double WorldGen::elevationM(double mx, double mz, double* continentOut, double* 
   c += noise::fbm(seed, kIslands, mx / 380.0, mz / 380.0, 3) * 0.12;  // islands and ragged coasts
   const double edge = std::max(std::fabs(mx), std::fabs(mz)) / half;
   c -= noise::smoothstep(0.62, 0.98, edge) * 1.3;
+  const bool real = s_.generatorVersion >= 2 && features_ && !features_->topo().empty();
   double e;
   if (c < 0) {
     e = c * 48.0;  // continental shelf, then deep water
     e = std::max(e, -40.0);
+  } else if (real) {
+    e = 1.0 + c * 12.0 + noise::fbm(seed, kHills, mx / 240.0, mz / 240.0, 4) * 2.5 * std::min(1.0, c * 4.0);
   } else {
     e = 1.0 + c * 16.0 + noise::fbm(seed, kHills, mx / 240.0, mz / 240.0, 4) * 5.0 * std::min(1.0, c * 4.0);
   }
   // Mountain ranges where a broad mask allows, rising from land only.
   double mask = noise::smoothstep(0.10, 0.50, noise::fbm(seed, kMountainMask, mx / 1700.0, mz / 1700.0, 3));
   mask *= noise::smoothstep(0.03, 0.18, c);
-  const double ridge = noise::ridged(seed, kRidge, mx / 430.0, mz / 430.0, 5);
-  e += mask * ridge * 115.0 * s_.mountains;
+  if (real) {
+    // Real hills over the land, fading out towards the coast; real ranges where the mask allows, with a little of
+    // the old ridges to join them up.
+    if (c > 0) e += hillsV2(mx, mz, c) * noise::smoothstep(0.0, 0.2, c) * (1 - 0.6 * mask);
+    if (mask > 0) {
+      const double ridge = noise::ridged(seed, kRidge, mx / 430.0, mz / 430.0, 5);
+      e += mask * (mountainsV2(mx, mz) + ridge * 25.0) * s_.mountains;
+    }
+  } else {
+    const double ridge = noise::ridged(seed, kRidge, mx / 430.0, mz / 430.0, 5);
+    e += mask * ridge * 115.0 * s_.mountains;
+  }
   // Volcanoes: rare cones.
   const double v = noise::fbm(seed, kVolcano, mx / 2600.0, mz / 2600.0, 2);
   if (v > 0.55 && c > 0.05) {
@@ -175,6 +203,107 @@ double WorldGen::elevationM(double mx, double mz, double* continentOut, double* 
   if (continentOut) *continentOut = c;
   if (maskOut) *maskOut = mask;
   return e;
+}
+
+// ---- Real-world hills (generator version 2) ------------------------------------------------------------------------
+
+namespace {
+// The climate a drop's centre will have, roughly (as column() works it out, before height): which family suits it.
+TopoFamily familyFor(std::uint64_t seed, double mx, double mz, double half, double relief) {
+  const double lat = std::min(1.0, std::fabs(mz) / half);
+  const double t = 29.0 - 52.0 * std::pow(lat, 1.25) + noise::fbm(seed, kTemp, mx / 900.0, mz / 900.0, 3) * 7.0;
+  const double m = noise::fbm(seed, kMoist, mx / 800.0, mz / 800.0, 4) * 0.5 + 0.5;
+  if (t > 21 && m < 0.42) return relief > 0.3 ? TopoFamily::Canyon : TopoFamily::Rolling;  // desert, badlands
+  if (t > 21 && m > 0.62) return relief > 0.5 ? TopoFamily::Karst : TopoFamily::Hills;     // jungle
+  if (relief < 0.33) return TopoFamily::Rolling;
+  if (relief < 0.68) return TopoFamily::Hills;
+  return TopoFamily::Highlands;
+}
+
+// A small cache per thread: neighbouring columns ask about the same few drops (terrain is meshed on worker threads).
+struct DropCache {
+  struct Slot {
+    std::uint64_t key = ~0ull, seed = 0;
+    const void* gen = nullptr;
+    TopoDrop drop;
+  };
+  std::array<Slot, 64> slots;
+};
+thread_local DropCache t_drops;
+
+template <class Make>
+TopoDrop cachedDrop(const void* gen, std::uint64_t seed, std::uint64_t layer, std::int64_t i, std::int64_t j, Make&& make) {
+  const std::uint64_t key = (std::uint64_t(std::uint32_t(i)) << 32 | std::uint32_t(j)) ^ (layer << 62);
+  DropCache::Slot& s = t_drops.slots[noise::mix64(key ^ seed) & 63];
+  if (s.key == key && s.seed == seed && s.gen == gen) return s.drop;
+  s.key = key;
+  s.seed = seed;
+  s.gen = gen;
+  s.drop = make();
+  return s.drop;
+}
+
+TopoDrop makeDrop(const TopoLibrary& lib, const std::vector<int>& choices, std::uint64_t h, double spacing,
+                  double height) {
+  TopoDrop d;
+  if (choices.empty()) return d;
+  d.patch = choices[std::size_t(noise::mix64(h) % choices.size())];
+  const TopoPatch& p = lib.patches()[std::size_t(d.patch)];
+  d.turn = int(noise::mix64(h + 1) & 7);
+  // The footprint takes a quarter of the patch across (so a real hill a kilometre wide is about 300 m here), its
+  // centre anywhere that keeps it inside.
+  d.radiusPx = p.size * 0.125 * (spacing / 520.0);
+  const double slack = p.size * 0.5 - d.radiusPx - 1;
+  d.u = p.size * 0.5 + (noise::unit(noise::mix64(h + 2)) * 2 - 1) * slack;
+  d.v = p.size * 0.5 + (noise::unit(noise::mix64(h + 3)) * 2 - 1) * slack;
+  d.amplitude = height * (0.75 + 0.5 * noise::unit(noise::mix64(h + 4)));
+  topoFitDrop(lib, d);
+  // A window that's nearly flat in a hilly patch stays fairly flat, not stretched into cliffs.
+  const double span = d.hi - d.lo;
+  if (span < 0.25) d.amplitude *= span / 0.25;
+  return d;
+}
+}  // namespace
+
+TopoDrop WorldGen::hillDrop(std::int64_t i, std::int64_t j) const {
+  return cachedDrop(features_, dropKey_, 0, i, j, [&] {
+    const double mx = double(i) * kHillSpacing, mz = double(j) * kHillSpacing;
+    const double relief = std::clamp(noise::fbm(s_.seed, kRelief, mx / 2400.0, mz / 2400.0, 3) * 0.75 + 0.5, 0.0, 1.0);
+    const TopoFamily f = familyFor(s_.seed, mx, mz, s_.sizeKm * 500.0, relief);
+    const TopoLibrary& lib = features_->topo();
+    const std::vector<int>& pool = lib.family(f).empty() ? lib.family(TopoFamily::Hills) : lib.family(f);
+    const double height = kFamilyHeight[int(f)] * (0.6 + 0.8 * relief) * s_.hills;
+    return makeDrop(lib, pool, noise::hash(s_.seed, kHillDrop, i, j), kHillSpacing, height);
+  });
+}
+
+TopoDrop WorldGen::mountainDrop(std::int64_t i, std::int64_t j) const {
+  return cachedDrop(features_, dropKey_, 1, i, j, [&] {
+    const TopoLibrary& lib = features_->topo();
+    return makeDrop(lib, lib.family(TopoFamily::Mountains), noise::hash(s_.seed, kMountainDrop, i, j), kMountainSpacing,
+                    kFamilyHeight[int(TopoFamily::Mountains)]);
+  });
+}
+
+double WorldGen::hillsV2(double mx, double mz, double) const {
+  return topoLayer(features_->topo(), mx, mz, kHillSpacing, [&](std::int64_t i, std::int64_t j) { return hillDrop(i, j); });
+}
+
+double WorldGen::mountainsV2(double mx, double mz) const {
+  return topoLayer(features_->topo(), mx, mz, kMountainSpacing,
+                   [&](std::int64_t i, std::int64_t j) { return mountainDrop(i, j); });
+}
+
+const TopoPatch* WorldGen::topoAt(double mx, double mz) const {
+  if (s_.generatorVersion < 2 || !features_ || features_->topo().empty()) return nullptr;
+  double mask = 0, c = 0;
+  elevationM(mx, mz, &c, &mask);
+  if (c < 0) return nullptr;
+  const bool mountain = mask > 0.4;
+  const double sp = mountain ? kMountainSpacing : kHillSpacing;
+  const std::int64_t i = std::int64_t(std::llround(mx / sp)), j = std::int64_t(std::llround(mz / sp));
+  const TopoDrop d = mountain ? mountainDrop(i, j) : hillDrop(i, j);
+  return d.patch < 0 ? nullptr : &features_->topo().patches()[std::size_t(d.patch)];
 }
 
 Column WorldGen::column(std::int64_t x, std::int64_t z) const {
