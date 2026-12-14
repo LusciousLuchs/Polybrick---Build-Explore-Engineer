@@ -21,12 +21,28 @@ inline constexpr ItemIndex kNoItem = 0xFFFF;
 inline constexpr StationIndex kHand = 0xFFFF;  // "made by hand": no station
 
 struct ToolInfo {
-  std::string kind;        // axe, pick, shovel, knife, hammer, spear
-  int tier = 0;            // 0 stone, 1 copper, 2 bronze
+  // Tools: axe, pick, shovel, knife, hammer. Weapons: spear, club, mace, sword, war_axe (melee); bow, sling (ranged).
+  std::string kind;
+  int tier = 0;            // 0 stone or wood, 1 copper, 2 bronze
   float speed = 1;
   int durability = 100;
-  // As a weapon (0: from the kind and tier; see Rules::weapon).
-  float damage = 0, reach = 0, swing = 0;
+  // As a weapon (0 or empty: from the kind and tier; see Rules::weapon).
+  float damage = 0, reach = 0, swing = 0, stagger = -1, sweep = -1, charge = 0, stamina = 0;
+  std::string type;        // damage type id ("cut", "blunt", "pierce")
+  // Ranged weapons: what they shoot and how hard.
+  std::string ammo;        // ammo kind: "arrow", "shot"
+  float draw = 0;          // seconds to full draw
+  float launch = 0;        // metres per second at full draw
+  float power = 0;         // multiplies the ammo's damage
+};
+
+// Something a ranged weapon shoots: arrows for bows, stones for slings.
+struct AmmoInfo {
+  std::string kind;        // matches ToolInfo::ammo
+  float damage = 8;        // at full draw, before the weapon's power
+  life::DamageType type = life::DamageType::Pierce;
+  float stagger = 0;       // seconds it stuns what it hits
+  float recover = 0.5f;    // chance you can pick it up again after it lands or hits
 };
 
 // What a strike with the item in hand does to an animal.
@@ -35,6 +51,14 @@ struct WeaponStats {
   float reach = 2.4f;            // metres
   float swing = 0.55f;           // seconds between swings
   life::DamageType type = life::DamageType::Blunt;
+  float stagger = 0;             // seconds a hit stuns the animal: it stops, and an attack it was winding up is lost
+  float sweep = 0;               // share of the damage dealt to other animals in the arc in front of you
+  float charge = 1;              // multiplies damage against an animal charging at you (set a spear)
+  float stamina = 3;             // stamina each swing costs
+  // Ranged.
+  bool ranged = false;
+  std::string ammo;
+  float draw = 0, launch = 0, power = 1;
 };
 
 struct FoodInfo {
@@ -51,6 +75,8 @@ struct ItemDef {
   ToolInfo tool;
   bool isFood = false;
   FoodInfo food;
+  bool isAmmo = false;
+  AmmoInfo ammo;
   ItemIndex returns = kNoItem;           // what is left after eating or drinking (an empty pot)
   StationIndex placesStation = kHand;    // placing it puts down this station
   bool placesTerrain = false;

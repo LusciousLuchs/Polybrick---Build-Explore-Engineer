@@ -265,6 +265,8 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
 
   // Wildlife.
   player_.swing = std::max(0.0f, player_.swing - dt);
+  if (player_.draw >= 0 && !canDraw().ok) player_.draw = -1;  // put away, out of ammo, or dead
+  updateProjectiles(dt);
   habitatRefresh_ += dt;
   if (habitatRefresh_ > 20) {  // harvested things grow back
     habitatRefresh_ = 0;
@@ -1026,28 +1028,224 @@ Result SurvivalWorld::strike(std::uint32_t id, DVec3 eye, DVec3 dir) {
   const int slot = player_.hotbar;
   const ItemStack& hand = player_.inv.slots[std::size_t(slot)];
   const WeaponStats w = rules_.weapon(hand.empty() ? kNoItem : hand.item);
-  float dmg = w.damage;
-  if (player_.needs.stamina < 5) dmg *= 0.6f;  // tired
-  dmg *= dietState(player_.needs).strike;      // short of protein
+  float base = w.damage;
+  if (player_.needs.stamina < 5) base *= 0.6f;  // tired
+  base *= dietState(player_.needs).strike;      // short of protein
+  float dmg = base;
   // A sleeping or resting animal doesn't see it coming.
   if (c.mode == life::Mode::Sleep || c.mode == life::Mode::Rest) dmg *= 2;
+  // A spear set against a charge: it runs onto the point.
+  const bool charging = c.mode == life::Mode::Chase && c.target == life::kPlayer && c.speed > 2;
+  if (charging) dmg *= w.charge;
   std::uint32_t got = 0;
   double t = 0;
   life_->raycast(eye, dir, w.reach, false, got, t);
   const DVec3 point{eye.x + dir.x * t, eye.y + dir.y * t, eye.z + dir.z * t};
-  life_->hit(id, dmg, w.type, point, dir, {time_, daySeconds(), timeOfDay()});
+  const life::Clock clock{time_, daySeconds(), timeOfDay()};
+  life_->hit(id, dmg, w.type, point, dir, clock);
+  if (w.stagger > 0) life_->stagger(id, w.stagger);  // no-op if it died
+  // A sweeping blade catches others in the arc in front of you.
+  if (w.sweep > 0) {
+    const double fl = std::hypot(dir.x, dir.z);
+    std::vector<std::uint32_t> caught;
+    for (const life::Creature& o : life_->creatures()) {
+      if (o.id == id || !o.alive() || o.tame || o.mode == life::Mode::Burrowed || fl < 1e-6) continue;
+      const DVec3 oc = life_->center(o);
+      const double dx = oc.x - eye.x, dz = oc.z - eye.z, d = std::hypot(dx, dz);
+      const double reach = w.reach + life_->species().def(o.species).length * o.scale * 0.5;
+      if (d > reach || d < 1e-6 || std::abs(oc.y - eye.y) > 2.5) continue;
+      if ((dx * dir.x + dz * dir.z) / (d * fl) < 0.5) continue;  // within 60 degrees either side
+      caught.push_back(o.id);
+    }
+    for (std::uint32_t o : caught) life_->hit(o, base * w.sweep, w.type, life_->center(*life_->find(o)), dir, clock);
+  }
   player_.swing = w.swing;
-  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f);
-  r.message.clear();
+  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - w.stamina);
+  r.message = charging && w.charge > 1.01f ? "It ran onto your " + (hand.empty() ? std::string("fist") : rules_.item(hand.item).tool.kind) + ". " : "";
   if (!hand.empty() && rules_.item(hand.item).isTool) {
     const std::string kind = rules_.item(hand.item).tool.kind;
     if (player_.inv.wear(slot, wearAmount())) r.message = "Your " + kind + " broke! ";
   }
   for (life::HitEvent& h : life_->takeHits()) {
-    if (h.victim == id && h.killed) r.message += "You killed the " + lowerName(sd.name) + ".";
+    if (h.killed && h.attacker == life::kPlayer)
+      if (const life::Creature* v = life_->find(h.victim))
+        r.message += (h.victim == id ? "" : " ") + std::string("You killed the ") +
+                     lowerName(h.victim == id ? sd.name : life_->species().def(v->species).name) + ".";
     hits_.push_back(h);
   }
   return r;
+}
+
+// ---- Ranged weapons ------------------------------------------------------------------------------------------------
+
+int SurvivalWorld::ammoSlot() const {
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty()) return -1;
+  const WeaponStats w = rules_.weapon(hand.item);
+  if (!w.ranged) return -1;
+  int best = -1;
+  float bestDamage = -1;
+  for (int i = 0; i < Inventory::kSlots; ++i) {
+    const ItemStack& s = player_.inv.slots[std::size_t(i)];
+    if (s.empty()) continue;
+    const ItemDef& d = rules_.item(s.item);
+    if (d.isAmmo && d.ammo.kind == w.ammo && d.ammo.damage > bestDamage) {
+      best = i;
+      bestDamage = d.ammo.damage;
+    }
+  }
+  return best;
+}
+
+Result SurvivalWorld::canDraw() const {
+  if (player_.dead) return Result::no("");
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty()) return Result::no("");
+  const WeaponStats w = rules_.weapon(hand.item);
+  if (!w.ranged) return Result::no("");
+  if (ammoSlot() < 0) return Result::no(w.ammo == "arrow" ? "No arrows" : w.ammo == "shot" ? "No stones to sling" : "Nothing to shoot");
+  if (player_.swing > 0 && player_.draw < 0) return Result::no("");
+  return Result::yes("");
+}
+
+Result SurvivalWorld::drawWeapon(float dt) {
+  const Result r = canDraw();
+  if (!r.ok) {
+    player_.draw = -1;
+    return r;
+  }
+  const WeaponStats w = rules_.weapon(player_.inv.slots[std::size_t(player_.hotbar)].item);
+  // Tired arms draw slower.
+  const float rate = player_.needs.stamina < 5 ? 0.6f : dietState(player_.needs).work;
+  player_.draw = std::min(std::max(0.0f, player_.draw) + dt * rate, w.draw * 4);
+  return r;
+}
+
+float SurvivalWorld::drawFraction() const {
+  if (player_.draw < 0) return 0;
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty()) return 0;
+  const WeaponStats w = rules_.weapon(hand.item);
+  return w.ranged ? std::clamp(player_.draw / w.draw, 0.0f, 1.0f) : 0.0f;
+}
+
+Result SurvivalWorld::loose(DVec3 eye, DVec3 dir) {
+  const float f = drawFraction();
+  if (player_.draw < 0) return Result::no("");
+  const Result can = canDraw();
+  player_.draw = -1;
+  if (!can.ok) return can;
+  if (f < 0.2f) return Result::no("Draw it back further: hold the button");
+  const int slot = player_.hotbar;
+  const WeaponStats w = rules_.weapon(player_.inv.slots[std::size_t(slot)].item);
+  const int as = ammoSlot();
+  ItemStack& a = player_.inv.slots[std::size_t(as)];
+  const AmmoInfo& ai = rules_.item(a.item).ammo;
+  Projectile p;
+  p.id = nextProjectile_++;
+  p.ammo = a.item;
+  p.type = ai.type;
+  p.stagger = ai.stagger * f;
+  float dmg = ai.damage * w.power * (0.25f + 0.75f * f);
+  if (player_.needs.stamina < 5) dmg *= 0.6f;
+  dmg *= dietState(player_.needs).strike;
+  p.damage = dmg;
+  const double len = std::sqrt(dir.x * dir.x + dir.y * dir.y + dir.z * dir.z);
+  const DVec3 d = len > 1e-9 ? DVec3{dir.x / len, dir.y / len, dir.z / len} : DVec3{0, 0, 1};
+  const double speed = w.launch * (0.4 + 0.6 * f);
+  p.pos = {eye.x + d.x * 0.4, eye.y + d.y * 0.4, eye.z + d.z * 0.4};
+  p.vel = {d.x * speed, d.y * speed, d.z * speed};
+  projectiles_.push_back(p);
+  if (--a.count <= 0) a = {};
+  player_.swing = 0.25f;
+  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - w.stamina);
+  Result r = Result::yes("");
+  const std::string kind = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool.kind;
+  if (player_.inv.wear(slot, wearAmount())) r.message = "Your " + kind + " broke!";
+  return r;
+}
+
+void SurvivalWorld::updateProjectiles(float dt) {
+  const life::Clock clock{time_, daySeconds(), timeOfDay()};
+  for (std::size_t i = 0; i < projectiles_.size();) {
+    Projectile& p = projectiles_[i];
+    p.age += dt;
+    if (p.landed) {
+      bool gone = p.age > (p.keep ? kLandedSeconds : 2.0f);
+      // Walk over a whole one to pick it up.
+      if (!gone && p.keep && !player_.dead) {
+        const double dx = p.pos.x - player_.pos.x, dz = p.pos.z - player_.pos.z, dy = p.pos.y - player_.pos.y;
+        if (dx * dx + dz * dz < kPickupRange * kPickupRange && dy > -1.0 && dy < 2.5 && player_.inv.add(p.ammo, 1) == 0)
+          gone = true;
+      }
+      if (gone) projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
+      else ++i;
+      continue;
+    }
+    const ItemDef& ad = rules_.item(p.ammo);
+    auto land = [&](DVec3 at) {
+      p.landed = true;
+      p.age = 0;
+      p.pos = at;
+      p.keep = pb::noise::unit(rollSeed(0xA770, rolls_++)) < ad.ammo.recover;
+    };
+    // Move in short steps, checking animals, the ground and built parts along each.
+    const double speed = std::sqrt(p.vel.x * p.vel.x + p.vel.y * p.vel.y + p.vel.z * p.vel.z);
+    const int steps = std::max(1, int(std::ceil(speed * dt / 0.5)));
+    const float h = dt / float(steps);
+    for (int s = 0; s < steps && !p.landed; ++s) {
+      const DVec3 next{p.pos.x + p.vel.x * h, p.pos.y + p.vel.y * h, p.pos.z + p.vel.z * h};
+      const DVec3 seg{next.x - p.pos.x, next.y - p.pos.y, next.z - p.pos.z};
+      const double len = std::sqrt(seg.x * seg.x + seg.y * seg.y + seg.z * seg.z);
+      if (len < 1e-9) break;
+      const DVec3 dn{seg.x / len, seg.y / len, seg.z / len};
+      double best = len + 1;
+      // The ground: march in small steps.
+      for (double t = 0; t <= len; t += 0.08) {
+        const DVec3 q{p.pos.x + dn.x * t, p.pos.y + dn.y * t, p.pos.z + dn.z * t};
+        const CellPos c = cellAt(q);
+        if (terrain_.solid(c.x, c.y, c.z)) {
+          best = t;
+          break;
+        }
+      }
+      RayHit rh;
+      if (scene_.partCount() > 0 && scene_.raycast({p.pos.x / kTickM, p.pos.y / kTickM, p.pos.z / kTickM}, dn, rh) &&
+          rh.part != kGround && rh.t * kTickM < best)
+        best = rh.t * kTickM;
+      std::uint32_t cid = 0;
+      double ct = 0;
+      const bool hitAnimal = life_ && life_->raycast(p.pos, dn, std::min(best, len), false, cid, ct);
+      if (hitAnimal) {
+        const DVec3 at{p.pos.x + dn.x * ct, p.pos.y + dn.y * ct, p.pos.z + dn.z * ct};
+        const life::Creature* c = life_->find(cid);
+        if (c && !c->tame) {
+          float dmg = p.damage;
+          if (c->mode == life::Mode::Sleep || c->mode == life::Mode::Rest) dmg *= 2;  // never saw it coming
+          const std::string name = lowerName(life_->species().def(c->species).name);
+          life_->hit(cid, dmg, p.type, at, dn, clock);
+          if (p.stagger > 0) life_->stagger(cid, p.stagger);
+          for (life::HitEvent& e : life_->takeHits()) {
+            if (e.killed && e.victim == cid) notices_.push_back({cid, "You killed the " + name + ".", true});
+            hits_.push_back(e);
+          }
+        }
+        // It falls where it hit (whole, or broken).
+        const CellPos cc = cellAt(at);
+        land({at.x, std::min(at.y, double(terrain_.surfaceY(cc.x, cc.z)) * kPlateM + 0.05), at.z});
+        break;
+      }
+      if (best <= len) {
+        land({p.pos.x + dn.x * std::max(0.0, best - 0.05), p.pos.y + dn.y * std::max(0.0, best - 0.05),
+              p.pos.z + dn.z * std::max(0.0, best - 0.05)});
+        break;
+      }
+      p.pos = next;
+      p.vel.y -= kGravity * h;
+    }
+    if (!p.landed && (p.age > 12 || p.pos.y < -64)) projectiles_.erase(projectiles_.begin() + std::ptrdiff_t(i));
+    else ++i;
+  }
 }
 
 Result SurvivalWorld::canButcher(std::uint32_t id, float* seconds) const {

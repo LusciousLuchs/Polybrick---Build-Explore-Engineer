@@ -3,6 +3,7 @@
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -945,6 +946,226 @@ static void testTamingInWorld() {
   CHECK(w.life()->healthScale == 1.0f);
 }
 
+static void testWeapons() {
+  // Every weapon kind is known to Rules::weapon, and every ranged weapon has something to shoot.
+  std::map<std::string, int> ammoKinds;
+  for (const auto& d : g_rules.items())
+    if (d.isAmmo) ammoKinds[d.ammo.kind] += 1;
+  for (std::size_t i = 0; i < g_rules.items().size(); ++i) {
+    const ItemDef& d = g_rules.items()[i];
+    if (!d.isTool) continue;
+    const WeaponStats ws = g_rules.weapon(ItemIndex(i));
+    CHECK(ws.ranged || ws.damage > 3);  // better than a bare fist
+    if (ws.ranged) {
+      if (!ammoKinds.count(ws.ammo)) std::printf("%s shoots %s, which nothing is\n", d.id.c_str(), ws.ammo.c_str());
+      CHECK(ammoKinds.count(ws.ammo) == 1 && ws.draw > 0 && ws.launch > 10);
+    }
+  }
+  // Every weapon and ammo can be made.
+  std::map<ItemIndex, int> made;
+  for (const auto& pr : g_rules.processes())
+    for (const auto& o : pr.outputs) made[o.item] += 1;
+  for (const char* id : {"pb:wooden_spear", "pb:copper_spear", "pb:wooden_club", "pb:stone_mace", "pb:copper_mace",
+                         "pb:bronze_mace", "pb:copper_sword", "pb:bronze_sword", "pb:bronze_war_axe", "pb:short_bow",
+                         "pb:recurve_bow", "pb:sling", "pb:flint_arrow", "pb:bone_arrow", "pb:bronze_arrow"}) {
+    if (!made.count(item(id))) std::printf("nothing makes %s\n", id);
+    CHECK(made.count(item(id)) == 1);
+  }
+  // Each kind has its own character.
+  const WeaponStats sword = g_rules.weapon(item("pb:bronze_sword")), mace = g_rules.weapon(item("pb:bronze_mace"));
+  const WeaponStats spear = g_rules.weapon(item("pb:bronze_spear")), waraxe = g_rules.weapon(item("pb:bronze_war_axe"));
+  const WeaponStats club = g_rules.weapon(item("pb:wooden_club")), knife = g_rules.weapon(item("pb:bronze_knife"));
+  CHECK(sword.sweep > 0 && sword.stagger == 0 && sword.swing < mace.swing);
+  CHECK(mace.stagger > club.stagger && club.stagger > 0 && mace.type == life::DamageType::Blunt);
+  CHECK(spear.charge > 1 && spear.reach > sword.reach && spear.type == life::DamageType::Pierce);
+  CHECK(waraxe.damage > sword.damage && waraxe.damage > mace.damage && waraxe.stamina > sword.stamina);
+  CHECK(knife.swing < sword.swing);
+  CHECK(g_rules.weapon(item("pb:copper_sword")).damage < sword.damage);
+  CHECK(g_rules.weapon(item("pb:stone_mace")).damage < g_rules.weapon(item("pb:copper_mace")).damage);
+  const WeaponStats bow = g_rules.weapon(item("pb:short_bow")), recurve = g_rules.weapon(item("pb:recurve_bow"));
+  CHECK(bow.ranged && bow.ammo == "arrow" && recurve.power > bow.power && recurve.launch > bow.launch);
+  CHECK(g_rules.weapon(item("pb:sling")).ammo == "shot" && g_rules.item(item("pb:stone")).isAmmo);
+  CHECK(!g_rules.weapon(item("pb:stone_axe")).ranged);
+
+  WorldInfo info;
+  info.gen.seed = 2024;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  Player& pl = w.player();
+  pl.inv.clear();
+  tickFine(w, 0.1f);
+
+  // ---- The bow ----
+  pl.inv.add(item("pb:short_bow"), 1);
+  pl.hotbar = slotOf(w, item("pb:short_bow"));
+  CHECK(!w.canDraw().ok && w.canDraw().message == "No arrows");
+  CHECK(w.ammoSlot() < 0);
+  pl.inv.add(item("pb:flint_arrow"), 10);
+  pl.inv.add(item("pb:bronze_arrow"), 2);
+  CHECK(w.canDraw().ok);
+  CHECK(w.ammoSlot() == slotOf(w, item("pb:bronze_arrow")));  // the best arrows first
+  // A twitch of the string isn't a shot.
+  CHECK(w.drawWeapon(0.05f).ok);
+  CHECK(w.drawFraction() > 0 && w.drawFraction() < 0.2f);
+  CHECK(!w.loose(eyeOf(w), {0, 0, 1}).ok);
+  CHECK(pl.inv.count(item("pb:bronze_arrow")) == 2 && pl.draw < 0);
+  // Full draw at a deer.
+  const std::uint32_t deer = placeAnimal(w, "pb:deer", 9);
+  tickFine(w, 0.1f);
+  const float deerHealth = w.life()->find(deer)->health;
+  for (int i = 0; i < 20; ++i) CHECK(w.drawWeapon(0.05f).ok);
+  CHECK(w.drawFraction() == 1.0f);
+  CHECK(w.loose(eyeOf(w), aimAt(w, deer)).ok);
+  CHECK(pl.inv.count(item("pb:bronze_arrow")) == 1);
+  CHECK(w.projectiles().size() == 1 && !w.projectiles()[0].landed);
+  tickFine(w, 1.0f);
+  CHECK(w.life()->find(deer)->health < deerHealth);
+  CHECK(w.projectiles().empty() || w.projectiles()[0].landed);
+  // A full draw hits harder than a half one.
+  {
+    SurvivalWorld a(g_rules, g_features, info, &g_species), b(g_rules, g_features, info, &g_species);
+    for (SurvivalWorld* x : {&a, &b}) {
+      x->startNew();
+      x->player().inv.clear();
+      x->player().inv.add(item("pb:short_bow"), 1);
+      x->player().inv.add(item("pb:flint_arrow"), 1);
+      x->player().hotbar = 0;
+    }
+    a.drawWeapon(0.8f);
+    b.drawWeapon(0.4f);
+    a.loose(eyeOf(a), {0, 0.2, 1});
+    b.loose(eyeOf(b), {0, 0.2, 1});
+    CHECK(a.projectiles().size() == 1 && b.projectiles().size() == 1);
+    if (a.projectiles().size() == 1 && b.projectiles().size() == 1) {
+      CHECK(a.projectiles()[0].damage > b.projectiles()[0].damage);
+      CHECK(a.projectiles()[0].vel.z > b.projectiles()[0].vel.z);
+    }
+  }
+  // Arrows shot into the ground: some can be picked up again by walking over them.
+  w.life()->remove(deer);
+  w.player().inv.remove(item("pb:bronze_arrow"), pl.inv.count(item("pb:bronze_arrow")));
+  for (int i = 0; i < 6; ++i) {
+    for (int k = 0; k < 20; ++k) w.drawWeapon(0.05f);
+    CHECK(w.loose(eyeOf(w), {0.1 * (i - 3), -0.5, 0.86}).ok);
+    tickFine(w, 0.4f);
+  }
+  CHECK(pl.inv.count(item("pb:flint_arrow")) == 4);
+  int whole = 0;
+  DVec3 spot;
+  for (const Projectile& p : w.projectiles())
+    if (p.landed && p.keep) {
+      ++whole;
+      spot = p.pos;
+    }
+  CHECK(whole >= 1);
+  if (whole >= 1) {
+    pl.pos = {spot.x, pl.pos.y, spot.z - 0.5};
+    tickFine(w, 0.2f);
+    CHECK(pl.inv.count(item("pb:flint_arrow")) >= 5);
+  }
+  tickFine(w, 5.0f);
+  for (const Projectile& p : w.projectiles()) CHECK(p.landed && p.keep);  // broken ones are gone
+  // Put the bow away mid-draw: the draw is dropped.
+  w.drawWeapon(0.3f);
+  pl.hotbar = (pl.hotbar + 1) % 9;
+  tickFine(w, 0.1f);
+  CHECK(pl.draw < 0 && w.drawFraction() == 0);
+
+  // ---- A sling stone stuns ----
+  pl.inv.clear();
+  pl.inv.add(item("pb:sling"), 1);
+  pl.inv.add(item("pb:stone"), 5);
+  pl.hotbar = 0;
+  const std::uint32_t boar = placeAnimal(w, "pb:boar", 6);
+  tickFine(w, 0.1f);
+  for (int k = 0; k < 12; ++k) w.drawWeapon(0.05f);
+  CHECK(w.loose(eyeOf(w), aimAt(w, boar)).ok);
+  bool stunned = false;
+  for (int k = 0; k < 20 && !stunned; ++k) {
+    tickFine(w, 0.05f);
+    stunned = w.life()->find(boar)->stunned > 0;
+  }
+  CHECK(stunned);
+  CHECK(w.life()->find(boar)->health < w.life()->find(boar)->maxHealth);
+  w.life()->remove(boar);
+
+  // ---- Melee ----
+  // A mace stuns, and loses the animal the attack it was winding up.
+  pl.inv.clear();
+  pl.inv.add(item("pb:bronze_mace"), 1);
+  pl.hotbar = 0;
+  pl.swing = 0;
+  const std::uint32_t wolf = placeAnimal(w, "pb:wolf", 2.2);
+  w.life()->findMut(wolf)->windup = 0.1f;
+  const float stam = pl.needs.stamina;
+  CHECK(w.strike(wolf, eyeOf(w), aimAt(w, wolf)).ok);
+  CHECK(w.life()->find(wolf)->stunned > 0 && w.life()->find(wolf)->windup < 0);
+  CHECK(pl.needs.stamina <= stam - mace.stamina + 0.01f);
+  // While stunned it doesn't move.
+  const DVec3 at = w.life()->find(wolf)->pos;
+  tickFine(w, 0.2f);
+  CHECK(std::abs(w.life()->find(wolf)->pos.x - at.x) < 0.05 && std::abs(w.life()->find(wolf)->pos.z - at.z) < 0.05);
+  // A bigger animal shakes it off sooner.
+  const std::uint32_t bear = placeAnimal(w, "pb:bear", 9);
+  w.life()->stagger(bear, 1.0f);
+  w.life()->stagger(wolf, 1.0f);
+  CHECK(w.life()->find(bear)->stunned < w.life()->find(wolf)->stunned);
+  w.life()->remove(bear);
+  w.life()->remove(wolf);
+
+  // A sword sweeps: two animals side by side both take it.
+  pl.inv.clear();
+  pl.inv.add(item("pb:bronze_sword"), 1);
+  pl.hotbar = 0;
+  pl.swing = 0;
+  pl.needs = Needs{};
+  const std::uint32_t d1 = placeAnimal(w, "pb:deer", 2.0);
+  const std::uint32_t d2 = placeAnimal(w, "pb:deer", 2.0);
+  w.life()->findMut(d2)->pos.x += 0.9;
+  w.life()->findMut(d1)->pos.x -= 0.4;
+  const float h2 = w.life()->find(d2)->health;
+  CHECK(w.strike(d1, eyeOf(w), aimAt(w, d1)).ok);
+  CHECK(w.life()->find(d2)->health < h2);
+  CHECK(w.life()->find(d1)->maxHealth - w.life()->find(d1)->health > h2 - w.life()->find(d2)->health);  // the swept one takes less
+  w.life()->remove(d1);
+  w.life()->remove(d2);
+  // An axe doesn't sweep.
+  pl.inv.clear();
+  pl.inv.add(item("pb:bronze_axe"), 1);
+  pl.swing = 0;
+  const std::uint32_t e1 = placeAnimal(w, "pb:deer", 2.0);
+  const std::uint32_t e2 = placeAnimal(w, "pb:deer", 2.0);
+  w.life()->findMut(e2)->pos.x += 0.9;
+  w.life()->findMut(e1)->pos.x -= 0.4;
+  CHECK(w.strike(e1, eyeOf(w), aimAt(w, e1)).ok);
+  CHECK(w.life()->find(e2)->health == w.life()->find(e2)->maxHealth);
+  w.life()->remove(e1);
+  w.life()->remove(e2);
+
+  // A set spear: an animal charging at you takes far more.
+  float calm = 0, charge = 0;
+  for (int k = 0; k < 2; ++k) {
+    pl.inv.clear();
+    pl.inv.add(item("pb:bronze_spear"), 1);
+    pl.swing = 0;
+    const std::uint32_t b = placeAnimal(w, "pb:bear", 3.0);
+    life::Creature& c = *w.life()->findMut(b);
+    if (k == 1) {
+      c.mode = life::Mode::Chase;
+      c.target = life::kPlayer;
+      c.speed = 6;
+    }
+    const float before = c.health;
+    const Result r = w.strike(b, eyeOf(w), aimAt(w, b));
+    CHECK(r.ok);
+    (k == 0 ? calm : charge) = before - w.life()->find(b)->health;
+    if (k == 1) CHECK(r.message.find("ran onto") != std::string::npos);
+    w.life()->remove(b);
+  }
+  CHECK(charge > calm * 1.4f);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -963,5 +1184,6 @@ int main() {
   testDemandingDeath();
   testWildlife();
   testTamingInWorld();
+  testWeapons();
   return testResult();
 }

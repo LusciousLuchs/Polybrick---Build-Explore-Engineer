@@ -130,6 +130,33 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
       d.tool.damage = float(t.number("damage", 0));
       d.tool.reach = float(t.number("reach", 0));
       d.tool.swing = float(t.number("swing", 0));
+      d.tool.stagger = float(t.number("stagger", -1));
+      d.tool.sweep = float(t.number("sweep", -1));
+      d.tool.charge = float(t.number("charge", 0));
+      d.tool.stamina = float(t.number("stamina", 0));
+      d.tool.type = t.str("type");
+      d.tool.ammo = t.str("ammo");
+      d.tool.draw = float(t.number("draw", 0));
+      d.tool.launch = float(t.number("launch", 0));
+      d.tool.power = float(t.number("power", 0));
+      life::DamageType dt;
+      if (!d.tool.type.empty() && !life::damageTypeFromId(d.tool.type, dt)) {
+        errors += path + ": item " + d.id + ": unknown damage type '" + d.tool.type + "'\n";
+        ok = false;
+      }
+    }
+    json::Value am = v.get("ammo");
+    if (am.exists()) {
+      d.isAmmo = true;
+      d.ammo.kind = am.str("kind");
+      d.ammo.damage = float(am.number("damage", 8));
+      d.ammo.stagger = float(am.number("stagger", 0));
+      d.ammo.recover = float(am.number("recover", 0.5));
+      const std::string ty = am.str("type", "pierce");
+      if (d.ammo.kind.empty() || !life::damageTypeFromId(ty, d.ammo.type)) {
+        errors += path + ": item " + d.id + ": ammo needs a kind and a known damage type\n";
+        ok = false;
+      }
     }
     d.stack = int(v.integer("stack", d.isTool ? 1 : 50));
     if (d.stack < 1) d.stack = 1;
@@ -334,11 +361,17 @@ WeaponStats Rules::weapon(ItemIndex item) const {
     const char* kind;
     float damage, reach, swing;
     life::DamageType type;
+    float stagger, sweep, charge, stamina;
   };
+  using DT = life::DamageType;
+  // Base values at tier 0; each tier adds 30% damage.
   static const Kind kinds[] = {
-      {"knife", 7, 2.6f, 0.45f, life::DamageType::Cut},    {"axe", 10, 3.0f, 0.75f, life::DamageType::Cut},
-      {"pick", 9, 3.0f, 0.8f, life::DamageType::Pierce},   {"hammer", 9, 2.8f, 0.75f, life::DamageType::Blunt},
-      {"shovel", 6, 3.0f, 0.7f, life::DamageType::Blunt},  {"spear", 15, 3.6f, 0.7f, life::DamageType::Pierce},
+      {"knife", 7, 2.6f, 0.45f, DT::Cut, 0, 0, 1, 2},          {"axe", 10, 3.0f, 0.75f, DT::Cut, 0, 0, 1, 3.5f},
+      {"pick", 9, 3.0f, 0.8f, DT::Pierce, 0, 0, 1, 3.5f},      {"hammer", 9, 2.8f, 0.75f, DT::Blunt, 0.4f, 0, 1, 3.5f},
+      {"shovel", 6, 3.0f, 0.7f, DT::Blunt, 0.2f, 0, 1, 3},     {"spear", 15, 3.6f, 0.7f, DT::Pierce, 0, 0, 1.6f, 3},
+      {"club", 9, 2.8f, 0.8f, DT::Blunt, 0.6f, 0, 1, 4},       {"mace", 13, 2.8f, 0.85f, DT::Blunt, 0.9f, 0, 1, 5},
+      {"sword", 12, 3.0f, 0.5f, DT::Cut, 0, 0.5f, 1, 3},       {"war_axe", 17, 3.2f, 0.95f, DT::Cut, 0.3f, 0.35f, 1, 6},
+      {"bow", 3, 2.4f, 0.6f, DT::Blunt, 0, 0, 1, 2},           {"sling", 2, 2.4f, 0.55f, DT::Blunt, 0, 0, 1, 2},
   };
   for (const Kind& k : kinds)
     if (t.kind == k.kind) {
@@ -346,10 +379,26 @@ WeaponStats Rules::weapon(ItemIndex item) const {
       w.reach = k.reach;
       w.swing = k.swing;
       w.type = k.type;
+      w.stagger = k.stagger;
+      w.sweep = k.sweep;
+      w.charge = k.charge;
+      w.stamina = k.stamina;
     }
   if (t.damage > 0) w.damage = t.damage;
   if (t.reach > 0) w.reach = t.reach;
   if (t.swing > 0) w.swing = t.swing;
+  if (t.stagger >= 0) w.stagger = t.stagger;
+  if (t.sweep >= 0) w.sweep = t.sweep;
+  if (t.charge > 0) w.charge = t.charge;
+  if (t.stamina > 0) w.stamina = t.stamina;
+  if (!t.type.empty()) life::damageTypeFromId(t.type, w.type);
+  if (!t.ammo.empty()) {
+    w.ranged = true;
+    w.ammo = t.ammo;
+    w.draw = t.draw > 0 ? t.draw : 0.8f;
+    w.launch = t.launch > 0 ? t.launch : 40.0f;
+    w.power = t.power > 0 ? t.power : 1.0f;
+  }
   return w;
 }
 

@@ -1199,6 +1199,16 @@ bool Ecosystem::hit(std::uint32_t id, float amount, DamageType type, DVec3 point
   return true;
 }
 
+void Ecosystem::stagger(std::uint32_t id, float seconds) {
+  Creature* c = findMut(id);
+  if (!c || !c->alive() || seconds <= 0) return;
+  // Big animals shrug it off sooner.
+  const float size = std::max(1.0f, lib_.def(c->species).health / 60.0f);
+  c->stunned = std::max(c->stunned, seconds / std::sqrt(size));
+  c->windup = -1;
+  c->speed = 0;
+}
+
 // ---- Acting ------------------------------------------------------------------------------------------------------------
 
 void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& player, const Clock& clock) {
@@ -1437,6 +1447,12 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     c.anger = std::max(0.0f, c.anger - dt);
     c.hold = std::max(0.0f, c.hold - dt);
     if (d.hungerHours > 0 && !c.tame) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
+    if (c.stunned > 0) {  // reeling: no thinking, moving or attacking
+      c.stunned = std::max(0.0f, c.stunned - dt);
+      c.speed = 0;
+      c.windup = -1;
+      continue;
+    }
     c.think -= dt;
     if (c.think <= 0) think(c, h, player, clock);
     act(c, dt, h, player, clock);

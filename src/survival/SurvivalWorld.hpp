@@ -74,8 +74,21 @@ struct Player {
   bool dead = false;
   float poison = 0;               // health still to lose to venom
   float swing = 0;                // seconds until you can strike again
+  float draw = -1;                // seconds a bow or sling has been drawn; below 0, not drawing
   std::string killedBy;           // what killed you last ("a bear"), empty for hunger, cold, ...
   FoodFatigue fatigue;            // recent meals by food: the same food again fills you less
+};
+
+// An arrow or sling stone in flight, or lying where it came down.
+struct Projectile {
+  std::uint32_t id = 0;
+  DVec3 pos, vel;                 // metres, metres per second
+  ItemIndex ammo = kNoItem;
+  float damage = 0, stagger = 0;
+  life::DamageType type = life::DamageType::Pierce;
+  float age = 0;                  // seconds since it was shot, or since it landed
+  bool landed = false;
+  bool keep = false;              // landed whole: walk over it to pick it up
 };
 
 // What the client reports about the player each frame.
@@ -182,6 +195,18 @@ class SurvivalWorld {
   const life::Ecosystem* life() const { return life_.get(); }
   // Strike an animal with what's in your hand, along a ray from your eye.
   Result canStrike(std::uint32_t creature, DVec3 eye, DVec3 dir) const;
+  // Ranged weapons (bow, sling): hold to draw, let go to shoot along `dir` from `eye`. A longer draw shoots harder and
+  // further, up to full draw. Shots fly under gravity and hit animals, the ground and anything built.
+  Result canDraw() const;                              // a ranged weapon in hand, something to shoot, ready
+  Result drawWeapon(float dt);                         // keep drawing (starts a draw if there is none)
+  float drawFraction() const;                          // 0..1 of a full draw; 0 when not drawing
+  Result loose(DVec3 eye, DVec3 dir);                  // shoot what's drawn
+  void cancelDraw() { player_.draw = -1; }
+  int ammoSlot() const;                                // the pack slot of the best ammo for what's in hand; -1: none
+  const std::vector<Projectile>& projectiles() const { return projectiles_; }
+  static constexpr float kGravity = 9.8f;
+  static constexpr float kPickupRange = 1.6f;          // metres: walk this close to a spent arrow to pick it up
+  static constexpr float kLandedSeconds = 300;         // spent arrows lie this long
   Result strike(std::uint32_t creature, DVec3 eye, DVec3 dir);
   // Butcher a carcass (needs a knife) for meat, hide and bone.
   Result canButcher(std::uint32_t creature, float* seconds = nullptr) const;
@@ -268,6 +293,9 @@ class SurvivalWorld {
   WorldHabitat habitat_;
   std::vector<life::HitEvent> hits_;
   std::vector<life::Notice> notices_;
+  std::vector<Projectile> projectiles_;
+  std::uint32_t nextProjectile_ = 1;
+  void updateProjectiles(float dt);
   float habitatRefresh_ = 0;
 };
 

@@ -68,6 +68,7 @@ struct Creature {
   float hunger = 0;                // 0 fed .. 1 starving (predators)
   float gait = 0;                  // walk cycle phase, radians
   float hurt = 0;                  // seconds of hurt flash left
+  float stunned = 0;               // seconds left reeling from a heavy blow: it can't move or attack
   float deadTime = 0;              // seconds since it died
   float warned = 0;                // seconds since it last warned the player (for messages)
   float zig = 0;                   // zig-zag phase
@@ -179,6 +180,8 @@ class Ecosystem {
 
   // The player strikes an animal. Returns false if there is nothing alive there.
   bool hit(std::uint32_t id, float damage, DamageType type, DVec3 point, DVec3 dir, const Clock& clock);
+  // Stuns a living animal for `seconds` (a mace blow): it stops, and an attack it was winding up is lost.
+  void stagger(std::uint32_t id, float seconds);
   // ---- Taming ----
   // Would this animal come for the food in the player's hand?
   bool lured(const Creature& c, const Observer& player) const;
