@@ -72,6 +72,21 @@ IVec3 dirVec(Dir d) {
   }
 }
 
+std::string lowerFirst(std::string s) {
+  if (!s.empty() && s[0] >= 'A' && s[0] <= 'Z') s[0] = char(s[0] - 'A' + 'a');
+  return s;
+}
+
+// "Bear" -> "You were killed by a bear."
+std::string killedText(const std::string& by) {
+  if (by.empty()) return {};
+  if (by == "venom") return "Venom killed you.";
+  if (by == "an animal") return "You were killed by an animal.";
+  const std::string n = lowerFirst(by);
+  const bool vowel = std::string("aeiou").find(n[0]) != std::string::npos;
+  return std::string("You were killed by ") + (vowel ? "an " : "a ") + n + ".";
+}
+
 std::string clock(float tod) {
   const int mins = int(tod * 24 * 60) % (24 * 60);
   char b[16];
@@ -95,6 +110,11 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
   std::string err;
   nature_.init(features_, rules_, paths_.gameRoot, err);
   if (!err.empty()) std::fprintf(stderr, "nature models: %s\n", err.c_str());
+  if (const life::Ecosystem* eco = world_->life()) {
+    std::string cerr;
+    creatures_.init(eco->species(), paths_.gameRoot, cerr);
+    if (!cerr.empty()) std::fprintf(stderr, "creature models: %s\n", cerr.c_str());
+  }
   yaw_ = world_->player().yaw;
   pitch_ = world_->player().pitch;
   say("Welcome to " + world_->info().name + ". Press F1 for controls.");
@@ -108,6 +128,8 @@ void SurvivalGame::shutdown() {
   save();
   terrain_.shutdown();
   nature_.shutdown();
+  creatures_.shutdown();
+  effects_.clear();
   if (IsCursorHidden()) EnableCursor();
 }
 
@@ -136,7 +158,7 @@ void SurvivalGame::say(std::string s, bool bad) {
 
 DVec3 SurvivalGame::eye() const {
   const DVec3& p = world_->player().pos;
-  return {p.x, p.y + kEyeHeight + std::sin(bob_) * 0.03, p.z};
+  return {p.x, p.y + kEyeHeight - crouch_ * 0.4 + std::sin(bob_) * 0.03, p.z};
 }
 
 DVec3 SurvivalGame::forward() const {
@@ -231,11 +253,15 @@ void SurvivalGame::updateMovement(float dt) {
     if (IsKeyDown(KEY_A)) side += 1;
     jump = IsKeyDown(KEY_SPACE);
     sprintKey = IsKeyDown(KEY_LEFT_SHIFT);
+    sneaking_ = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_C);
+  } else {
+    sneaking_ = false;
   }
+  crouch_ += ((sneaking_ && !swimming_ ? 1.0f : 0.0f) - crouch_) * std::min(1.0f, dt * 10);
   if (scriptWalk_) fwd = 1;
   swimming_ = inWater({p.x, p.y + 0.9, p.z});
-  sprinting_ = sprintKey && fwd > 0 && pl.needs.stamina > 1 && !swimming_;
-  const double speed = swimming_ ? kSwim : sprinting_ ? kSprint : kWalk;
+  sprinting_ = sprintKey && fwd > 0 && pl.needs.stamina > 1 && !swimming_ && !sneaking_;
+  const double speed = swimming_ ? kSwim : sprinting_ ? kSprint : sneaking_ ? kWalk * 0.45 : kWalk;
   const double sy = std::sin(yaw_), cy = std::cos(yaw_);
   DVec3 want{sy * fwd + cy * side, 0, cy * fwd - sy * side};
   const double len = std::sqrt(want.x * want.x + want.z * want.z);
@@ -411,6 +437,17 @@ void SurvivalGame::updateTarget() {
         }
       }
     }
+  // Animals, alive or dead.
+  if (const life::Ecosystem* eco = world_->life()) {
+    std::uint32_t id = 0;
+    double t = 0;
+    if (eco->raycast(o, d, best, true, id, t) && t < best) {
+      const life::Creature* c = eco->find(id);
+      best = t;
+      target_.kind = c && c->alive() ? TargetKind::Creature : TargetKind::Carcass;
+      target_.creature = id;
+    }
+  }
   // Water, if nothing solid is nearer.
   for (double t = 0.2; t < best; t += 0.15) {
     const DVec3 q{o.x + d.x * t, o.y + d.y * t, o.z + d.z * t};
@@ -509,13 +546,37 @@ void SurvivalGame::updateActions(float dt) {
       }
       break;
     case TargetKind::Water: targetText_ = "Water  [E] drink"; break;
+    case TargetKind::Creature:
+      if (const life::Creature* c = world_->life()->find(target_.creature)) {
+        const std::string& name = world_->life()->species().def(c->species).name;
+        targetText_ = c->young ? "Young " + lowerFirst(name) : name;
+        const Result s = world_->canStrike(target_.creature, eye(), forward());
+        if (!s.ok && !s.message.empty()) targetWhy_ = s.message;
+      }
+      break;
+    case TargetKind::Carcass:
+      can = world_->canButcher(target_.creature, &seconds);
+      if (can.ok) targetText_ = can.message;
+      else if (const life::Creature* c = world_->life()->find(target_.creature))
+        targetText_ = "Dead " + lowerFirst(world_->life()->species().def(c->species).name);
+      key = "c" + std::to_string(target_.creature);
+      break;
     default: break;
   }
   if (!can.ok && !can.message.empty()) targetWhy_ = can.message;
 
   // Hold the left button to work.
   const bool workKey = ((input && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) || (scriptWork_ && !pl.dead)) && !buildMode_;
-  if (workKey && can.ok && !key.empty() && seconds > 0) {
+  if (workKey && target_.kind == TargetKind::Creature) {
+    // Hold to keep swinging: a blow each time what's in your hand is ready again.
+    work_ = 0;
+    workKey_.clear();
+    if (pl.swing <= 0) {
+      const Result r = world_->strike(target_.creature, eye(), forward());
+      if (r.ok) hitMarker_ = 0.25f;
+      if (!r.message.empty()) say(r.message, !r.ok);
+    }
+  } else if (workKey && can.ok && !key.empty() && seconds > 0) {
     if (key != workKey_) {
       workKey_ = key;
       work_ = 0;
@@ -533,6 +594,8 @@ void SurvivalGame::updateActions(float dt) {
         featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
       } else if (target_.kind == TargetKind::Part) {
         r = world_->dismantle(target_.part);
+      } else if (target_.kind == TargetKind::Carcass) {
+        r = world_->butcher(target_.creature);
       }
       say(r.message, !r.ok);
       work_ = 0;
@@ -683,11 +746,13 @@ void SurvivalGame::update(float dt) {
   act.sprinting = sprinting_ && (std::abs(vel_.x) + std::abs(vel_.z) > 1);
   act.working = work_ > 0;
   act.swimming = swimming_;
+  act.sneaking = sneaking_;
   const bool wasDead = pl.dead;
   world_->tick(dt, act);
+  updateLife(dt);
   if (pl.dead && !wasDead) {
     work_ = 0;
-    say("You died.", true);
+    say(pl.killedBy.empty() ? "You died." : killedText(pl.killedBy), true);
   }
 
   if (settings_.autosaveMinutes > 0) {
@@ -697,6 +762,40 @@ void SurvivalGame::update(float dt) {
       if (save()) say("Saved");
     }
   }
+}
+
+void SurvivalGame::updateLife(float dt) {
+  lifeTime_ += dt;
+  hurtFlash_ = std::max(0.0f, hurtFlash_ - dt);
+  hitMarker_ = std::max(0.0f, hitMarker_ - dt);
+  const life::Ecosystem* eco = world_->life();
+  if (!eco) return;
+  const DVec3 me = world_->player().pos;
+  auto near = [&](DVec3 p, double r) {
+    const double dx = p.x - me.x, dz = p.z - me.z;
+    return dx * dx + dz * dz < r * r;
+  };
+  const HitEffects::Blood blood = HitEffects::bloodFrom(settings_.bloodEffects);
+  for (const life::HitEvent& h : world_->takeHits()) {
+    if (h.victim == life::kPlayer) {
+      hurtFlash_ = 0.6f;
+      if (const life::Creature* a = eco->find(h.attacker)) hurtFrom_ = a->pos;
+      continue;
+    }
+    if (h.victimSpecies == life::kNoSpecies || !near(h.point, 60)) continue;
+    const life::SpeciesDef& sd = eco->species().def(h.victimSpecies);
+    const Color body{sd.color[0], sd.color[1], sd.color[2], 255};
+    const Color b{sd.blood[0], sd.blood[1], sd.blood[2], 255};
+    effects_.spawn(h, body, b, blood);
+  }
+  for (const life::Notice& n : world_->takeNotices()) {
+    const life::Creature* c = eco->find(n.creature);
+    if (!c || near(c->pos, 50)) say(n.text, true);
+  }
+  const world::Terrain& terrain = world_->terrain();
+  effects_.update(dt, [&terrain](double x, double z) {
+    return double(terrain.surfaceY(std::int64_t(std::floor(x / kCellM)), std::int64_t(std::floor(z / kCellM)))) * kPlateM;
+  });
 }
 
 Lighting SurvivalGame::lighting() const {
@@ -788,6 +887,9 @@ void SurvivalGame::drawWorld() {
   const PartId hover = target_.kind == TargetKind::Part ? target_.part : 0;
   r_.drawScene(world_->scene(), {}, {}, hover);
 
+  // Animals, and what hits throw off.
+  drawCreatures(cam.position, fwd);
+
   // What's aimed at.
   if (target_.kind == TargetKind::Terrain && !buildMode_) {
     const CellPos& c = target_.cell;
@@ -833,6 +935,31 @@ void SurvivalGame::drawWorld() {
   const float day = smooth(-0.12f, 0.25f, world_->sunHeight());
   terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
   r_.end();
+}
+
+void SurvivalGame::drawCreatures(Vector3 cam, Vector3 fwd) {
+  const life::Ecosystem* eco = world_->life();
+  if (!eco || !creatures_.ready()) return;
+  const float maxD = std::min(settings_.terrainDistance, 160.0f);
+  const bool bloodOff = HitEffects::bloodFrom(settings_.bloodEffects) == HitEffects::Blood::Off;
+  for (const life::Creature& c : eco->creatures()) {
+    if (c.mode == life::Mode::Burrowed) continue;
+    const float dx = float(c.pos.x) - cam.x, dy = float(c.pos.y) - cam.y, dz = float(c.pos.z) - cam.z;
+    const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (d > maxD) continue;
+    if (d > 10 && dx * fwd.x + dy * fwd.y + dz * fwd.z < -6) continue;  // behind
+    float tint = 0;
+    Color tc = WHITE;
+    if (c.hurt > 0) {
+      // A flash when struck: red for animals that bleed (unless blood is off), pale otherwise.
+      tint = std::min(1.0f, c.hurt / 0.35f) * 0.55f;
+      tc = eco->species().def(c.species).bleeds && !bloodOff ? Color{230, 40, 30, 255} : Color{255, 255, 255, 255};
+    } else if ((target_.kind == TargetKind::Creature || target_.kind == TargetKind::Carcass) && target_.creature == c.id) {
+      tint = 0.15f;
+    }
+    creatures_.draw(r_, *eco, c, d, lifeTime_, tint, tc);
+  }
+  effects_.draw(r_, creatures_, cam, std::min(maxD, 60.0f));
 }
 
 void SurvivalGame::draw() {
@@ -907,10 +1034,45 @@ void SurvivalGame::drawHud() {
   const float s = settings_.uiScale;
   const survival::Player& pl = world_->player();
   const ImVec2 c(W * 0.5f, H * 0.5f);
-  // Crosshair.
+  // Hurt: a red edge, strongest on the side the blow came from.
+  if (hurtFlash_ > 0 && !pl.dead) {
+    const float a = std::min(1.0f, hurtFlash_ / 0.6f);
+    ImDrawList* bg = ImGui::GetBackgroundDrawList();
+    const float e = 70 * s;
+    const ImU32 clear = IM_COL32(200, 20, 20, 0);
+    const DVec3& p = pl.pos;
+    // Where the attacker is, relative to where you face: +1 right, -1 left, +1 ahead, -1 behind.
+    const double fx = std::sin(double(yaw_)), fz = std::cos(double(yaw_));
+    double ax = hurtFrom_.x - p.x, az = hurtFrom_.z - p.z;
+    const double al = std::sqrt(ax * ax + az * az);
+    float side = 0, ahead = 0;
+    if (al > 0.01) {
+      ax /= al;
+      az /= al;
+      ahead = float(ax * fx + az * fz);
+      side = float(-(ax * fz - az * fx));
+    }
+    const float l = 0.5f + 0.5f * std::max(0.0f, -side), rr = 0.5f + 0.5f * std::max(0.0f, side);
+    const float t = 0.5f + 0.5f * std::max(0.0f, ahead), b = 0.5f + 0.5f * std::max(0.0f, -ahead);
+    auto edge = [&](ImVec2 a0, ImVec2 a1, ImU32 c0, ImU32 c1, ImU32 c2, ImU32 c3) { bg->AddRectFilledMultiColor(a0, a1, c0, c1, c2, c3); };
+    auto k = [&](float f) { return IM_COL32(200, 20, 20, int(150 * a * f)); };
+    edge(ImVec2(0, 0), ImVec2(e, H), k(l), clear, clear, k(l));
+    edge(ImVec2(W - e, 0), ImVec2(W, H), clear, k(rr), k(rr), clear);
+    edge(ImVec2(0, 0), ImVec2(W, e), k(t), k(t), clear, clear);
+    edge(ImVec2(0, H - e), ImVec2(W, H), clear, clear, k(b), k(b));
+  }
+  // Crosshair, and a cross over it when a blow lands.
   if (!pl.dead && !paused_) {
     dl->AddLine(ImVec2(c.x - 8 * s, c.y), ImVec2(c.x + 8 * s, c.y), IM_COL32(255, 255, 255, 200), 2);
     dl->AddLine(ImVec2(c.x, c.y - 8 * s), ImVec2(c.x, c.y + 8 * s), IM_COL32(255, 255, 255, 200), 2);
+    if (hitMarker_ > 0) {
+      const ImU32 m = IM_COL32(255, 235, 200, int(255 * std::min(1.0f, hitMarker_ / 0.15f)));
+      const float i = 6 * s, o = 13 * s;
+      dl->AddLine(ImVec2(c.x - o, c.y - o), ImVec2(c.x - i, c.y - i), m, 2.5f);
+      dl->AddLine(ImVec2(c.x + o, c.y - o), ImVec2(c.x + i, c.y - i), m, 2.5f);
+      dl->AddLine(ImVec2(c.x - o, c.y + o), ImVec2(c.x - i, c.y + i), m, 2.5f);
+      dl->AddLine(ImVec2(c.x + o, c.y + o), ImVec2(c.x + i, c.y + i), m, 2.5f);
+    }
   }
   // What you're aiming at, and why you can't.
   auto centred = [&](float y, const std::string& t, ImU32 colr) {
@@ -946,6 +1108,15 @@ void SurvivalGame::drawHud() {
                   world::biomeName(col.biome), world_->airTemperature(p) + world_->fireWarmth(p));
     dl->AddRectFilled(ImVec2(10, 10), ImVec2(20 + ImGui::CalcTextSize(b).x, 16 + ImGui::GetFontSize() + 6), IM_COL32(0, 0, 0, 110), 4);
     dl->AddText(ImVec2(15, 13), IM_COL32(255, 255, 255, 230), b);
+    float x = 30 + ImGui::CalcTextSize(b).x;
+    auto tag = [&](const char* t, ImU32 bgc) {
+      const float w = ImGui::CalcTextSize(t).x;
+      dl->AddRectFilled(ImVec2(x, 10), ImVec2(x + w + 10, 16 + ImGui::GetFontSize() + 6), bgc, 4);
+      dl->AddText(ImVec2(x + 5, 13), IM_COL32(255, 255, 255, 240), t);
+      x += w + 16;
+    };
+    if (pl.poison > 0) tag("Poisoned", IM_COL32(70, 120, 30, 200));
+    if (sneaking_) tag("Sneaking", IM_COL32(40, 40, 60, 170));
   }
   drawHotbar();
   drawNeeds();
@@ -1335,8 +1506,13 @@ void SurvivalGame::drawDeath() {
   ImGui::SetNextWindowSize(ImVec2(340 * s, 0));
   ImGui::Begin("You died", nullptr, ImGuiWindowFlags_NoCollapse | ImGuiWindowFlags_NoResize | ImGuiWindowFlags_NoMove);
   const survival::Needs& n = world_->player().needs;
-  const char* cause = n.thirst <= 0 ? "You died of thirst." : n.hunger <= 0 ? "You starved." : n.warmth <= 0 ? "You froze." : "You died.";
-  ImGui::TextUnformatted(cause);
+  const std::string& by = world_->player().killedBy;
+  const std::string cause = !by.empty()         ? killedText(by)
+                            : n.thirst <= 0     ? "You died of thirst."
+                            : n.hunger <= 0     ? "You starved."
+                            : n.warmth <= 0     ? "You froze."
+                                                : "You died.";
+  ImGui::TextUnformatted(cause.c_str());
   ImGui::TextDisabled(survival::difficultyRules(world_->info().difficulty).keepInventory ? "You keep what you carried."
                                                                                        : "What you carried is lost.");
   if (ImGui::Button("Try again", ImVec2(-1, 36 * s))) {
@@ -1362,6 +1538,9 @@ void SurvivalGame::drawHelp() {
       {"W A S D", "Walk"}, {"Shift", "Sprint"}, {"Space", "Jump, swim up"}, {"Mouse", "Look"},
       {"Hold left button", "Gather, chop, mine, dig, take a part apart"},
       {"Right button", "Use what's in your hand: place ground, a workstation, eat"},
+      {"Left button (animal)", "Strike with what's in your hand (a spear reaches furthest)"},
+      {"Hold left button (dead animal)", "Butcher it (needs a knife)"},
+      {"Ctrl or C", "Sneak: slower, quieter, harder to notice"},
       {"E", "Use a workstation, drink water"}, {"Tab or I", "Inventory and hand crafting"},
       {"1 to 9, wheel", "Choose from the hotbar"}, {"B", "Building mode (parts you've made)"},
       {"R / T", "Turn a part or workstation"}, {"Tab (building)", "Snap by a different stud"},
@@ -1393,6 +1572,12 @@ void SurvivalGame::drawStats() {
   for (auto& [k, v] : featureCache_) nf += v.size();
   ImGui::Text("features %zu in %zu chunks", nf, featureCache_.size());
   ImGui::Text("parts %zu, stations %zu", world_->scene().partCount(), world_->stations().size());
+  if (const life::Ecosystem* eco = world_->life()) {
+    std::size_t alive = 0;
+    for (const life::Creature& c : eco->creatures()) alive += c.alive() ? 1 : 0;
+    ImGui::Text("animals %zu (%zu dead), effects %zu bits %zu splats", alive, eco->creatures().size() - alive, effects_.bits(),
+                effects_.splats());
+  }
   ImGui::End();
 }
 

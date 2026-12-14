@@ -38,6 +38,7 @@
 #include "editor/Editor.hpp"
 #include "game/MainMenu.hpp"
 #include "game/SurvivalGame.hpp"
+#include "life/Species.hpp"
 #include "survival/Rules.hpp"
 #include "world/WorldGen.hpp"
 #include "render/BrickRenderer.hpp"
@@ -76,6 +77,41 @@ void fatal(const std::string& msg) {
 
 // For trying things out and for screenshots: tools, materials, food, parts, and a workbench and a lit campfire just
 // in front of the player.
+// Scripted runs (--animals pb:deer,pb:wolf@3): puts animals in a row in front of you, 7 to 12 metres off (or as far as
+// given after @).
+void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw) {
+  pb::life::Ecosystem* eco = w.life();
+  if (!eco) return;
+  std::vector<pb::life::SpeciesIndex> ids;
+  std::vector<double> dist;  // "pb:deer@2.5": that far ahead instead
+  std::size_t at = 0;
+  while (at <= list.size()) {
+    const std::size_t comma = std::min(list.find(',', at), list.size());
+    std::string item = list.substr(at, comma - at);
+    double d = -1;
+    if (const std::size_t a = item.find('@'); a != std::string::npos) {
+      d = std::atof(item.c_str() + a + 1);
+      item.resize(a);
+    }
+    const pb::life::SpeciesIndex s = species.find(item);
+    if (s != pb::life::kNoSpecies) {
+      ids.push_back(s);
+      dist.push_back(d);
+    }
+    at = comma + 1;
+  }
+  const pb::DVec3 p = w.player().pos;
+  const double fx = std::sin(double(yaw)), fz = std::cos(double(yaw));
+  for (std::size_t i = 0; i < ids.size(); ++i) {
+    const double across = (double(i) - double(ids.size() - 1) / 2) * 3.2;
+    const double ahead = dist[i] > 0 ? dist[i] : 7 + 1.5 * double(i % 2) + 0.5 * double(ids.size());
+    const double x = p.x + fx * ahead + fz * across, z = p.z + fz * ahead - fx * across;
+    const double y = double(w.terrain().surfaceY(std::int64_t(std::floor(x / pb::world::kCellM)),
+                                                 std::int64_t(std::floor(z / pb::world::kCellM)))) * pb::kPlateM;
+    eco->spawn(ids[i], {x, y, z});
+  }
+}
+
 void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, const pb::PartLibrary& lib) {
   pb::survival::Inventory& inv = w.player().inv;
   auto give = [&](const char* id, int n) {
@@ -85,6 +121,7 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:stone_axe", 1);
   give("pb:stone_pick", 1);
   give("pb:flint_knife", 1);
+  give("pb:flint_spear", 1);
   give("pb:berries", 8);
   give("pb:log", 20);
   give("pb:stone", 20);
@@ -124,7 +161,7 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
 }  // namespace
 
 int main(int argc, char** argv) {
-  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx;
+  std::string rootArg, load, shot, hold, survivalName, worldsArg, difficulty, gfx, animals;
   int frames = -1, clickFrame = -1, width = 0, height = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
@@ -151,6 +188,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--time")) timeOfDay = float(std::atof(next()));
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--animals")) animals = next();
     else if (!std::strcmp(argv[i], "--gfx")) gfx = next();
     else if (!std::strcmp(argv[i], "--settings")) openSettings = true;
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
@@ -260,6 +298,14 @@ int main(int argc, char** argv) {
       logLine("survival data: " + e);
     }
   }
+  // Wildlife. Without it, survival worlds are empty of animals but still play.
+  pb::life::SpeciesLibrary species;
+  bool haveSpecies = false;
+  {
+    std::string e;
+    haveSpecies = species.load(pb::u8string(pb::u8path(paths.gameRoot) / "data" / "life" / "species.json"), e);
+    if (!haveSpecies) logLine("wildlife data (no animals this time): " + e);
+  }
   const std::string worldsDir = !worldsArg.empty() ? worldsArg
                                 : fresh            ? pb::u8string(pb::u8path(paths.userDir) / "test-worlds")
                                                    : pb::paths::worldsDir();
@@ -297,7 +343,7 @@ int main(int argc, char** argv) {
     if (info) {
       pb::survival::WorldInfo in = *info;
       in.game = PB_VERSION;
-      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in);
+      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in, haveSpecies ? &species : nullptr);
       w->startNew();
       if (demo) giveDemoKit(*w, rules, lib);
       if (!pb::paths::ensureDir(dir) || !w->save(dir, e)) {
@@ -311,7 +357,7 @@ int main(int argc, char** argv) {
         menu.setError("That world can't be opened: " + e);
         return false;
       }
-      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in);
+      w = std::make_unique<pb::survival::SurvivalWorld>(rules, features, in, haveSpecies ? &species : nullptr);
       if (!w->load(dir, e)) {
         menu.setError("That world can't be opened: " + e);
         return false;
@@ -321,6 +367,7 @@ int main(int argc, char** argv) {
     game = std::make_unique<pb::SurvivalGame>(rules, features, renderer, settings, updater, sp, std::move(w));
     if (scripted) game->setNoInput(true);
     if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
+    if (!animals.empty() && haveSpecies) placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (openInv) game->openInventory();
     if (walk || work) game->setScript(walk, work);

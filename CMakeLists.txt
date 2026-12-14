@@ -64,6 +64,8 @@ if(WIN32 AND TARGET foundry_imgui)
     src/render/BrickRenderer.cpp
     src/render/TerrainRenderer.cpp
     src/render/NatureRenderer.cpp
+    src/render/CreatureRenderer.cpp
+    src/render/HitEffects.cpp
     src/app/SettingsWindow.cpp
     src/game/SurvivalGame.cpp
     src/game/MainMenu.cpp

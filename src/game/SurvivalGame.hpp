@@ -14,6 +14,8 @@
 #include "compat/raylib.hpp"
 #include "editor/Placer.hpp"
 #include "render/BrickRenderer.hpp"
+#include "render/CreatureRenderer.hpp"
+#include "render/HitEffects.hpp"
 #include "render/NatureRenderer.hpp"
 #include "render/TerrainRenderer.hpp"
 #include "survival/SurvivalWorld.hpp"
@@ -50,7 +52,7 @@ class SurvivalGame {
   bool loading() const { return loading_; }
 
  private:
-  enum class TargetKind { None, Terrain, Part, Station, Feature, Water };
+  enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass };
   struct Target {
     TargetKind kind = TargetKind::None;
     world::CellPos cell;        // terrain
@@ -58,6 +60,7 @@ class SurvivalGame {
     PartId part = 0;
     std::uint32_t station = 0;
     world::Feature feature;
+    std::uint32_t creature = 0;
     double distance = 0;        // metres
     DVec3 point;                // metres
   };
@@ -68,6 +71,7 @@ class SurvivalGame {
   void updateTarget();
   void updateActions(float dt);
   void updateFeatures();
+  void updateLife(float dt);
   void say(std::string s, bool bad = false);
 
   // Physics
@@ -80,6 +84,7 @@ class SurvivalGame {
   DVec3 forward() const;
   Lighting lighting() const;
   void drawWorld();
+  void drawCreatures(foundry::compat::Vector3 cam, foundry::compat::Vector3 fwd);
   void drawHud();
   void drawHotbar();
   void drawNeeds();
@@ -109,12 +114,16 @@ class SurvivalGame {
   std::unique_ptr<survival::SurvivalWorld> world_;
   TerrainRenderer terrain_;
   NatureRenderer nature_;
+  CreatureRenderer creatures_;
+  HitEffects effects_;
 
   // Camera and body
   float yaw_ = 0, pitch_ = 0;
   DVec3 vel_;
-  bool grounded_ = false, swimming_ = false, sprinting_ = false;
-  float bob_ = 0;
+  bool grounded_ = false, swimming_ = false, sprinting_ = false, sneaking_ = false;
+  float bob_ = 0, crouch_ = 0;
+  float hurtFlash_ = 0, hitMarker_ = 0, lifeTime_ = 0;
+  DVec3 hurtFrom_;
 
   // Features near the player, by chunk
   std::unordered_map<std::uint64_t, std::vector<world::Feature>> featureCache_;
