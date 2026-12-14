@@ -5,7 +5,8 @@
 Writes art/sky/sky.blend, and for the game and viewers:
   models/stars_bright.obj, stars_mid.obj, stars_faint.obj   the stars, as small bricks on a sphere of radius 1
   models/constellation_lines.obj                            faint bars joining each constellation's stars
-  models/moon.obj, models/sun.obj                           a brick-built moon (radius 1) and sun disc (radius 1)
+  models/moon.obj, models/sun.obj                           a brick-built moon (radius 1) and sun (radius 1)
+  models/horizon.obj                                        a bowl under the horizon (radius 1), seen from inside
   constellations.json                                       each constellation's name and middle, for labels
   glb/sky.glb, renders/sky.png                              for viewers
 
@@ -279,6 +280,27 @@ moon.location = (0, 0, 0)
 sun = voxel_ball("sun", 5)
 export_obj(sun, os.path.join(MODELS, "sun.obj"))
 sun.data.materials.append(mat("sun", (1.0, 0.85, 0.4), 6.0))
+
+# Below the horizon: a bowl the game paints in the sky's colour, so stars never show beneath the far edge of the land.
+bm = bmesh.new()
+alts = [-0.4, -3, -8, -18, -35, -60, -89]
+rings = []
+for a in alts:
+    ar = math.radians(a)
+    ring = []
+    for k in range(48):
+        t = 2 * math.pi * k / 48
+        ring.append(bm.verts.new((math.cos(ar) * math.cos(t), math.cos(ar) * math.sin(t), math.sin(ar))))
+    rings.append(ring)
+for r0, r1 in zip(rings, rings[1:]):
+    for k in range(48):
+        k2 = (k + 1) % 48
+        bm.faces.new([r0[k], r1[k], r1[k2], r0[k2]])  # facing in, towards the middle
+bm.faces.new(list(reversed(rings[-1])))
+below = new_obj("horizon", bm)
+export_obj(below, os.path.join(MODELS, "horizon.obj"))
+below.data.materials.append(mat("horizon", (0.02, 0.03, 0.06), 0.0))
+below.hide_render = True
 
 with open(os.path.join(HERE, "constellations.json"), "w") as f:
     json.dump({"format": "polybrick.constellations", "version": 1,

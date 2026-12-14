@@ -44,7 +44,7 @@ add_library(pb_life STATIC src/life/Species.cpp src/life/Ecosystem.cpp)
 target_link_libraries(pb_life PUBLIC pb_world)
 
 # pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
-add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp
+add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp src/survival/Sky.cpp
   src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp)
 target_link_libraries(pb_survival PUBLIC pb_world pb_life)
 
@@ -66,6 +66,7 @@ if(WIN32 AND TARGET foundry_imgui)
     src/render/NatureRenderer.cpp
     src/render/CreatureRenderer.cpp
     src/render/HeldRenderer.cpp
+    src/render/SkyRenderer.cpp
     src/render/HitEffects.cpp
     src/app/SettingsWindow.cpp
     src/app/ControlsInput.cpp

@@ -64,6 +64,8 @@ class BrickRenderer {
   // Any GPU-resident mesh with the lit shader, optionally textured (texture x colour).
   void drawMesh(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec,
                 const foundry::compat::Texture2D* tex = nullptr);
+  // Something in the sky (the sun, the moon, stars): lit by `L` alone and never fogged. Draw it first, far away.
+  void drawSky(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, const Lighting& L);
   // A mesh with a colour per vertex (multiplied by `tint`).
   void drawBatch(const foundry::compat::Mesh& m, foundry::compat::Matrix t, float spec,
                  foundry::compat::Color tint = {255, 255, 255, 255});
@@ -85,6 +87,9 @@ class BrickRenderer {
     bool hasNear = false, hasFar = false;
   };
   void drawMeshAt(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec);
+  void setLitUniforms(const Lighting& L, bool withFog);
+  void cullPlanes(const foundry::compat::Camera3D& cam, const ViewSettings& view);
+  Lighting lighting_;
   // The lighting uniforms every lit shader shares.
   struct LitShader {
     foundry::compat::Shader shader{};

@@ -240,12 +240,26 @@ void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view, const L
   drawCalls_ = triangles_ = 0;
   ClearBackground(L.sky);
   BeginMode3D(cam);
+  lighting_ = L;
+  setLitUniforms(L, true);
+  batch_.setLighting(view, L, cam.position);
+  terrain_.setLighting(view, L, cam.position);
+  cullPlanes(cam, view);
+}
+
+void BrickRenderer::drawSky(const Mesh& m, Matrix t, Color c, const Lighting& L) {
+  setLitUniforms(L, false);
+  drawMeshAt(m, t, c, 0.0f);
+  setLitUniforms(lighting_, true);
+}
+
+void BrickRenderer::setLitUniforms(const Lighting& L, bool withFog) {
   auto v3 = [](Vector3 v) { return std::array<float, 3>{v.x, v.y, v.z}; };
-  const auto v = v3(cam.position), sun = v3(L.sunDir), sunCol = v3(L.sunCol), fill = v3(L.fillDir),
+  const auto v = v3(camPos_), sun = v3(L.sunDir), sunCol = v3(L.sunCol), fill = v3(L.fillDir),
              fillCol = v3(L.fillCol), sky = v3(L.ambSky), gnd = v3(L.ambGround);
   const float fogC[3] = {L.sky.r / 255.f, L.sky.g / 255.f, L.sky.b / 255.f};
-  const float fogStart = view.viewDistance * 0.35f;
-  const float fog[3] = {fogStart, view.viewDistance - fogStart, 1.0f};
+  const float fogStart = view_.viewDistance * 0.35f;
+  const float fog[3] = {fogStart, view_.viewDistance - fogStart, withFog ? 1.0f : 0.0f};
   SetShaderValue(lit_, locView_, v.data(), SHADER_UNIFORM_VEC3);
   SetShaderValue(lit_, locLight_, sun.data(), SHADER_UNIFORM_VEC3);
   SetShaderValue(lit_, locLightCol_, sunCol.data(), SHADER_UNIFORM_VEC3);
@@ -269,9 +283,9 @@ void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view, const L
     SetShaderValueV(lit_, locLampDir_, dir, SHADER_UNIFORM_VEC4, lamps);
   }
   SetShaderValue(lit_, locNLamps_, &lamps, SHADER_UNIFORM_INT);
-  batch_.setLighting(view, L, cam.position);
-  terrain_.setLighting(view, L, cam.position);
+}
 
+void BrickRenderer::cullPlanes(const Camera3D& cam, const ViewSettings& view) {
   // The view volume, for culling: the same projection Foundry uses, but ending at the view distance.
   const float aspect = GetScreenHeight() > 0 ? float(GetScreenWidth()) / float(GetScreenHeight()) : 1.0f;
   const Matrix vp = MatrixMultiply(MatrixLookAt(cam.position, cam.target, cam.up),
