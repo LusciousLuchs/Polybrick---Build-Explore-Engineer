@@ -109,15 +109,15 @@ static void testBiomesAndShape() {
   CHECK(seen.count(int(Biome::Ocean)) == 1);
 }
 
-// Infinite worlds (generator version 3, every new world): no ocean ring, broad warm and cold regions instead of
+// Infinite worlds (generator version 3, 0.15.0's new worlds): no ocean ring, broad warm and cold regions instead of
 // latitude, land a thousand km out as good as at the middle, and a start in whatever biome the seed gives.
 static void testInfinite() {
-  CHECK(kGeneratorVersion == 3);
   std::set<int> seen;
   int land = 0, total = 0, hot = 0, cold = 0;
   for (std::uint64_t seed : {1ull, 2ull, 3ull, 77ull}) {
     WorldSettings s;
     s.seed = seed;
+    s.generatorVersion = 3;
     WorldGen g(s, &g_features);
     CHECK(g.infinite());
     CHECK(g.halfCells() * kCellM > 4.9e7);  // the far border, 50,000 km out: 100,000 km across
@@ -186,6 +186,7 @@ static void testInfinite() {
   for (std::uint64_t seed = 1; seed <= 30; ++seed) {
     WorldSettings s;
     s.seed = seed;
+    s.generatorVersion = 3;
     WorldGen g(s, &g_features), again(s, &g_features);
     std::int64_t x, z, x2, z2;
     g.findSpawn(x, z);
@@ -199,6 +200,248 @@ static void testInfinite() {
     spawnBiomes.insert(int(c.biome));
   }
   std::printf("  spawns over 30 seeds land in %zu biomes\n", spawnBiomes.size());
+  CHECK(spawnBiomes.size() >= 5);
+}
+
+// Continents and biome regions (generator version 4, every new world from 0.15.1).
+namespace {
+// Patches of one value on a grid (8-connected), as cell counts. Cells `skip` names are in none; patches touching the
+// grid's edge are left out, and so are those touching a skipped cell if `skipSpoils`.
+template <class Same, class Skip>
+std::vector<int> patches(int n, Same&& same, Skip&& skip, bool skipSpoils) {
+  std::vector<char> seen(std::size_t(n) * n, 0);
+  std::vector<int> sizes, stack;
+  for (int k = 0; k < n * n; ++k) {
+    if (seen[std::size_t(k)] || skip(k)) continue;
+    int count = 0;
+    bool whole = true;
+    seen[std::size_t(k)] = 1;
+    stack.assign(1, k);
+    while (!stack.empty()) {
+      const int q = stack.back();
+      stack.pop_back();
+      ++count;
+      const int qi = q % n, qj = q / n;
+      if (qi == 0 || qj == 0 || qi == n - 1 || qj == n - 1) whole = false;
+      for (int dj = -1; dj <= 1; ++dj)
+        for (int di = -1; di <= 1; ++di) {
+          const int ni = qi + di, nj = qj + dj, nk = nj * n + ni;
+          if ((!di && !dj) || ni < 0 || nj < 0 || ni >= n || nj >= n) continue;
+          if (skip(nk)) whole = whole && !skipSpoils;
+          else if (!seen[std::size_t(nk)] && same(q, nk)) {
+            seen[std::size_t(nk)] = 1;
+            stack.push_back(nk);
+          }
+        }
+    }
+    if (whole) sizes.push_back(count);
+  }
+  std::sort(sizes.begin(), sizes.end());
+  return sizes;
+}
+}  // namespace
+
+static void testContinents() {
+  CHECK(kGeneratorVersion == 4);
+  for (std::uint64_t seed : {1ull, 7ull}) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features);
+    CHECK(g.infinite());
+    CHECK(g.halfCells() * kCellM > 4.9e7);  // 100,000 km across
+
+    // Continents: over a 1200 km square, every 6 km, the land comes in a few big masses with sea between them, not
+    // one web of land or a scatter of islands.
+    {
+      constexpr int N = 200;
+      constexpr double step = 6000;
+      constexpr int cellKm2 = 36;
+      std::vector<char> land(N * N);
+      int landCount = 0;
+      for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+          double c = 0;
+          g.elevationM((i - N / 2) * step, (j - N / 2) * step, &c);
+          land[std::size_t(j * N + i)] = c > 0;
+          landCount += c > 0;
+        }
+      const std::vector<int> masses = patches(N, [](int, int) { return true; }, [&](int k) { return !land[std::size_t(k)]; }, false);
+      int big = 0;  // landmasses of 5000 km2 and more, whole in the square
+      for (int m : masses) big += m * cellKm2 >= 5000;
+      // The largest landmass, counting those cut by the edge of the square.
+      int largest = 0;
+      {
+        std::vector<char> seen(N * N, 0);
+        for (int k = 0; k < N * N; ++k) {
+          if (seen[std::size_t(k)] || !land[std::size_t(k)]) continue;
+          int count = 0;
+          std::vector<int> st{k};
+          seen[std::size_t(k)] = 1;
+          while (!st.empty()) {
+            const int q = st.back();
+            st.pop_back();
+            ++count;
+            const int qi = q % N, qj = q / N;
+            const int nb[4][2] = {{qi - 1, qj}, {qi + 1, qj}, {qi, qj - 1}, {qi, qj + 1}};
+            for (const auto& p : nb)
+              if (p[0] >= 0 && p[1] >= 0 && p[0] < N && p[1] < N && land[std::size_t(p[1] * N + p[0])] &&
+                  !seen[std::size_t(p[1] * N + p[0])]) {
+                seen[std::size_t(p[1] * N + p[0])] = 1;
+                st.push_back(p[1] * N + p[0]);
+              }
+          }
+          largest = std::max(largest, count);
+        }
+      }
+      std::printf("  seed %llu, 1200 km square: land %.0f%%, %d whole landmasses over 5000 km2 (of %zu), largest %d km2\n",
+                  (unsigned long long)seed, 100.0 * landCount / (N * N), big, masses.size(), largest * cellKm2);
+      CHECK(landCount > N * N * 3 / 10 && landCount < N * N * 6 / 10);
+      CHECK(big >= 3);                                   // separate continents
+      CHECK(largest * cellKm2 >= 40000);                 // one of them at least 200 km across
+      CHECK(largest < landCount * 7 / 10);               // not all one landmass
+    }
+
+    // Biome regions: around the start, a 20 km square every 50 m. Away from the sea, every patch of one biome is a
+    // region or more (no scraps under a quarter of a square km), and a typical one is a couple of km across.
+    std::int64_t sx, sz;
+    g.findSpawn(sx, sz);
+    {
+      constexpr int N = 400;
+      const std::int64_t step = std::int64_t(50 / kCellM);
+      std::vector<std::uint8_t> bio(N * N);
+      std::vector<std::int32_t> height(N * N);
+      for (int j = 0; j < N; ++j)
+        for (int i = 0; i < N; ++i) {
+          const std::int64_t x = sx + (i - N / 2) * step, z = sz + (j - N / 2) * step;
+          const Column c = g.column(x, z);
+          bio[std::size_t(j * N + i)] = std::uint8_t(c.biome);
+          height[std::size_t(j * N + i)] = c.height;
+          if (c.biome != Biome::Ocean && (i * 7 + j * 3) % 97 == 0)
+            CHECK(g.region((double(x) + 0.5) * kCellM, (double(z) + 0.5) * kCellM).biome == c.biome);
+        }
+      const auto sea = [&](int k) { return bio[std::size_t(k)] == std::uint8_t(Biome::Ocean); };
+      const std::vector<int> sizes = patches(N, [&](int a, int b) { return bio[std::size_t(a)] == bio[std::size_t(b)]; }, sea, true);
+      const double km2 = 0.05 * 0.05;
+      CHECK(sizes.size() >= 8);
+      if (!sizes.empty()) {
+        std::printf("  seed %llu: %zu inland biome patches around the start, smallest %.2f km2, median %.2f km2\n",
+                    (unsigned long long)seed, sizes.size(), sizes.front() * km2, sizes[sizes.size() / 2] * km2);
+        CHECK(sizes.front() * km2 >= 0.25);
+        CHECK(sizes[sizes.size() / 2] * km2 >= 1.0 && sizes[sizes.size() / 2] * km2 <= 15.0);
+      }
+      // Where two biomes meet, the ground goes on without a step: find the very cells either side of the border.
+      int borders = 0, worst = 0;
+      for (int j = 0; j < N && borders < 300; j += 3)
+        for (int i = 0; i + 1 < N && borders < 300; ++i) {
+          const std::uint8_t a = bio[std::size_t(j * N + i)], b = bio[std::size_t(j * N + i + 1)];
+          if (a == b || sea(j * N + i) || sea(j * N + i + 1)) continue;
+          std::int64_t lo = sx + (i - N / 2) * step, hi = lo + step;
+          const std::int64_t z = sz + (j - N / 2) * step;
+          while (hi - lo > 1) {
+            const std::int64_t mid = (lo + hi) / 2;
+            (std::uint8_t(g.column(mid, z).biome) == a ? lo : hi) = mid;
+          }
+          const Column l = g.column(lo, z), r = g.column(hi, z);
+          if (l.height <= 0 || r.height <= 0) continue;
+          worst = std::max(worst, std::abs(l.height - r.height));
+          ++borders;
+        }
+      std::printf("  seed %llu: %d biome borders crossed, biggest step %d plates\n", (unsigned long long)seed, borders, worst);
+      CHECK(borders >= 20);
+      CHECK(worst <= 4);
+    }
+
+    // A thousand km out, and near the far border: continents and seas, hills and features, as anywhere.
+    for (double km : {1000.0, 49000.0}) {
+      const std::int64_t far = std::int64_t(km * 1000 / kCellM);
+      int fl = 0, fn = 0, fh = -1000;
+      std::set<int> fb;
+      std::int64_t lx = 0, lz = 0;
+      for (std::int64_t z = far; z < far + 1300000; z += 26000)  // a 400 km square, every 8 km
+        for (std::int64_t x = -far; x < -far + 1300000; x += 26000) {
+          const Column c = g.column(x, z);
+          ++fn;
+          fb.insert(int(c.biome));
+          if (c.height <= 0) continue;
+          ++fl;
+          fh = std::max(fh, c.height);
+          if (c.height > 12) {
+            lx = x;
+            lz = z;
+          }
+        }
+      std::vector<Feature> fs;
+      for (int i = -6; i <= 6 && fs.empty(); ++i) g.features(floorDiv(lx, kChunkCells) + i, floorDiv(lz, kChunkCells), fs);
+      std::printf("  seed %llu, %.0f km out: land %.0f%%, highest %.1f m, %zu biomes, %zu features by the land\n",
+                  (unsigned long long)seed, km, 100.0 * fl / fn, fh * kPlateM, fb.size(), fs.size());
+      CHECK(fl > fn / 10 && fl < fn && fh * kPlateM > 30 && fb.size() >= 5 && !fs.empty());
+    }
+  }
+
+  // Climate: over a 200 km square, about as much hot and cold land as before, and every biome somewhere.
+  {
+    std::set<int> seen;
+    int land = 0, hot = 0, cold = 0;
+    for (std::uint64_t seed : {2ull, 3ull}) {
+      WorldSettings s;
+      s.seed = seed;
+      WorldGen g(s, &g_features);
+      for (std::int64_t z = -330000; z <= 330000; z += 6600)  // every 2 km
+        for (std::int64_t x = -330000; x <= 330000; x += 6600) {
+          const Column c = g.column(x, z);
+          seen.insert(int(c.biome));
+          if (c.height <= 0) continue;
+          ++land;
+          hot += c.temperature > 21;
+          cold += c.temperature < 0;
+        }
+    }
+    std::printf("  continents: of the land %.0f%% hot and %.0f%% below freezing; %zu biomes\n", 100.0 * hot / land,
+                100.0 * cold / land, seen.size());
+    CHECK(hot > land / 8 && hot < land / 2);
+    CHECK(cold > land / 10 && cold < land * 2 / 5);
+    CHECK(seen.size() == std::size_t(kBiomeCount));
+  }
+
+  // More or less land, as the world's setting asks.
+  {
+    double share[2] = {};
+    for (int k = 0; k < 2; ++k) {
+      WorldSettings s;
+      s.seed = 5;
+      s.landAmount = k ? 0.9f : 0.1f;
+      WorldGen g(s, &g_features);
+      int land = 0, n = 0;
+      for (int j = 0; j < 120; ++j)
+        for (int i = 0; i < 120; ++i) {
+          double c = 0;
+          g.elevationM((i - 60) * 5000.0, (j - 60) * 5000.0, &c);
+          land += c > 0;
+          ++n;
+        }
+      share[k] = double(land) / n;
+    }
+    std::printf("  land setting 0.1: %.0f%% land, 0.9: %.0f%%\n", share[0] * 100, share[1] * 100);
+    CHECK(share[0] < 0.3 && share[1] > 0.6);
+  }
+
+  // The start: dry, gentle land in any biome, the same for one seed; on a continent even when the middle is sea.
+  std::set<int> spawnBiomes;
+  for (std::uint64_t seed = 1; seed <= 30; ++seed) {
+    WorldSettings s;
+    s.seed = seed;
+    WorldGen g(s, &g_features), again(s, &g_features);
+    std::int64_t x, z, x2, z2;
+    g.findSpawn(x, z);
+    again.findSpawn(x2, z2);
+    CHECK(x == x2 && z == z2);
+    const Column c = g.column(x, z);
+    CHECK(c.height >= 12 && c.biome != Biome::Ocean);
+    for (int d = -3; d <= 3; d += 3)
+      for (int e = -3; e <= 3; e += 3) CHECK(std::abs(g.column(x + d, z + e).height - c.height) <= 2);
+    spawnBiomes.insert(int(c.biome));
+  }
+  std::printf("  starts over 30 seeds land in %zu biomes\n", spawnBiomes.size());
   CHECK(spawnBiomes.size() >= 5);
 }
 
@@ -549,9 +792,8 @@ static void testClimate() {
   Terrain t(g);
   std::int64_t cx = 0, cz = 0;
   bool found = false;
-  const std::int64_t half = std::int64_t(s.sizeKm * 500 / kCellM);
-  for (std::int64_t z = half - 200; z > 0 && !found; z -= 97)
-    for (std::int64_t x = -half / 2; x < half / 2 && !found; x += 131) {
+  for (std::int64_t z = -100000; z < 100000 && !found; z += 997)
+    for (std::int64_t x = -100000; x < 100000 && !found; x += 1031) {
       const Column c = g.column(x, z);
       if (c.biome == Biome::Taiga && c.height > 4) {
         cx = floorDiv(x, kChunkCells);
@@ -595,6 +837,7 @@ int main() {
   testDeterminism();
   testBiomesAndShape();
   testInfinite();
+  testContinents();
   testFeatures();
   testTerrainCells();
   testTerrainAsGround();

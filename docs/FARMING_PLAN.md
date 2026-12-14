@@ -467,6 +467,7 @@ something sooner.
 | 0.13 Spoilage and storage (built) | Freshness on food; stale, spoiled and rotten food; rot; food poisoning; crates, chests and storage jars; cellars, and the sun warming food left out; the Food spoilage setting |
 | 0.14 Preserving and ice (built) | Frozen ponds and sea you can walk on and cut ice from; snow to gather; ice that melts; iceboxes and ice houses; salt pans, salting, drying racks and jerky, dried berries and mushrooms, pemmican |
 | 0.15 Infinite worlds (built) | Worlds that go on as far as you walk, made as you go; climate from broad warm and cold regions; a random start in any biome; drawn from a floating origin so far lands stay sharp; no moon-phase readout |
+| 0.15.1 Continents (built) | Continents a few hundred km across with seas between; biomes in regions a kilometre or two across, with no small patches; climates that change over tens of kilometres; worlds 100,000 km across |
 | 0.16 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
 | 0.17 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
 | 0.18 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |

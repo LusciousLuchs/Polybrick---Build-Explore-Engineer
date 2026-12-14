@@ -3,12 +3,14 @@
 //
 // Terrain is a field of cells on the lattice, one stud across (0.30 m) and one plate tall (0.12 m). Generation gives
 // each column a height (in plates; sea level is 0), a surface material and the material under it, from:
-//   1. continents and oceans (low-frequency noise; finite worlds from before version 3 have an ocean ring at the edge),
+//   1. continents and oceans (low-frequency noise: from version 4, landmasses tens of kilometres across with seas
+//      between; finite worlds from before version 3 have an ocean ring at the edge),
 //   2. hills and mountain ranges: from generator version 2, patches of real-world elevation (world/Topo.hpp) scattered
 //      over the land by climate and a relief field; version 1 worlds keep their noise hills and ridged ranges,
 //   3. climate: temperature from broad warm and cold regions (version 3; latitude before) and height, moisture from
 //      noise and nearness to the sea,
-//   4. a biome from the climate, so neighbouring biomes make sense together.
+//   4. a biome from the climate, so neighbouring biomes make sense together. From version 4 the land is cut into
+//      regions about 1.5 km across, each with one biome (so no small patches); before, each column had its own.
 // Then natural features (trees, bushes, rocks, ore outcrops) are scattered on a jittered grid by biome.
 // Not yet: rivers, caves, settlements, weather (later slices).
 #pragma once
@@ -23,8 +25,9 @@
 
 namespace pb::world {
 
-// 3: infinite worlds, climate regions from noise (0.15); 2: real-world hills (0.11); 1: noise only
-inline constexpr int kGeneratorVersion = 3;
+// 4: continents, biome regions (0.15.1); 3: infinite worlds, climate regions from noise (0.15); 2: real-world hills
+// (0.11); 1: noise only
+inline constexpr int kGeneratorVersion = 4;
 inline constexpr int kChunkCells = 32;        // columns per chunk side (9.6 m)
 inline constexpr double kCellM = pb::kStudM;   // a cell: one stud across, one plate (pb::kPlateM) tall
 
@@ -175,7 +178,21 @@ class WorldGen {
   // The yearly mean temperature there at sea level (degrees C), before height cools it.
   double baseTemperature(double mx, double mz) const;
 
+  // The biome region at (mx, mz) (generator version 4): its biome, and how far it is (metres, about) to the nearest
+  // region of another biome when that is within 150 m (further, 1e9). Older versions: the column's biome, no edge.
+  struct Region {
+    Biome biome = Biome::Grasslands;
+    double edge = 1e9;
+    std::int64_t i = 0, j = 0;  // which region (its site on the grid)
+  };
+  Region region(double mx, double mz) const;
+
  private:
+  Column columnV4(std::int64_t x, std::int64_t z) const;
+  double continentV4(double mx, double mz) const;
+  double mountainMask(double mx, double mz, double c) const;
+  double volcano(double mx, double mz) const;
+  Biome regionBiome(std::int64_t i, std::int64_t j, double sx, double sz) const;
   double hillsV2(double mx, double mz, double c) const;
   double mountainsV2(double mx, double mz) const;
   TopoDrop hillDrop(std::int64_t i, std::int64_t j) const;

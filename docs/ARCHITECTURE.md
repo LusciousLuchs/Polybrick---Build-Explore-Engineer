@@ -456,10 +456,40 @@ same thing wherever it makes sense. Actions are in groups:
     bits a side and are read back with their chunk's key (`cellFromKey(chunk, key)`), so edits work anywhere in it.
   - Old worlds generate bit for bit as before (checked against the 0.14 generator: heights, biomes, temperatures,
     features and spawn for versions 1 and 2 at several seeds and sizes).
+- **Continents and biome regions (built, generator version 4, 0.15.1):** every new world has continents a few hundred
+  km across with open sea between them, and its biomes come in regions a kilometre or two across, with no small
+  patches. Version 3 worlds keep their land (and get the 50,000 km border too).
+  - Continents (`continentV4`): sites on a 60 km jittered grid, 45% of them land (the Land setting moves this from 15%
+    to 75%), blended by a smooth kernel reaching 1.3 grid steps, so land sites side by side make one landmass. They are
+    seen through a broad warp (24 km over 50 km, 3 km over 9 km) so the shapes are free of the grid. On top: lobes and
+    inland seas 20 km across, bays and headlands at 3.5 km, islands at 400 m. Land stays under half, because land
+    over about half joins up into one web (a percolation threshold). Over a 1200 km square: about 44% land, four or
+    five landmasses over 5000 km², the largest 180,000–270,000 km², and islands offshore.
+  - Biome regions (`WorldGen::region`): the land is cut into regions around sites on a 1.5 km jittered grid, the
+    nearest site winning. They're seen through a gentle warp (450 m over 2.2 km, 40 m over 400 m), checked never to fold
+    (its Jacobian stays positive), so no region leaves scraps inside another. Each region takes one biome from the
+    climate at its site: volcanic and mountains first, then temperature (nudged up to 2 °C either way per region) and
+    moisture (up to 0.08). Only the sea is decided column by column. Away from the coast the smallest patch is about
+    1.6 km² and the median 3.5–4.5 km².
+  - Climate: warm and cold regions 25 km across (version 3: 7 km), with only a gentle wobble at 3 km, so climates change
+    over kilometres. Moisture varies at 6 km and mountain ranges at 7 km.
+  - Borders: a region's own shaping (flat swamps, dunes) fades in over 150 m from the nearest border with another
+    biome, measured to the line halfway between the two sites, so biomes meet without a step. The largest step measured
+    is 1 plate, against 44 at version 3's swamp edges.
+  - Surfaces: sand or gravel (by temperature) on beaches and under shallow water; tropical coasts sandy below 2.5 m and
+    grassy above; meadows in mountain valleys; clay banks only inland.
+  - Hill families from the region's biome: canyons in desert and badlands, karst in jungle, rolling country in swamps
+    and on tropical coasts, and elsewhere by the relief field.
+  - Speed: regions and drops are cached per thread, each in the slot its grid position gives, so the ones a column
+    needs never push each other out. Before, two of them often shared a slot and were made again for every column;
+    the fix also made versions 2 and 3 up to a third faster. A region's biome is worked out only for the nearest site
+    and for neighbours within 150 m. About 5 µs a column, 5 ms a 32 x 32 chunk.
+  - The start search widens from 12 km out to over 100 km, so a seed whose middle is open sea still finds land.
+  - Versions 1 to 3 generate bit for bit as before (checked against the 0.15.0 generator).
 - **The spec's environments** (cities, airports, rail networks, industrial areas) are built from blueprints placed by the
   generator. They're made of real parts, so players can use or salvage them.
 - **Large worlds:** 64-bit chunk coordinates, camera-relative rendering (a floating origin, built in 0.15; section 15)
-  and double-precision physics. Ground 1,900 km out draws as cleanly as at the start.
+  and double-precision physics. Ground 49,000 km out draws as cleanly as at the start.
 - **Streaming:** worker threads generate, load and build meshes for chunks around each player, by distance and view
   direction.
 - **Saves:**
@@ -962,8 +992,10 @@ Each risk gets a benchmark in the phase that introduces it, with a budget that f
 
 ## Decided
 
-- **World size:** infinite, as in Minecraft, with a far border 50,000 km out: 100,000 km across (section 9). Each world starts somewhere
-  random.
+- **World size:** infinite, as in Minecraft, with a far border 50,000 km out: 100,000 km across (section 9). Each
+  world starts somewhere random.
+- **Continents and biome size:** continents a few hundred km across with seas between; biomes in regions about 1.5 km
+  across (neighbours of one biome merge into bigger stretches), never in smaller patches (section 9).
 - **Blood effects default:** Stylized (section 11).
 - **Demanding difficulty:** wild animals have half again as much health, and twice as many enemies roam (section 11).
 - **Platform:** Windows x64 only; Linux through Proton. This supersedes GAME_SPEC section 12's "Windows and Linux".
