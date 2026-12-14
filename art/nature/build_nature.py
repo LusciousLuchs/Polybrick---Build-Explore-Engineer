@@ -274,6 +274,39 @@ def station_jar():                          # 3 x 3, 8 plates
     return [("", clay, True), ("seal", seal, True)]
 
 
+# Preserving (0.14): an icebox keeps food cold on ice; an ice house stores winter's ice; a drying rack and a salt pan
+# work in the sun.
+def station_icebox():                       # 5 x 4, 7 plates
+    whole = box(-2, 0, -2, 5, 7, 4)
+    frost = {c for c in whole if c[1] == 5 and (c[0] in (-2, 2) or c[2] in (-2, 1))}   # the cold seam under the lid
+    frost |= {(-1, 6, -2), (1, 6, -2)}        # rime on the lid's front corners
+    return [("", whole - frost, True), ("frost", frost, True)]
+
+
+def station_icehouse():                     # 8 x 8, 20 plates
+    opening = {(x, y, -4) for x in (-1, 0) for y in range(0, 11)}
+    door = {(x, y, -3) for x in (-1, 0) for y in range(0, 11)}
+    stone = box(-4, 0, -4, 8, 4, 8) - opening - door
+    wood = (box(-4, 4, -4, 8, 9, 8) - opening - door) | door
+    thatch = box(-4, 13, -4, 8, 1, 8) | box(-3, 14, -3, 6, 2, 6) | box(-2, 16, -2, 4, 2, 4) | box(-1, 18, -1, 2, 2, 2)
+    return [("", wood, True), ("stone", stone, True), ("thatch", thatch, True)]
+
+
+def station_drying_rack():                  # 6 x 2, 12 plates
+    wood = box(-3, 0, -1, 1, 12, 2) | box(2, 0, -1, 1, 12, 2)            # two end posts
+    wood |= box(-2, 11, 0, 4, 1, 1) | box(-2, 7, 0, 4, 1, 1)             # two rails
+    strips = {(x, y, 0) for x in (-2, 0) for y in (9, 10)} | {(x, y, 0) for x in (-1, 1) for y in (8, 9, 10)}
+    strips |= {(x, y, 0) for x in (-2, 1) for y in (4, 5, 6)} | {(x, y, 0) for x in (-1,) for y in (5, 6)}
+    return [("", wood, True), ("strips", strips, True)]
+
+
+def station_salt_pan():                     # 5 x 5, 3 plates
+    inner = box(-1, 1, -1, 3, 2, 3)
+    clay = box(-2, 0, -2, 5, 3, 5) - inner
+    brine = box(-1, 1, -1, 3, 1, 3)           # a crust of salt drying in the pan
+    return [("", clay, True), ("brine", brine, True)]
+
+
 MODELS_DEF = {
     "tree_broadleaf": tree_broadleaf, "tree_conifer": tree_conifer, "tree_jungle": tree_jungle,
     "tree_palm": tree_palm, "tree_acacia": tree_acacia, "deadwood": deadwood,
@@ -282,7 +315,8 @@ MODELS_DEF = {
     "station_workbench": station_workbench, "station_stonebench": station_stonebench,
     "station_campfire": station_campfire, "station_furnace": station_furnace, "station_casting": station_casting,
     "station_anvil": station_anvil, "station_crate": station_crate, "station_chest": station_chest,
-    "station_jar": station_jar,
+    "station_jar": station_jar, "station_icebox": station_icebox, "station_icehouse": station_icehouse,
+    "station_drying_rack": station_drying_rack, "station_salt_pan": station_salt_pan,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -306,7 +340,10 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "station_workbench": "#b08254", "station_stonebench": "#92908c", "station_furnace": "#aa6446",
            "station_casting": "#786e64", "station_anvil": "#6e5038", "iron": "#5a5a60", "hammer": "#8a8a8e",
            "station_crate": "#b89260", "frame": "#805c3a", "station_chest": "#966840", "lid": "#7c5434",
-           "bands": "#be7846", "station_jar": "#b8603e", "seal": "#b07a2e"}
+           "bands": "#be7846", "station_jar": "#b8603e", "seal": "#b07a2e",
+           "station_icebox": "#c4aa80", "frost": "#d6e8f4", "station_icehouse": "#806246", "stone": "#8c8a86",
+           "thatch": "#c4aa68", "station_drying_rack": "#96704a", "strips": "#964034", "station_salt_pan": "#b2704f",
+           "brine": "#e2e6e8"}
 
 
 # ---------------------------------------------------------------- meshing

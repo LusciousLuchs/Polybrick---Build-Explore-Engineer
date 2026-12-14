@@ -82,13 +82,32 @@ float spoilRate(float t) {
   return std::pow(2.0f, (std::min(t, 45.0f) - 20.0f) / 10.0f);
 }
 
+float Keeping::foodC() const { return iced ? std::min(tempC, kIceboxC) : tempC; }
+
 namespace {
 float perDay(const ItemDef& item, const Keeping& k) {
   if (item.shelf <= 0 || k.scale <= 0) return 0;
   const float keep = item.dry ? std::max(1.0f, k.dryKeep) : 1.0f;
-  return spoilRate(k.tempC) * k.scale / (item.shelf * keep);
+  return spoilRate(k.foodC()) * k.scale / (item.shelf * keep);
+}
+
+float meltPerDay(const ItemDef& item, const Keeping& k, int pieces) {
+  // Melting is physics, not the Spoilage setting, but turning spoilage off turns it off too.
+  if (item.melt <= 0 || k.scale <= 0 || k.tempC <= 0) return 0;
+  return k.tempC / (item.melt * std::max(1.0f, k.insulation) * std::cbrt(float(std::max(1, pieces))));
 }
 }  // namespace
+
+float meltLoss(const ItemDef& item, const Keeping& k, double days, int pieces) {
+  return float(double(meltPerDay(item, k, pieces)) * std::max(0.0, days));
+}
+
+int meltingPieces(std::span<const ItemStack> stacks, const Rules& rules) {
+  int n = 0;
+  for (const ItemStack& s : stacks)
+    if (!s.empty() && rules.item(s.item).melts()) n += s.count;
+  return n;
+}
 
 float freshLoss(const ItemDef& item, const Keeping& k, double days) {
   return float(double(perDay(item, k)) * std::max(0.0, days));
@@ -100,11 +119,20 @@ double daysUntil(const ItemDef& item, float fresh, float to, const Keeping& k) {
   return std::max(0.0, double(fresh - to) / double(r));
 }
 
-int spoilStacks(std::span<ItemStack> stacks, const Rules& rules, const Keeping& k, double days) {
+int spoilStacks(std::span<ItemStack> stacks, const Rules& rules, Keeping k, double days, int* melted) {
   int rotted = 0;
+  const int pieces = meltingPieces(stacks, rules);
+  if (k.insulation > 0) k.iced = pieces > 0;
   for (ItemStack& s : stacks) {
     if (s.empty()) continue;
     const ItemDef& d = rules.item(s.item);
+    if (d.melts()) {
+      s.fresh = std::clamp(s.fresh - meltLoss(d, k, days, pieces), 0.0f, 1.0f);
+      if (s.fresh > 0) continue;
+      if (melted) ++*melted;
+      s = {};
+      continue;
+    }
     if (d.shelf <= 0) continue;
     s.fresh = std::clamp(s.fresh - freshLoss(d, k, days), 0.0f, 1.0f);
     if (s.fresh > 0) continue;
@@ -115,7 +143,17 @@ int spoilStacks(std::span<ItemStack> stacks, const Rules& rules, const Keeping& 
   return rotted;
 }
 
-std::string freshLabel(const ItemDef& item, float fresh, const Keeping& k) {
+std::string freshLabel(const ItemDef& item, float fresh, const Keeping& k, int pieces) {
+  if (item.melts()) {
+    const float r = meltPerDay(item, k, pieces);
+    char buf[96];
+    if (r <= 0) return k.tempC <= 0 ? "Frozen solid (not melting here)" : "Not melting";
+    const double d = double(fresh) / double(r);
+    if (d >= 2) std::snprintf(buf, sizeof buf, "Melting: gone in %.0f days here", d);
+    else if (d >= 0.1) std::snprintf(buf, sizeof buf, "Melting: gone in %.1f days here", d);
+    else std::snprintf(buf, sizeof buf, "Melting: nearly gone");
+    return buf;
+  }
   if (item.shelf <= 0) return "Keeps";
   const FreshStage st = freshStage(fresh);
   // Time to the next stage: stale, spoiled, rotten.

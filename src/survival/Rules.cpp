@@ -230,6 +230,12 @@ bool Rules::loadItems(const std::string& path, std::string& errors) {
       ok = false;
       d.shelf = 0;
     }
+    d.melt = float(v.number("melt", 0));
+    if (d.melt < 0 || (d.melt > 0 && d.shelf > 0)) {
+      errors += path + ": item " + d.id + ": melt (days a piece lasts at 1 C) must be positive, and not on food that spoils\n";
+      ok = false;
+      d.melt = 0;
+    }
     if (d.shelf > 0) rotsTo.push_back({ItemIndex(items_.size()), v.str("rotsTo", "pb:rot")});
     itemIds_[d.id] = ItemIndex(items_.size());
     items_.push_back(std::move(d));
@@ -296,7 +302,9 @@ bool Rules::loadStations(const std::string& path, std::string& errors) {
     if (json::Value c = v.get("container"); c.exists()) {
       d.slots = int(std::clamp<std::int64_t>(c.integer("slots", 9), 1, 54));
       d.dryKeep = float(std::max(1.0, c.number("dry", 1)));
+      d.insulation = float(std::max(0.0, c.number("insulation", 0)));
     }
+    d.sun = v.get("sun").asBool(false);
     const std::string nb = v.str("needsNearby");
     if (!nb.empty()) nearby.push_back({StationIndex(stations_.size()), nb});
     if (d.item != kNoItem) items_[d.item].placesStation = StationIndex(stations_.size());

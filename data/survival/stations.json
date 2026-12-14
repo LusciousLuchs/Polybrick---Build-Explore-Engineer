@@ -1,6 +1,6 @@
 {
   "format": "polybrick.stations", "version": 1,
-  "comment": "Workstations. Each is placed from its item and picked back up into it. footprint: cells wide, deep and tall (one cell is a stud across and a plate tall). fuel: it needs burning fuel to work. warmth: degrees C it adds within radius metres while lit. needsNearby: another station that must be lit within radius metres. light: lamp colour while lit. container: slots to keep things in, and dry (how many times longer dry food keeps in it: a sealed jar). Food in a container keeps at the air temperature, cooler the deeper it is buried (a cellar).",
+  "comment": "Workstations. Each is placed from its item and picked back up into it. footprint: cells wide, deep and tall (one cell is a stud across and a plate tall). fuel: it needs burning fuel to work. warmth: degrees C it adds within radius metres while lit. needsNearby: another station that must be lit within radius metres. light: lamp colour while lit. container: slots to keep things in, dry (how many times longer dry food keeps in it: a sealed jar) and insulation (an icebox: while ice is in it, food keeps at 2 C, and the ice melts this many times slower than in the open). Food in a container keeps at the air temperature, cooler the deeper it is buried (a cellar). sun: it works only by day under open sky, faster where it's hot and dry (a drying rack).",
   "stations": [
     {"id": "pb:workbench", "name": "Workbench", "item": "pb:workbench", "footprint": [5, 3, 7],
      "models": [{"mesh": "art/nature/models/station_workbench.obj", "color": [176, 130, 84]},
@@ -36,6 +36,21 @@
     {"id": "pb:storage_jar", "name": "Storage jar", "item": "pb:storage_jar", "footprint": [3, 3, 8],
      "container": {"slots": 6, "dry": 2},
      "models": [{"mesh": "art/nature/models/station_jar.obj", "color": [184, 96, 62]},
-                {"mesh": "art/nature/models/station_jar_seal.obj", "color": [176, 122, 46]}]}
+                {"mesh": "art/nature/models/station_jar_seal.obj", "color": [176, 122, 46]}]},
+    {"id": "pb:icebox", "name": "Icebox", "item": "pb:icebox", "footprint": [5, 4, 7],
+     "container": {"slots": 12, "insulation": 6},
+     "models": [{"mesh": "art/nature/models/station_icebox.obj", "color": [196, 170, 128]},
+                {"mesh": "art/nature/models/station_icebox_frost.obj", "color": [214, 232, 244]}]},
+    {"id": "pb:ice_house", "name": "Ice house", "item": "pb:ice_house", "footprint": [8, 8, 20],
+     "container": {"slots": 36, "insulation": 20},
+     "models": [{"mesh": "art/nature/models/station_icehouse.obj", "color": [128, 98, 70]},
+                {"mesh": "art/nature/models/station_icehouse_stone.obj", "color": [140, 138, 134]},
+                {"mesh": "art/nature/models/station_icehouse_thatch.obj", "color": [196, 170, 104]}]},
+    {"id": "pb:drying_rack", "name": "Drying rack", "item": "pb:drying_rack", "footprint": [6, 2, 12], "sun": true,
+     "models": [{"mesh": "art/nature/models/station_drying_rack.obj", "color": [150, 112, 70]},
+                {"mesh": "art/nature/models/station_drying_rack_strips.obj", "color": [150, 64, 52]}]},
+    {"id": "pb:salt_pan", "name": "Salt pan", "item": "pb:salt_pan", "footprint": [5, 5, 3], "sun": true,
+     "models": [{"mesh": "art/nature/models/station_salt_pan.obj", "color": [178, 112, 82]},
+                {"mesh": "art/nature/models/station_salt_pan_brine.obj", "color": [226, 230, 232]}]}
   ]
 }

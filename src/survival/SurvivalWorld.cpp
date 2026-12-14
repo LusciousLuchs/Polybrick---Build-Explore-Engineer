@@ -130,11 +130,14 @@ SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& fe
     life_ = std::make_unique<life::Ecosystem>(*species);
     life_->setSeed(info_.gen.seed);
   }
+  terrain_.setIceYear(snowYear());
 }
 
 SurvivalWorld::~SurvivalWorld() = default;
 
 void SurvivalWorld::startNew() {
+  time_ = kStartTimeOfDay * daySeconds();
+  terrain_.setIceYear(snowYear());
   std::int64_t x, z;
   gen_.findSpawn(x, z);
   const std::int64_t y = terrain_.surfaceY(x, z);
@@ -142,7 +145,6 @@ void SurvivalWorld::startNew() {
   player_.inv.setRules(&rules_);
   player_.pos = {(x + 0.5) * kCellM, y * kPlateM, (z + 0.5) * kCellM};
   player_.spawn = player_.pos;
-  time_ = kStartTimeOfDay * daySeconds();
   if (life_) life_->clear();
 }
 
@@ -275,13 +277,35 @@ bool SurvivalWorld::stationWorking(const Station& s, std::string* why) const {
     if (why) *why = "Needs a lit " + rules_.station(d.needsNearby).name + " within " + std::to_string(int(d.radius)) + " m";
     return false;
   }
+  if (d.sun) {
+    if (sky().sun.y <= 0.05) {
+      if (why) *why = "Waiting for the sun";
+      return false;
+    }
+    if (!underSky(s)) {
+      if (why) *why = "Needs open sky: it's under cover";
+      return false;
+    }
+  }
   return true;
+}
+
+float SurvivalWorld::stationSpeed(const Station& s) const {
+  const StationDef& d = rules_.station(s.def);
+  if (!d.sun) return 1;
+  // Warmth (the air, plus the sun on it) and dry air: 1 at 20 C in middling air, twice that in a desert.
+  const DVec3 c = stationCenter(s);
+  const float t = storageTemperatureAt(s, time_, 0, true);
+  const float m = terrain_.column(std::int64_t(std::floor(c.x / kCellM)), std::int64_t(std::floor(c.z / kCellM))).moisture;
+  const float warm = (t + 5.0f) / 30.0f, dry = 1.3f - 0.6f * m;
+  return std::clamp(warm * dry, kSunSpeedMin, kSunSpeedMax);
 }
 
 void SurvivalWorld::tick(float dt, const Activity& act) {
   if (dt <= 0) return;
   dt = std::min(dt, 1.0f);
   time_ += dt;
+  terrain_.setIceYear(snowYear());  // a new day's ice (closing yesterday's holes)
 
   for (Station& s : stations_) {
     const StationDef& d = rules_.station(s.def);
@@ -293,7 +317,8 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
       }
     }
   }
-  for (Station& s : stations_) advance(s.queue, s.output, dt, stationWorking(s), false);
+  for (Station& s : stations_)
+    if (!s.queue.empty()) advance(s.queue, s.output, dt * stationSpeed(s), stationWorking(s), false);
   if (!player_.dead) advance(player_.handQueue, player_.handOutput, dt, true, true);
 
   if (!player_.dead) {
@@ -595,8 +620,8 @@ Result SurvivalWorld::canDig(CellPos c, float* seconds) const {
   const world::MatInfo& mi = world::matInfo(m);
   float s = mi.hardness;
   if (std::string(mi.tool) == "pick") {
-    const int slot = player_.inv.bestTool("pick");
-    if (slot < 0) return Result::no(std::string(mi.name) + " needs a pick");
+    const int slot = digToolSlot(m);
+    if (slot < 0) return Result::no(std::string(mi.name) + (m == Mat::Ice ? " needs a pick or an axe" : " needs a pick"));
     const ToolInfo& t = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool;
     const int tier = mi.hardness > 3.2f ? 1 : 0;
     if (t.tier < tier) return Result::no(std::string(mi.name) + " needs a copper pick or better");
@@ -614,11 +639,14 @@ Result SurvivalWorld::dig(CellPos c) {
   Result r = canDig(c);
   if (!r.ok) return r;
   const Mat m = terrain_.cell(c.x, c.y, c.z);
-  const world::MatInfo& mi = world::matInfo(m);
   r.message.clear();
-  const char* toolKind = std::string(mi.tool) == "pick" ? "pick" : "shovel";
-  if (const int slot = player_.inv.bestTool(toolKind); slot >= 0 && player_.inv.wear(slot, wearAmount()))
-    r.message = std::string("Your ") + toolKind + " broke! ";
+  const int toolSlot = digToolSlot(m);
+  const std::string toolKind = toolSlot >= 0 ? rules_.item(player_.inv.slots[std::size_t(toolSlot)].item).tool.kind : "";
+  if (toolSlot >= 0 && player_.inv.wear(toolSlot, wearAmount())) r.message = "Your " + toolKind + " broke! ";
+  // Snow lying on the top of the ground comes away with it.
+  const bool snowTop = m != Mat::Snow && m != Mat::Ice && c.y + 1 > 0 && terrain_.surfaceY(c.x, c.z) == c.y + 1 &&
+                       world::snowy(c.x, c.z, terrain_.column(c.x, c.z), snowYear());
+  const bool holeInIce = c.y == world::kIceY && m == Mat::Ice && terrain_.frozenOver(c.x, c.z);
   terrain_.setCell(c.x, c.y, c.z, Mat::Air);
   habitat_.forgetChunk(world::chunkKey(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells)));
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f);
@@ -626,7 +654,20 @@ Result SurvivalWorld::dig(CellPos c) {
     if (player_.inv.add(it, 1) > 0) player_.handOutput.items[it] += 1;
     r.message += "+ 1 " + rules_.item(it).name;
   }
+  if (const ItemIndex snow = rules_.findItem("pb:snow"); snowTop && snow != kNoItem) {
+    if (player_.inv.add(snow, 1) > 0) player_.handOutput.items[snow] += 1;
+    r.message += ", 1 " + rules_.item(snow).name;
+  }
+  if (holeInIce) r.message += ". A hole in the ice: water to drink and fill pots (it freezes over again tomorrow)";
   return r;
+}
+
+int SurvivalWorld::digToolSlot(Mat m) const {
+  const world::MatInfo& mi = world::matInfo(m);
+  if (std::string(mi.tool) != "pick") return player_.inv.bestTool("shovel");
+  const int pick = player_.inv.bestTool("pick");
+  if (pick >= 0 || m != Mat::Ice) return pick;
+  return player_.inv.bestTool("axe");  // ice can be chopped
 }
 
 Result SurvivalWorld::canPlaceTerrain(CellPos c, int slot) const {
@@ -948,7 +989,7 @@ Result SurvivalWorld::consume(int slot) {
   const float q = freshValue(stage);
   const DietState before = dietState(n);
   n.hunger = std::min(100.0f, n.hunger + d.food.hunger * v * q);
-  n.thirst = std::min(100.0f, n.thirst + d.food.thirst);
+  n.thirst = std::clamp(n.thirst + d.food.thirst, 0.0f, 100.0f);  // salty food makes you thirsty
   for (int i = 0; i < kNutrients; ++i)
     n.diet[std::size_t(i)] = std::min(100.0f, n.diet[std::size_t(i)] + d.food.nutrients[std::size_t(i)] * v * q);
   // Bad food makes you ill, but never kills you outright.
@@ -969,7 +1010,7 @@ Result SurvivalWorld::consume(int slot) {
   const bool ill = d.food.health < 0;
   if (--s.count <= 0) s = {};
   if (ret != kNoItem && player_.inv.add(ret, 1) > 0) player_.handOutput.items[ret] += 1;
-  std::string msg = (d.food.hunger > 0 || d.food.nourishes() ? "Ate " : "Drank ");
+  std::string msg = (d.food.hunger > 0 || d.food.nourishes() || d.melts() ? "Ate " : "Drank ");
   if (stage == FreshStage::Stale) msg += "stale ";
   else if (stage == FreshStage::Spoiled) msg += "spoiled ";
   msg += name;
@@ -978,6 +1019,7 @@ Result SurvivalWorld::consume(int slot) {
   else if (v < 0.99f) msg += " (" + std::to_string(int(std::lround(v * 100))) + "%: you've had a lot of it lately)";
   if (poisoned) msg += ". Your stomach turns: food poisoning";
   else if (ill) msg += ". You feel queasy";
+  if (d.food.thirst < 0) msg += ". It's salty: you're thirstier";
   const DietState after = dietState(n);
   if (after.wellFed && !before.wellFed) msg += ". You're well fed";
   return Result::yes(msg);
@@ -990,7 +1032,7 @@ Result SurvivalWorld::drinkWater() {
   for (std::int64_t dy = 1; dy >= -6; --dy)
     for (std::int64_t dx = -3; dx <= 3; ++dx)
       for (std::int64_t dz = -3; dz <= 3; ++dz)
-        if (terrain_.water(c.x + dx, c.y + dy, c.z + dz)) {
+        if (terrain_.openWater(c.x + dx, c.y + dy, c.z + dz)) {
           Needs& n = player_.needs;
           if (n.thirst >= 99.5f) return Result::no("You're not thirsty");
           n.thirst = std::min(100.0f, n.thirst + 25.0f);
@@ -1001,7 +1043,16 @@ Result SurvivalWorld::drinkWater() {
           }
           return Result::yes("You drank");
         }
-  return Result::no("No water nearby");
+  return Result::no(frozenNearby() ? "The water is frozen: cut a hole in the ice" : "No water nearby");
+}
+
+bool SurvivalWorld::frozenNearby() const {
+  const CellPos c = cellAt(player_.pos);
+  for (std::int64_t dx = -3; dx <= 3; ++dx)
+    for (std::int64_t dz = -3; dz <= 3; ++dz)
+      if (terrain_.frozenOver(c.x + dx, c.z + dz) && terrain_.cell(c.x + dx, world::kIceY, c.z + dz) == world::Mat::Ice)
+        return true;
+  return false;
 }
 
 Result SurvivalWorld::fillPot(int slot) {
@@ -1013,8 +1064,8 @@ Result SurvivalWorld::fillPot(int slot) {
   bool water = false;
   for (std::int64_t dy = 1; dy >= -6 && !water; --dy)
     for (std::int64_t dx = -3; dx <= 3 && !water; ++dx)
-      for (std::int64_t dz = -3; dz <= 3 && !water; ++dz) water = terrain_.water(c.x + dx, c.y + dy, c.z + dz);
-  if (!water) return Result::no("No water nearby");
+      for (std::int64_t dz = -3; dz <= 3 && !water; ++dz) water = terrain_.openWater(c.x + dx, c.y + dy, c.z + dz);
+  if (!water) return Result::no(frozenNearby() ? "The water is frozen: cut a hole in the ice" : "No water nearby");
   if (--s.count <= 0) s = {};
   if (player_.inv.add(full, 1) > 0) player_.handOutput.items[full] += 1;
   return Result::yes("Filled a pot");
@@ -1042,7 +1093,10 @@ Keeping SurvivalWorld::packKeeping() const {
 }
 
 Keeping SurvivalWorld::keeping(const Station& s) const {
-  return {storageTemperature(s), spoilageScale(info_.spoilage), rules_.station(s.def).dryKeep};
+  const StationDef& d = rules_.station(s.def);
+  Keeping k{storageTemperature(s), spoilageScale(info_.spoilage), d.dryKeep, d.insulation};
+  k.iced = d.insulation > 0 && meltingPieces(s.items, rules_) > 0;
+  return k;
 }
 
 float SurvivalWorld::storageTemperature(const Station& s) const {
@@ -1095,10 +1149,13 @@ const std::vector<ItemStack>* SurvivalWorld::contents(std::uint32_t id) const {
 
 void SurvivalWorld::spoilTray(Tray& t, const Keeping& k, double days) {
   std::vector<std::pair<ItemIndex, int>> rotted;
+  int pieces = 0;
+  for (auto& [item, n] : t.items)
+    if (rules_.item(item).melts()) pieces += n;
   for (auto& [item, n] : t.items) {
     const ItemDef& d = rules_.item(item);
-    if (!d.perishable()) continue;
-    const float f = t.freshOf(item) - freshLoss(d, k, days);
+    if (!d.wastes()) continue;
+    const float f = t.freshOf(item) - (d.melts() ? meltLoss(d, k, days, pieces) : freshLoss(d, k, days));
     if (f > 0) {
       t.fresh[item] = f;
     } else {
@@ -1108,7 +1165,7 @@ void SurvivalWorld::spoilTray(Tray& t, const Keeping& k, double days) {
   for (auto& [item, n] : rotted) {
     t.items.erase(item);
     t.fresh.erase(item);
-    if (const ItemIndex r = rules_.item(item).rotsTo; r != kNoItem) t.add(r, n);
+    if (const ItemIndex r = rules_.item(item).rotsTo; r != kNoItem) t.add(r, n);  // (melted: gone)
   }
 }
 
@@ -1122,8 +1179,8 @@ void SurvivalWorld::catchUp(Station& s) {
   const float scale = spoilageScale(info_.spoilage);
   if (time_ <= from || scale <= 0) return;
   bool food = false;
-  for (const ItemStack& it : s.items) food |= !it.empty() && rules_.item(it.item).perishable();
-  for (auto& [item, n] : s.output.items) food |= rules_.item(item).perishable();
+  for (const ItemStack& it : s.items) food |= !it.empty() && rules_.item(it.item).wastes();
+  for (auto& [item, n] : s.output.items) food |= rules_.item(item).wastes();
   if (!food) return;
   // A step at a time through the day and the seasons (a long gap, when the world was asleep, still sees winter).
   const StationDef& d = rules_.station(s.def);
@@ -1132,10 +1189,11 @@ void SurvivalWorld::catchUp(Station& s) {
   const double step = daySeconds() / 8;
   for (double t = from; t < time_;) {
     const double dt = std::min(step, time_ - t);
-    Keeping k{storageTemperatureAt(s, t + dt * 0.5, b, sky), scale, d.dryKeep};
+    Keeping k{storageTemperatureAt(s, t + dt * 0.5, b, sky), scale, d.dryKeep, d.insulation};
     const double days = dt / daySeconds();
     spoilStacks(s.items, rules_, k, days);
     k.dryKeep = 1;
+    k.insulation = 0;
     spoilTray(s.output, k, days);
     t += dt;
   }
@@ -1148,9 +1206,11 @@ void SurvivalWorld::spoil(float dt) {
     packSpoil_ = 0;
     if (spoilageScale(info_.spoilage) > 0) {
       const Keeping k = packKeeping();
-      const int rotted = spoilStacks(player_.inv.slots, rules_, k, days);
+      int melted = 0;
+      const int rotted = spoilStacks(player_.inv.slots, rules_, k, days, &melted);
       spoilTray(player_.handOutput, k, days);
       if (rotted > 0) notices_.push_back({0, "Food in your pack has rotted", true});
+      if (melted > 0) notices_.push_back({0, "The ice in your pack has melted", true});
     }
   }
   containerSpoil_ += dt;
@@ -1208,7 +1268,7 @@ Result SurvivalWorld::storeAll(std::uint32_t id, bool foodOnly) {
   for (int i = 0; i < Inventory::kSlots; ++i) {
     ItemStack& st = player_.inv.slots[std::size_t(i)];
     if (st.empty()) continue;
-    const bool food = rules_.item(st.item).perishable();
+    const bool food = rules_.item(st.item).wastes();  // food, and ice for an icebox
     if (foodOnly ? !food : (i < Inventory::kHotbar && !food)) continue;
     const int n = st.count - addToStacks(s->items, &rules_, st.item, st.count, st.durability, st.fresh);
     full |= n < st.count;

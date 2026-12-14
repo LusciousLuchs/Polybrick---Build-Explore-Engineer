@@ -35,11 +35,17 @@ inline constexpr float kSickMinSeconds = 180, kSickMaxSeconds = 360, kSickRetchS
 // How fast food spoils at a temperature, relative to 20 C.
 float spoilRate(float tempC);
 
+// An icebox with ice in it keeps food this cold, however warm it is outside.
+inline constexpr float kIceboxC = 2;
+
 // Where food is kept, for how fast it spoils there.
 struct Keeping {
-  float tempC = 20;       // the temperature it's kept at
+  float tempC = 20;       // the temperature around it
   float scale = 1;        // the world's Spoilage setting (spoilageScale)
   float dryKeep = 1;      // a sealed jar: dry foods last this many times longer
+  float insulation = 0;   // an icebox: its ice melts this many times slower (0: not one)
+  bool iced = false;      // an icebox with ice in it: food keeps at kIceboxC
+  float foodC() const;    // the temperature food is kept at
 };
 
 // Freshness a stack of `item` loses over `days` game days.
@@ -47,11 +53,20 @@ float freshLoss(const ItemDef& item, const Keeping& k, double days);
 // Game days until freshness falls from `fresh` to `to` (0: rotten); infinite if it doesn't spoil there.
 double daysUntil(const ItemDef& item, float fresh, float to, const Keeping& k);
 
-// Ages stacks by `days` game days. Rotten stacks turn into rot (the item's rotsTo), count for count. Returns how many
-// stacks rotted.
-int spoilStacks(std::span<ItemStack> stacks, const Rules& rules, const Keeping& k, double days);
+// Melting: what a piece of ice or snow loses over `days` when `pieces` of it are kept together. A heap melts from its
+// surface, so n pieces together last n^(1/3) times as long as one alone; above freezing, the rate grows with how
+// warm it is, slowed by an icebox's insulation.
+float meltLoss(const ItemDef& item, const Keeping& k, double days, int pieces);
+// How many pieces of melting things (ice, snow) the stacks hold.
+int meltingPieces(std::span<const ItemStack> stacks, const Rules& rules);
 
-// How to say a stack's freshness where it's kept: "Fresh: stale in 3 days here".
-std::string freshLabel(const ItemDef& item, float fresh, const Keeping& k);
+// Ages stacks by `days` game days. Rotten stacks turn into rot (the item's rotsTo), count for count; melted ones are
+// gone. An icebox (k.insulation > 0) keeps its food cold while it holds ice (k.iced is worked out here). Returns how
+// many stacks of food rotted; `melted`, if given, counts the stacks that melted away.
+int spoilStacks(std::span<ItemStack> stacks, const Rules& rules, Keeping k, double days, int* melted = nullptr);
+
+// How to say a stack's freshness where it's kept: "Fresh: stale in 3 days here", or for ice, "Melting: gone in 2 days
+// here" (with `pieces` of it kept together).
+std::string freshLabel(const ItemDef& item, float fresh, const Keeping& k, int pieces = 1);
 
 }  // namespace pb::survival

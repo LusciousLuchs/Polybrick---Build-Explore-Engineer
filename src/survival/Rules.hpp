@@ -118,6 +118,11 @@ struct ItemDef {
   bool dry = false, cooked = false;
   ItemIndex rotsTo = kNoItem;
   bool perishable() const { return shelf > 0; }
+  // Melting (ice, snow): days a lone piece lasts at 1 C above freezing (10 days at 1 C is a day at 10 C). Freshness is
+  // how much is left; it's gone at 0. Pieces kept together last longer (see spoilStacks).
+  float melt = 0;
+  bool melts() const { return melt > 0; }
+  bool wastes() const { return shelf > 0 || melt > 0; }  // has a freshness that runs down
   StationIndex placesStation = kHand;    // placing it puts down this station
   bool placesTerrain = false;
   world::Mat terrain = world::Mat::Air;  // placing it puts down this terrain cell
@@ -141,7 +146,12 @@ struct StationDef {
   // A container: slots to keep things in, and how many times longer dry food keeps in it (a sealed jar).
   int slots = 0;
   float dryKeep = 1;
+  // An icebox: while there's ice in it, it keeps food at kIceboxC, and its ice melts this many times slower than in
+  // the open (0: not an icebox).
+  float insulation = 0;
   bool container() const { return slots > 0; }
+  // Works only by day under open sky (a drying rack, a salt pan), faster when it's warm and dry.
+  bool sun = false;
   std::vector<StationModel> models, modelsLit;
 };
 

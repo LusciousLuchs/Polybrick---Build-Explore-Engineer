@@ -147,7 +147,10 @@ class SurvivalWorld {
 
   // ---- Time and climate ----
   double time() const { return time_; }               // seconds since the world began
-  void setTime(double t) { time_ = t; }
+  void setTime(double t) {
+    time_ = t;
+    terrain_.setIceYear(snowYear());
+  }
   double daySeconds() const { return double(info_.dayMinutes) * 60.0; }
   float timeOfDay() const;                            // 0..1, 0.5 = noon
   int day() const;                                    // 1, 2, ...
@@ -208,13 +211,19 @@ class SurvivalWorld {
   Result queue(std::uint32_t owner, ProcessIndex p, int batches);
   Result cancel(std::uint32_t owner, std::size_t jobIndex);
   const std::deque<Job>* jobs(std::uint32_t owner) const;
-  // Is the station working right now (fuelled, and its helper station lit)?
+  // Is the station working right now (fuelled, its helper station lit; a sun station by day under open sky)?
   bool stationWorking(const Station& s, std::string* why = nullptr) const;
+  // How fast it works: 1 for most; a sun station (drying rack, salt pan) is quicker where it's hot and dry and slower
+  // where it's cold or damp (kSunSpeedMin .. kSunSpeedMax).
+  float stationSpeed(const Station& s) const;
+  static constexpr float kSunSpeedMin = 0.2f, kSunSpeedMax = 2.0f;
 
   // ---- Food and storage (survival/Spoilage.hpp) ----
   // Food in your pack spoils at the air temperature where you stand. A container keeps it at the air temperature
   // blended towards the ground's by how buried it is: its middle at least 1 m below the ground, with 1 m of earth or
   // bricks over it, is a proper cellar.
+  // An icebox (StationDef::insulation) keeps food at kIceboxC while it holds ice, which melts slowly; ice and snow in
+  // your pack melt above freezing (ItemDef::melt).
   Keeping packKeeping() const;
   Keeping keeping(const Station& s) const;
   float storageTemperature(const Station& s) const;
@@ -243,6 +252,8 @@ class SurvivalWorld {
   Result consume(int slot);
   Result drinkWater();                                 // from water within reach
   Result fillPot(int slot);
+  // Frozen water within reach, with no hole cut in it (so you know why you can't drink).
+  bool frozenNearby() const;
 
   // ---- Building ----
   Result canPlacePart(const PartInstance& p) const;
@@ -381,6 +392,7 @@ class SurvivalWorld {
   float habitatRefresh_ = 0;
   float packSpoil_ = 0, containerSpoil_ = 0;          // seconds since the pack and containers last spoiled
   float storageTemperatureAt(const Station& s, double time, float burial, bool underSky) const;
+  int digToolSlot(world::Mat m) const;  // the pack slot of the tool that digs it best (-1: none)
   void catchUp(Station& s);
   void spoilTray(Tray& t, const Keeping& k, double days);
   void spoil(float dt);

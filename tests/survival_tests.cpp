@@ -11,6 +11,7 @@
 #include "editor/Placer.hpp"
 #include "survival/SurvivalWorld.hpp"
 #include "world/Climate.hpp"
+#include "world/TerrainMesher.hpp"
 
 using namespace pb;
 using namespace pb::survival;
@@ -86,7 +87,7 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
-  CHECK(g_rules.stations().size() == 9);
+  CHECK(g_rules.stations().size() == 13);
   // Every catalog part can be made from wood and from stone.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
@@ -2000,6 +2001,241 @@ static void testSpoilage() {
   CHECK(off.player().inv.slots[0].fresh == 1);
 }
 
+// Frozen water, ice and snow, iceboxes, drying racks and salt (0.14).
+static void testIceAndPreserving() {
+  // ---- Melting arithmetic.
+  const ItemIndex ice = item("pb:ice"), snow = item("pb:snow"), meat = item("pb:raw_meat");
+  const ItemDef& iceD = g_rules.item(ice);
+  CHECK(iceD.melts() && iceD.melt == 10 && !iceD.perishable() && iceD.wastes() && g_rules.item(snow).melts());
+  Keeping warm{10, 1, 1};
+  CHECK(std::abs(meltLoss(iceD, warm, 1, 1) - 1.0f) < 1e-5f);         // a lone piece lasts a day at 10 C
+  CHECK(std::abs(meltLoss(iceD, warm, 1, 8) - 0.5f) < 1e-5f);         // eight together last twice as long
+  CHECK(meltLoss(iceD, Keeping{-3, 1, 1}, 5, 1) == 0);                // frozen: no melting
+  CHECK(meltLoss(iceD, Keeping{20, 0, 1}, 1, 1) == 0);                // spoilage off: nor melting
+  {
+    std::vector<ItemStack> pack(3);
+    pack[0] = {ice, 1, -1, 1};
+    int melted = 0;
+    spoilStacks(pack, g_rules, Keeping{20, 1, 1}, 0.6, &melted);
+    CHECK(pack[0].empty() && melted == 1);
+  }
+  {
+    // An icebox at 30 C: the meat keeps at 2 C while the ice lasts; the ice melts six times slower than in the open.
+    std::vector<ItemStack> box(4), crate(4);
+    box[0] = {meat, 2, -1, 1};
+    box[1] = {ice, 4, -1, 1};
+    crate[0] = {meat, 2, -1, 1};
+    const Keeping k{30, 1, 1, 6};
+    spoilStacks(box, g_rules, k, 0.5);
+    spoilStacks(crate, g_rules, Keeping{30, 1, 1}, 0.5);
+    const float iceLeft = 1 - 0.5f * 30 / (10 * 6 * std::cbrt(4.0f));
+    std::printf("  icebox at 30 C for half a day: meat %.3f (crate %.3f), ice %.3f\n", box[0].fresh, crate[0].fresh, box[1].fresh);
+    CHECK(std::abs(box[0].fresh - (1 - spoilRate(kIceboxC) / 1.5f * 0.5f)) < 1e-4f);
+    CHECK(std::abs(crate[0].fresh - (1 - spoilRate(30) / 1.5f * 0.5f)) < 1e-4f);
+    CHECK(std::abs(box[1].fresh - iceLeft) < 1e-4f);
+    Keeping iced = k;
+    iced.iced = true;
+    CHECK(iced.foodC() == kIceboxC && k.foodC() == 30);
+    CHECK(freshLabel(iceD, 1, Keeping{20, 1, 1}).find("Melting: gone in 0.5 days") != std::string::npos);
+    CHECK(freshLabel(iceD, 1, Keeping{-4, 1, 1}).find("Frozen solid") != std::string::npos);
+  }
+  CHECK(g_rules.station(g_rules.findStation("pb:icebox")).insulation == 6);
+  CHECK(g_rules.station(g_rules.findStation("pb:drying_rack")).sun);
+  CHECK(proc("pound_pemmican") < g_rules.processes().size() && proc("melt_snow") < g_rules.processes().size() && proc("boil_salt") < g_rules.processes().size());
+
+  // ---- Frozen water.
+  WorldInfo info;
+  info.gen.seed = 4;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  Player& pl = w.player();
+  const double ds = w.daySeconds();
+  w.setTime(15.5 * ds);
+  const double summer = w.snowYear();
+  w.setTime(39.5 * ds);  // midwinter noon
+  const double winter = w.snowYear();
+  CHECK(w.terrain().iceYear() == winter);
+  // Water that freezes in winter and not in summer, with frozen water all round it.
+  const std::int64_t half = std::int64_t(info.gen.sizeKm * 500 / world::kCellM);
+  std::int64_t px = 0, pz = 0;
+  bool found = false;
+  for (std::int64_t z = -half; z < half && !found; z += 37)
+    for (std::int64_t x = -half; x < half && !found; x += 41) {
+      const world::Column c = w.terrain().column(x, z);
+      if (c.height > -3 || !world::frozenOver(c, winter) || world::frozenOver(c, summer)) continue;
+      bool all = true;
+      for (std::int64_t dx = -4; dx <= 4 && all; ++dx)
+        for (std::int64_t dz = -4; dz <= 4 && all; ++dz) {
+          const world::Column n = w.terrain().column(x + dx, z + dz);
+          all = n.height <= -2 && world::frozenOver(n, winter);
+        }
+      if (all) px = x, pz = z, found = true;
+    }
+  CHECK(found);
+  if (!found) return;
+  const world::Terrain& t = w.terrain();
+  CHECK(t.cell(px, world::kIceY, pz) == world::Mat::Ice && t.frozenOver(px, pz));
+  CHECK(t.surfaceY(px, pz) == 0 && !t.water(px, world::kIceY, pz) && t.water(px, world::kIceY - 1, pz));
+  CHECK(!t.openWater(px, world::kIceY - 1, pz));
+  // Standing on the ice, you can't drink through it.
+  pl.pos = {(px + 0.5) * world::kCellM, 0, (pz + 0.5) * world::kCellM};
+  pl.needs.thirst = 50;
+  Result r = w.drinkWater();
+  CHECK(!r.ok && r.message.find("frozen") != std::string::npos);
+  // It needs a pick or an axe.
+  const CellPos hole{px + 1, world::kIceY, pz};
+  r = w.canDig(hole);
+  CHECK(!r.ok && r.message.find("pick or an axe") != std::string::npos);
+  pl.inv.add(item("pb:stone_axe"), 1);
+  r = w.dig(hole);
+  CHECK(r.ok && pl.inv.count(ice) == 1);
+  std::printf("  cut a hole in the ice at (%lld, %lld): %s\n", (long long)hole.x, (long long)hole.z, r.message.c_str());
+  CHECK(t.cell(hole.x, hole.y, hole.z) == world::Mat::Air && t.openWater(hole.x, hole.y, hole.z));
+  CHECK(t.surfaceY(hole.x, hole.z) == t.column(hole.x, hole.z).height);
+  CHECK(w.drinkWater().ok && pl.needs.thirst > 50);
+  pl.inv.add(item("pb:fired_pot"), 1);
+  CHECK(w.fillPot(slotOf(w, item("pb:fired_pot"))).ok && pl.inv.count(item("pb:pot_of_water")) == 1);
+  // The mesher draws the ice in winter, and not in summer.
+  {
+    const std::int64_t cx = floorDiv(px, world::kChunkCells), cz = floorDiv(pz, world::kChunkCells);
+    const world::EditSnapshot snap = world::snapshotEdits(t, cx, cz);
+    auto iceTops = [&](double yf) {
+      world::ChunkMesh m;
+      world::meshChunk(t, cx, cz, 0, snap, m, yf);
+      const world::MatInfo& mi = world::matInfo(world::Mat::Ice);
+      int n = 0;
+      for (std::size_t v = 0; v * 3 < m.mesh.pos.size(); ++v)
+        if (m.mesh.pos[v * 3 + 1] == 0 && m.mesh.nrm[v * 3 + 1] > 0.5f && m.mesh.col[v * 4] == mi.r &&
+            m.mesh.col[v * 4 + 1] == mi.g && m.mesh.col[v * 4 + 2] == mi.b)
+          ++n;
+      CHECK(m.climate.water);
+      CHECK(!m.climate.sameSnow(winter, summer));
+      return n;
+    };
+    const int winterTops = iceTops(winter), summerTops = iceTops(summer);
+    std::printf("  ice top vertices in the pond's chunk: %d in winter, %d in summer\n", winterTops, summerTops);
+    CHECK(winterTops > 0 && summerTops == 0);
+  }
+  // A save keeps the hole for the rest of the day; the next day it has frozen over.
+  {
+    const std::string dir = "build/test_ice";
+    std::filesystem::remove_all(dir);
+    std::string errors;
+    CHECK(w.save(dir, errors));
+    WorldInfo info2;
+    CHECK(SurvivalWorld::readInfo(dir, info2, nullptr, errors));
+    SurvivalWorld w2(g_rules, g_features, info2);
+    CHECK(w2.load(dir, errors));
+    CHECK(w2.terrain().cell(hole.x, hole.y, hole.z) == world::Mat::Air);
+  }
+  w.setTime(40.5 * ds);
+  CHECK(t.cell(hole.x, hole.y, hole.z) == world::Mat::Ice && !t.openWater(hole.x, hole.y, hole.z));
+  w.setTime(15.5 * ds + 48 * ds);  // next summer: open water
+  CHECK(t.cell(px, world::kIceY, pz) == world::Mat::Air && t.water(px, world::kIceY, pz));
+  CHECK(t.surfaceY(px, pz) == t.column(px, pz).height);
+
+  // ---- Snow comes up with the ground in winter, and packs into ice.
+  w.setTime(39.5 * ds);
+  pl.inv.clear();
+  pl.inv.add(item("pb:stone_pick"), 1);
+  bool gotSnow = false;
+  for (std::int64_t z = -half; z < half && !gotSnow; z += 53)
+    for (std::int64_t x = -half; x < half && !gotSnow; x += 47) {
+      const world::Column c = t.column(x, z);
+      if (c.height < 2 || c.surface == world::Mat::Snow || c.surface == world::Mat::Ice || !world::snowy(x, z, c, winter))
+        continue;
+      if (t.surfaceY(x, z) != c.height) continue;
+      pl.pos = {(x - 2.5) * world::kCellM, t.surfaceY(x - 3, z) * kPlateM, (z + 0.5) * world::kCellM};
+      if (!w.canDig({x, c.height - 1, z}).ok) continue;
+      r = w.dig({x, c.height - 1, z});
+      gotSnow = r.ok && pl.inv.count(snow) == 1;
+      if (gotSnow) std::printf("  dug a snowy %s: %s\n", world::matInfo(c.surface).name, r.message.c_str());
+    }
+  CHECK(gotSnow);
+  pl.inv.add(snow, 3);
+  const float airHere = w.airTemperature(pl.pos);
+  CHECK(w.queue(0, proc("pack_ice"), 1).ok);
+  runFor(w, 7);
+  std::printf("  packed snow into ice at %.1f C\n", airHere);
+  CHECK(pl.inv.count(ice) >= 1 && pl.inv.count(snow) == 0);
+
+  // ---- Back at the warm spawn at midsummer noon: an icebox, a drying rack and a salt pan.
+  w.startNew();
+  w.setTime(15.45 * ds);
+  pl.inv.clear();
+  pl.needs = Needs{};
+  pl.inv.add(item("pb:icebox"), 1);
+  const std::uint32_t box = placeNearby(w, 0);
+  pl.inv.add(item("pb:crate"), 1);
+  const std::uint32_t crate = placeNearby(w, 0);
+  CHECK(box != 0 && crate != 0);
+  if (!box || !crate) return;
+  pl.inv.add(meat, 2);
+  CHECK(w.storeAll(crate, true).ok);
+  pl.inv.add(meat, 2);
+  pl.inv.add(ice, 6);
+  CHECK(w.storeAll(box, true).ok);                     // food and ice
+  CHECK(w.contents(box)->at(0).item == meat && w.contents(box)->at(1).item == ice);
+  const Keeping bk = w.keeping(*w.station(box));
+  std::printf("  icebox: %.1f C outside, food at %.1f C\n", bk.tempC, bk.foodC());
+  CHECK(bk.iced && bk.foodC() == kIceboxC && bk.tempC > 20);
+  w.setTime(15.45 * ds + 0.4 * ds);
+  w.catchUp(box);
+  w.catchUp(crate);
+  const float boxMeat = w.contents(box)->at(0).fresh, crateMeat = w.contents(crate)->at(0).fresh;
+  const float iceLeft = w.contents(box)->at(1).fresh;
+  std::printf("  after 0.4 days: meat %.3f in the icebox, %.3f in the crate; ice %.3f left\n", boxMeat, crateMeat, iceLeft);
+  CHECK(boxMeat > 0.9f && crateMeat < boxMeat - 0.2f && iceLeft < 1 && iceLeft > 0.3f);
+
+  // The drying rack works by day under open sky, faster where it's hot.
+  w.setTime(16.42 * ds);
+  pl.inv.clear();
+  pl.inv.add(item("pb:drying_rack"), 1);
+  const std::uint32_t rack = placeNearby(w, 0);
+  CHECK(rack != 0);
+  if (!rack) return;
+  pl.inv.add(item("pb:flint_knife"), 1);
+  pl.inv.add(meat, 2, -1, 0.8f);
+  CHECK(w.queue(rack, proc("dry_meat"), 1).ok);
+  const Station& rs = *w.station(rack);
+  const float speed = w.stationSpeed(rs);
+  std::string why;
+  CHECK(w.stationWorking(rs, &why));
+  if (!why.empty()) std::printf("  drying rack: %s\n", why.c_str());
+  std::printf("  drying rack at %.1f C: %.2fx speed\n", w.airTemperature(w.stationCenter(rs)), speed);
+  CHECK(speed >= SurvivalWorld::kSunSpeedMin && speed <= SurvivalWorld::kSunSpeedMax);
+  runFor(w, 240 / speed + 2);
+  CHECK(w.takeOutput(rack).ok);
+  const ItemIndex jerky = item("pb:jerky");
+  CHECK(pl.inv.count(jerky) == 2);
+  for (const ItemStack& st : pl.inv.slots)
+    if (st.item == jerky) CHECK(std::abs(st.fresh - 0.8f) < 0.01f);  // it keeps the meat's freshness, and lasts
+  w.setTime(17.0 * ds);  // midnight
+  CHECK(!w.stationWorking(*w.station(rack), &why) && why == "Waiting for the sun");
+
+  // Salt: a salt pan dries seawater; salted meat keeps for weeks and makes you thirsty.
+  w.setTime(17.42 * ds);
+  pl.inv.add(item("pb:salt_pan"), 1);
+  const std::uint32_t pan = placeNearby(w, slotOf(w, item("pb:salt_pan")));
+  CHECK(pan != 0);
+  if (!pan) return;
+  pl.inv.add(item("pb:pot_of_water"), 1);
+  CHECK(w.queue(pan, proc("evaporate_salt"), 1).ok);
+  runFor(w, 300 / w.stationSpeed(*w.station(pan)) + 2);
+  CHECK(w.takeOutput(pan).ok);
+  const ItemIndex salt = item("pb:salt"), salted = item("pb:salted_meat");
+  CHECK(pl.inv.count(salt) == 2 && pl.inv.count(item("pb:fired_pot")) == 1);
+  pl.inv.add(meat, 2);
+  CHECK(w.queue(0, proc("salt_meat"), 1).ok);
+  runFor(w, 5);
+  CHECK(pl.inv.count(salted) == 2 && pl.inv.count(salt) == 1);
+  CHECK(g_rules.item(salted).shelf == 60);
+  pl.needs.hunger = 40;
+  pl.needs.thirst = 50;
+  r = w.consume(slotOf(w, salted));
+  CHECK(r.ok && pl.needs.thirst < 41 && r.message.find("salty") != std::string::npos);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -2025,5 +2261,6 @@ int main() {
   testSkyAndCalendar();
   testSeasons();
   testSpoilage();
+  testIceAndPreserving();
   return testResult();
 }

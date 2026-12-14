@@ -20,6 +20,7 @@ struct ColumnRuns {
   std::array<std::pair<std::int32_t, std::int32_t>, 8> runs{};
   int n = 0;
   const std::vector<std::pair<std::int32_t, Mat>>* edits = nullptr;
+  std::vector<std::pair<std::int32_t, Mat>> own;  // the edits plus today's ice, when the water is frozen
 
   Mat mat(std::int32_t y) const {
     if (edits)
@@ -205,9 +206,19 @@ bool ChunkClimate::snowEverywhere(double yf) const {
   return hi <= -2.0f;  // snowChance is 1 at -2 C and colder (water aside, which never changes)
 }
 
+bool ChunkClimate::iceEverywhere(double yf) const {
+  if (!water) return true;
+  if (yf < 0) return false;
+  float lo, hi;
+  meanRange(*this, yf, lo, hi);
+  return hi <= (sea ? -6.0f : -2.0f);  // freezeBelow() of its warmest water
+}
+
 bool ChunkClimate::sameSnow(double a, double b) const {
   if (a == b) return true;
-  return (!snowPossible(a) && !snowPossible(b)) || (snowEverywhere(a) && snowEverywhere(b));
+  // Water freezes only on days colder than any that bring snow.
+  if (!snowPossible(a) && !snowPossible(b)) return true;
+  return snowEverywhere(a) && snowEverywhere(b) && iceEverywhere(a) && iceEverywhere(b);
 }
 
 EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz) {
@@ -252,6 +263,17 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
       } else {
         c.col = t.generator().column(x, z);
       }
+      // Today's ice on open water, unless an edit (a hole cut in it, or something placed there) says otherwise.
+      if (frozenOver(c.col, snowYear)) {
+        bool edited = false;
+        if (c.edits)
+          for (auto& [y, m] : *c.edits) edited = edited || y == kIceY;
+        if (!edited) {
+          if (c.edits) c.own = *c.edits;
+          c.own.push_back({kIceY, Mat::Ice});
+          c.edits = &c.own;
+        }
+      }
       buildRuns(c);
     }
   auto at = [&](int bx, int bz) -> const ColumnRuns& { return cols[std::size_t((bz + 1) * W + (bx + 1))]; };
@@ -269,6 +291,10 @@ void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, cons
       const float sw = seasonalSwing(col.biome);
       cl.swingMin = std::min(cl.swingMin, sw);
       cl.swingMax = std::max(cl.swingMax, sw);
+      if (col.height <= kIceY) {
+        cl.water = true;
+        cl.sea = cl.sea || col.biome == Biome::Ocean;
+      }
     }
 
   // Tops, merged into rectangles of the same height and material. Snow lies on the uppermost one in a cold season.

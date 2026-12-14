@@ -28,9 +28,11 @@ struct MeshArrays {
 // snow could look different there.
 struct ChunkClimate {
   float tMin = 0, tMax = 0, swingMin = 0, swingMax = 0;
+  bool water = false, sea = false;                 // has open water; some of it is the sea's
   bool snowPossible(double yearFraction) const;    // could snow lie anywhere in it that day?
   bool snowEverywhere(double yearFraction) const;  // does it lie on every dry column that day?
-  // Would the chunk look the same with the snow of day a as of day b (fractions of the year; -1 for no snow)?
+  bool iceEverywhere(double yearFraction) const;   // is all its open water frozen that day (or is there none)?
+  // Would the chunk look the same with the snow and ice of day a as of day b (fractions of the year; -1 for none)?
   bool sameSnow(double a, double b) const;
 };
 
@@ -52,7 +54,7 @@ struct EditSnapshot {
 };
 EditSnapshot snapshotEdits(const Terrain& t, std::int64_t cx, std::int64_t cz);
 
-// snowYear: the fraction of the year to lay snow for (world/Climate.hpp); -1 for none.
+// snowYear: the fraction of the year to lay snow and ice for (world/Climate.hpp); -1 for none.
 void meshChunk(const Terrain& t, std::int64_t cx, std::int64_t cz, int lod, const EditSnapshot& edits, ChunkMesh& out,
                double snowYear = -1);
 

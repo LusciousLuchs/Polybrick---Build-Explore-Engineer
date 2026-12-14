@@ -49,6 +49,16 @@ class Terrain : public Ground {
   std::int64_t surfaceY(std::int64_t x, std::int64_t z) const;
   // Water: open cells at or below sea level that aren't dug-out land.
   bool water(std::int64_t x, std::int64_t y, std::int64_t z) const;
+  // Water you can reach from above: nothing solid (such as ice) between it and sea level.
+  bool openWater(std::int64_t x, std::int64_t y, std::int64_t z) const;
+
+  // ---- Ice (main thread) ----
+  // The day whose ice lies on open water (a fraction of the year, world/Climate.hpp; -1 for none). A new day closes
+  // the holes cut in the ice: they freeze over again, or thaw away with the rest of it.
+  void setIceYear(double yearFraction);
+  double iceYear() const { return iceYear_; }
+  // Is the water of this column frozen over today (at y = kIceY), whether or not a hole was cut in it?
+  bool frozenOver(std::int64_t x, std::int64_t z) const;
 
   // ---- Editing (main thread) ----
   void setCell(std::int64_t x, std::int64_t y, std::int64_t z, Mat m);
@@ -72,7 +82,12 @@ class Terrain : public Ground {
   std::size_t cachedChunks() const;  // chunks of generated columns held in memory
 
  private:
+  Mat baseCell(const Column& c, std::int64_t y) const;  // generated, with today's ice
+  std::int64_t baseTop(const Column& c) const;
+  void bump(std::int64_t x, std::int64_t z);
+
   const WorldGen& gen_;
+  double iceYear_ = -1;
   mutable std::shared_mutex cacheMu_;
   mutable std::unordered_map<std::uint64_t, std::shared_ptr<const ChunkColumns>> cache_;
   std::unordered_map<std::uint64_t, ChunkEdits> edits_;  // chunk key -> its edits

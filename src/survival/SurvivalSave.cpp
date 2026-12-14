@@ -434,7 +434,8 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
     life_->read(r.get("life"), warnings);
   }
 
-  // Terrain.
+  // Terrain (with the day's ice first, so the holes cut in it come back).
+  terrain_.setIceYear(snowYear());
   terrain_.clearEdits();
   json::Document td;
   std::string terr;

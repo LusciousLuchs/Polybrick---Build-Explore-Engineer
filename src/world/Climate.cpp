@@ -57,6 +57,13 @@ bool snowy(std::int64_t x, std::int64_t z, const Column& c, double yearFraction)
   return noise::unit(noise::hash(kSnowSalt, 0, x >> 2, z >> 2)) < p;
 }
 
+float freezeBelow(const Column& c) { return c.biome == Biome::Ocean ? -6.0f : -2.0f; }
+
+bool frozenOver(const Column& c, double yearFraction) {
+  if (yearFraction < 0 || c.height > kIceY) return false;  // no open water at y = -1
+  return dailyMeanTemperature(c, yearFraction) <= freezeBelow(c);
+}
+
 LeafStage leafStage(Foliage f, Biome b, float mean, int season) {
   if (f == Foliage::Evergreen || tropical(b)) return LeafStage::Green;
   if (f == Foliage::Withers) {

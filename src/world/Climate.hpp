@@ -25,6 +25,13 @@ bool tropical(Biome b);
 float snowChance(const Column& c, double yearFraction);
 bool snowy(std::int64_t x, std::int64_t z, const Column& c, double yearFraction);
 
+// Frozen water: on a day whose mean is at or below freezeBelow(), the top cell of open water (y = kIceY, just under
+// sea level) is ice, thick enough to walk on. Ponds and lakes freeze at -2 C, the salty sea only at -6 C. The rest of
+// the water stays liquid under it. -1 for the year fraction: no ice (creative).
+inline constexpr std::int32_t kIceY = -1;
+float freezeBelow(const Column& c);
+bool frozenOver(const Column& c, double yearFraction);
+
 // How a plant's leaves look on a day with this mean temperature in this season (0 spring .. 3 winter): deciduous
 // leaves bud in a cool spring, turn and fall as autumn cools, and are gone through a cold winter; grass and bushes
 // wither brown in the cold, or in the savannah's dry season. In the tropics everything stays green.

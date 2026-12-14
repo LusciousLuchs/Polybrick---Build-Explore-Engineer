@@ -4,6 +4,8 @@
 #include <cmath>
 #include <limits>
 
+#include "world/Climate.hpp"
+
 namespace pb::world {
 
 namespace {
@@ -58,11 +60,23 @@ Mat Terrain::cell(std::int64_t x, std::int64_t y, std::int64_t z) const {
       if (it != ce->second.end()) return it->second;
     }
   }
-  return column(x, z).materialAt(std::int32_t(y));
+  return baseCell(column(x, z), y);
 }
 
+Mat Terrain::baseCell(const Column& c, std::int64_t y) const {
+  const Mat m = c.materialAt(std::int32_t(y));
+  if (y == kIceY && m == Mat::Air && world::frozenOver(c, iceYear_)) return Mat::Ice;
+  return m;
+}
+
+std::int64_t Terrain::baseTop(const Column& c) const {
+  return world::frozenOver(c, iceYear_) ? std::int64_t(kIceY) + 1 : c.height;
+}
+
+bool Terrain::frozenOver(std::int64_t x, std::int64_t z) const { return world::frozenOver(column(x, z), iceYear_); }
+
 std::int64_t Terrain::surfaceY(std::int64_t x, std::int64_t z) const {
-  std::int64_t y = column(x, z).height;
+  std::int64_t y = baseTop(column(x, z));
   auto ce = edits_.find(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells)));
   if (ce == edits_.end()) return y;
   // Placed cells above, then dug cells at the top.
@@ -82,13 +96,42 @@ bool Terrain::water(std::int64_t x, std::int64_t y, std::int64_t z) const {
   return c.height <= 0 && y >= c.height && !solid(x, y, z);
 }
 
+bool Terrain::openWater(std::int64_t x, std::int64_t y, std::int64_t z) const {
+  if (!water(x, y, z)) return false;
+  for (std::int64_t k = y + 1; k < 0; ++k)  // nothing solid between it and the surface
+    if (solid(x, k, z)) return false;
+  return true;
+}
+
+void Terrain::setIceYear(double yearFraction) {
+  if (yearFraction == iceYear_) return;
+  iceYear_ = yearFraction;
+  // Holes in the ice are the dug-out (Air) edits at kIceY over water: the new day's ice (or open water) replaces them.
+  std::vector<CellPos> holes;
+  for (auto& [ck, e] : edits_)
+    for (auto& [k, m] : e) {
+      if (m != Mat::Air) continue;
+      const CellPos c = cellFromKey(k);
+      if (c.y == kIceY && column(c.x, c.z).height <= kIceY) holes.push_back(c);
+    }
+  for (const CellPos& c : holes) {
+    edits_[chunkKey(floorDiv(c.x, kChunkCells), floorDiv(c.z, kChunkCells))].erase(cellKey(c.x, c.y, c.z));
+    bump(c.x, c.z);
+  }
+}
+
 void Terrain::setCell(std::int64_t x, std::int64_t y, std::int64_t z, Mat m) {
   const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
   ChunkEdits& e = edits_[chunkKey(cx, cz)];
-  const Mat generated = column(x, z).materialAt(std::int32_t(y));
+  const Mat generated = baseCell(column(x, z), y);
   if (m == generated) e.erase(cellKey(x, y, z));
   else e[cellKey(x, y, z)] = m;
+  bump(x, z);
+}
+
+void Terrain::bump(std::int64_t x, std::int64_t z) {
   // This chunk, and any neighbour whose faces touch this cell.
+  const std::int64_t cx = floorDiv(x, kChunkCells), cz = floorDiv(z, kChunkCells);
   ++versions_[chunkKey(cx, cz)];
   const std::int64_t lx = x - cx * kChunkCells, lz = z - cz * kChunkCells;
   if (lx == 0) ++versions_[chunkKey(cx - 1, cz)];
@@ -139,7 +182,7 @@ bool Terrain::intersects(const TickBox& b) const {
       // Quick column test first: nothing generated that high and no edits in this chunk.
       const Column c = column(x, z);
       const bool edited = edits_.count(chunkKey(floorDiv(x, kChunkCells), floorDiv(z, kChunkCells))) != 0;
-      if (!edited && y0 >= c.height) continue;
+      if (!edited && y0 >= baseTop(c)) continue;
       for (std::int64_t y = y0; y <= y1; ++y)
         if (solid(x, y, z)) return true;
     }
