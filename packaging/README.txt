@@ -5,7 +5,8 @@ This is an early test build. From the title screen:
   Survival   a generated world: gather, craft at workstations, build with the parts you make, hunt or avoid
              the wildlife, and stay alive.
   Creative   the building editor: pick a part on the left, click to place it, and build.
-Press F1 in the game for all the controls.
+Press F1 in the game for all the controls. Every key can be changed in Settings > Controls (search for an action or a
+key); the same keys work in survival and creative.
 
 Needs: Windows 10 or 11 (64-bit) and a graphics card that supports Vulkan 1.3, Direct3D 12, Direct3D 11 or
 OpenGL 3.3, with up-to-date drivers. The game uses the first of those that works; to choose one yourself, open

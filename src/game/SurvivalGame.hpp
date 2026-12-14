@@ -3,6 +3,9 @@
 // input, camera, physics, drawing and the interface.
 #pragma once
 
+#include "app/ControlsInput.hpp"
+#include "game/Walker.hpp"
+
 #include <deque>
 #include <memory>
 #include <string>
@@ -43,7 +46,7 @@ class SurvivalGame {
 
   // ---- Test hooks ----
   survival::SurvivalWorld& world() { return *world_; }
-  void setLook(float yaw, float pitch) { yaw_ = yaw; pitch_ = pitch; }
+  void setLook(float yaw, float pitch) { walk_.yaw = yaw; walk_.pitch = pitch; }
   void setTimeOfDay(float t);
   void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
   void setScript(bool walk, bool work) { scriptWalk_ = walk; scriptWork_ = work; }  // hold W / the left button
@@ -128,10 +131,8 @@ class SurvivalGame {
   HitEffects effects_;
 
   // Camera and body
-  float yaw_ = 0, pitch_ = 0;
-  DVec3 vel_;
-  bool grounded_ = false, swimming_ = false, sprinting_ = false, sneaking_ = false;
-  float bob_ = 0, crouch_ = 0;
+  Walker walk_;          // the body: the same walking as in creative
+  PlayerControls pc_;    // the player's bindings
   float hurtFlash_ = 0, hitMarker_ = 0, lifeTime_ = 0;
   DVec3 hurtFrom_;
 
@@ -155,6 +156,7 @@ class SurvivalGame {
   int stationRot_ = 0;
 
   // Interface
+  bool hideHud_ = false;  // General > Hide the interface
   bool showInventory_ = false, showHelp_ = false, showStats_ = false, paused_ = false, showSettings_ = false,
        settingsChanged_ = false;
   std::uint32_t stationWindow_ = 0;

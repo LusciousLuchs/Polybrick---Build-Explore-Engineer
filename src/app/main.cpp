@@ -21,6 +21,9 @@
 //   --camera YAW,PITCH,DIST,X,Y,Z   point the camera   --check-update   check for updates even with --fresh
 //   --gfx API           graphics API for this run: auto, vulkan, d3d12, d3d11 or opengl
 //   --settings          (main menu) open the Settings window
+//   --settings-page P   ... on this page (gameplay, controls, display, graphics, interface, system)
+//   --controls-search T ... with this in the Controls page's search box
+//   --stand X,Y,Z,YAW,PITCH[,FLY]   creative: stand (or fly, FLY=1) here, looking this way (degrees)
 //   --update-self-test  check for an update and download it (without installing), print what happened, and quit
 #include <cmath>
 #include <cstdio>
@@ -34,7 +37,9 @@
 #include <thread>
 
 #include "app/Paths.hpp"
+#include "app/ControlsInput.hpp"
 #include "app/Settings.hpp"
+#include "app/SettingsWindow.hpp"
 #include "app/Updater.hpp"
 #include "compat/raylib.hpp"
 #include "core/util/Utf8Path.hpp"
@@ -168,7 +173,9 @@ int main(int argc, char** argv) {
   int frames = -1, clickFrame = -1, width = 0, height = 0, bench = 0;
   bool fresh = false, forceCheck = false, hasCursor = false, hasCam = false, creative = false, hasLook = false,
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false;
-  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1;
+  float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, stand[6] = {0, 0, 0, 0, 0, 0};
+  int hasStand = 0;
+  std::string settingsPage, controlsSearch;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
@@ -196,6 +203,12 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--quality")) quality = next();
     else if (!std::strcmp(argv[i], "--gfx")) gfx = next();
     else if (!std::strcmp(argv[i], "--settings")) openSettings = true;
+    else if (!std::strcmp(argv[i], "--settings-page")) {
+      openSettings = true;
+      settingsPage = next();
+    } else if (!std::strcmp(argv[i], "--controls-search")) controlsSearch = next();
+    else if (!std::strcmp(argv[i], "--stand"))
+      hasStand = std::sscanf(next(), "%f,%f,%f,%f,%f,%f", &stand[0], &stand[1], &stand[2], &stand[3], &stand[4], &stand[5]);
     else if (!std::strcmp(argv[i], "--walk")) walk = true;
     else if (!std::strcmp(argv[i], "--work")) work = true;
     else if (!std::strcmp(argv[i], "--station")) openStation = true;
@@ -322,6 +335,12 @@ int main(int argc, char** argv) {
   std::unique_ptr<pb::SurvivalGame> game;
   pb::MainMenu menu(settings, updater, worldsDir, paths.settingsFile, survivalError.empty(), survivalError);
   if (openSettings) menu.openSettings();
+  {
+    const char* pages[] = {"gameplay", "controls", "display", "graphics", "interface", "system"};
+    for (int i = 0; i < 6; ++i)
+      if (settingsPage == pages[i]) pb::showSettingsPage(pb::SettingsPage(i));
+    if (!controlsSearch.empty()) pb::setControlsSearch(controlsSearch.c_str());
+  }
   const bool scripted = frames > 0;
 
   auto saveSettingsNow = [&] {
@@ -336,7 +355,10 @@ int main(int argc, char** argv) {
     if (!load.empty()) editor->loadBlueprint(load, false);
     else if (!fresh && std::filesystem::exists(pb::u8path(autosavePath), ec) && editor->loadBlueprint(autosavePath, false)) {
     } else editor->buildWelcomeModel();
+    if (scripted) editor->setNoInput(true);
     if (hasCam) editor->setCamera(cam[0], cam[1], cam[2], {cam[3], cam[4], cam[5]});
+    if (hasStand >= 5)
+      editor->setWalker({stand[0], stand[1], stand[2]}, stand[3] * 3.14159265f / 180, stand[4] * 3.14159265f / 180, hasStand >= 6 && stand[5] != 0);
     if (hasCursor) editor->setCursorOverride({cx, cy});
     if (!hold.empty()) editor->holdNewPart(lib.findPart(hold));
     mode = Mode::Creative;
@@ -415,6 +437,12 @@ int main(int argc, char** argv) {
     }
     benchT = std::chrono::steady_clock::now();
     const float dt = scripted ? 1.0f / 60.0f : std::min(GetFrameTime(), 0.1f);
+    // Full screen (General > Full screen on/off), in every mode.
+    if (!scripted && !pb::bindingInProgress() && pb::actPressed(settings.controls, pb::Act::Fullscreen)) {
+      ToggleFullscreen();
+      settings.fullscreen = IsWindowFullscreen();
+      saveSettingsNow();
+    }
     if (mode == Mode::Creative) {
       editor->update(dt);
       if (frame == clickFrame) editor->clickPlace();

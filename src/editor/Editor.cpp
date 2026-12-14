@@ -24,10 +24,9 @@ namespace pb {
 namespace {
 
 constexpr float kStatusSeconds = 6.0f;
+constexpr double kReachM = 40.0;  // walking: how far away you can place and select
 const char* kBlueprintExt = ".pbb";
 
-bool ctrlDown() { return IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_RIGHT_CONTROL); }
-bool shiftDown() { return IsKeyDown(KEY_LEFT_SHIFT) || IsKeyDown(KEY_RIGHT_SHIFT); }
 
 bool contains(const std::vector<PartId>& v, PartId id) { return std::binary_search(v.begin(), v.end(), id); }
 void insertSorted(std::vector<PartId>& v, PartId id) {
@@ -62,8 +61,14 @@ bool matches(const PartDef& d, const char* search) {
 
 Editor::Editor(const PartLibrary& lib, BrickRenderer& renderer, Settings& settings, Updater& updater,
                EditorPaths paths)
-    : lib_(lib), r_(renderer), settings_(settings), updater_(updater), paths_(std::move(paths)) {
+    : lib_(lib), r_(renderer), settings_(settings), updater_(updater), paths_(std::move(paths)), pc_(settings) {
   session_ = std::make_unique<net::LocalSession>(lib_, settings_.playerName);
+  // Start a few steps back from the middle, facing it.
+  walk_.pos = {1.2, 0, -5.5};
+  walk_.pitch = -0.2f;
+  setStatus("Walking: " + actionKeys(settings_.controls, Act::Inventory) + " for the part browser, " +
+            actionKeys(settings_.controls, Act::Fly) + " to fly, " + actionKeys(settings_.controls, Act::OrbitView) +
+            " for the orbit camera, F1 for every key.");
   color_ = lib_.findColor("pb:signal_red");
   if (color_ == kNone16) color_ = 0;
   material_ = 0;
@@ -184,6 +189,23 @@ void Editor::eyedropper() {
   lastTurn_ = p->rot;
   holdNewPart(p->def);
   setStatus("Picked " + lib_.part(p->def).name + " in " + lib_.color(p->color).name + ".");
+}
+
+// A click on a part: select just it, add it or take it away (Add to the selection), or its whole build.
+void Editor::clickSelect(Act how) {
+  if (!hoverValid_ || hover_.part == kGround) {
+    if (how == Act::Work) selection_.clear();
+    return;
+  }
+  if (how == Act::AddSelect) {
+    if (contains(selection_, hover_.part)) eraseSorted(selection_, hover_.part);
+    else insertSorted(selection_, hover_.part);
+  } else if (how == Act::SelectBuild) {
+    selection_ = scene().assemblyOf(hover_.part);
+    std::sort(selection_.begin(), selection_.end());
+  } else {
+    selection_ = {hover_.part};
+  }
 }
 
 void Editor::selectAll() {
@@ -335,7 +357,12 @@ void Editor::buildWelcomeModel() {
   place.requireConnection = false;
   if (run(place, "build the welcome model")) history_.clear();
   dirty_ = false;
-  setCamera(0.75f, 0.5f, 7.0f, {1.2f, 0.3f, 1.2f});
+  // The orbit camera's view of it, for when you switch; you start on foot, in front of it.
+  yaw_ = 0.75f;
+  pitch_ = 0.5f;
+  dist_ = 7.0f;
+  target_ = {1.2f, 0.3f, 1.2f};
+  if (!orbit_) setWalker({1.2, 0, -5.5}, 0, -0.2f, false);
 }
 
 // ---- Camera and input ---------------------------------------------------------------------------------------------
@@ -343,6 +370,11 @@ void Editor::buildWelcomeModel() {
 Vector2 Editor::cursor() const { return hasCursorOverride_ ? cursorOverride_ : GetMousePosition(); }
 
 Camera3D Editor::camera() const {
+  if (!orbit_) {
+    const DVec3 e = walk_.eye(settings_.headBob), f = walk_.forward();
+    return Camera3D{{float(e.x), float(e.y), float(e.z)}, {float(e.x + f.x), float(e.y + f.y), float(e.z + f.z)}, {0, 1, 0},
+                    settings_.fov, CAMERA_PERSPECTIVE};
+  }
   const Vector3 off{dist_ * std::cos(pitch_) * std::sin(yaw_), dist_ * std::sin(pitch_),
                     dist_ * std::cos(pitch_) * std::cos(yaw_)};
   return Camera3D{{target_.x + off.x, target_.y + off.y, target_.z + off.z}, target_, {0, 1, 0}, settings_.fov,
@@ -350,10 +382,78 @@ Camera3D Editor::camera() const {
 }
 
 void Editor::setCamera(float yaw, float pitch, float dist, Vector3 target) {
+  orbit_ = true;
   yaw_ = yaw;
   pitch_ = pitch;
   dist_ = dist;
   target_ = target;
+}
+
+void Editor::setWalker(DVec3 feet, float yaw, float pitch, bool flying) {
+  orbit_ = false;
+  walk_.pos = feet;
+  walk_.yaw = yaw;
+  walk_.pitch = pitch;
+  walk_.vel = {};
+  walk_.setFlying(flying);
+}
+
+// Switching keeps the view where it is: the orbit camera starts at your eyes, circling what you look at; walking
+// starts where the orbit camera was (flying, so you don't drop out of the sky).
+void Editor::setOrbit(bool on) {
+  if (on == orbit_) return;
+  if (on) {
+    const DVec3 e = walk_.eye(false), f = walk_.forward();
+    DVec3 t{e.x + f.x * 8, e.y + f.y * 8, e.z + f.z * 8};
+    if (hoverValid_) t = {hover_.point.x * kTickM, hover_.point.y * kTickM, hover_.point.z * kTickM};
+    t.y = std::max(0.0, t.y);
+    const DVec3 d{e.x - t.x, e.y - t.y, e.z - t.z};
+    dist_ = std::clamp(float(std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z)), 1.5f, 300.0f);
+    target_ = {float(t.x), float(t.y), float(t.z)};
+    pitch_ = std::asin(std::clamp(float(d.y) / dist_, -1.0f, 1.0f));
+    yaw_ = std::atan2(float(d.x), float(d.z));
+    orbit_ = true;
+  } else {
+    const Camera3D c = camera();
+    const DVec3 look{c.target.x - c.position.x, c.target.y - c.position.y, c.target.z - c.position.z};
+    const double len = std::max(1e-6, std::sqrt(look.x * look.x + look.y * look.y + look.z * look.z));
+    walk_.pos = {c.position.x, std::max(0.0, double(c.position.y) - Walker::kEyeHeight), c.position.z};
+    walk_.yaw = float(std::atan2(look.x, look.z));
+    walk_.pitch = float(std::asin(look.y / len));
+    walk_.vel = {};
+    walk_.setFlying(walk_.pos.y > 0.05);
+    orbit_ = false;
+  }
+  setStatus(orbit_ ? "Orbit camera. " + actionKeys(settings_.controls, Act::OrbitView) + " to walk again."
+                   : std::string(walk_.flying ? "Flying. " : "Walking. ") + actionKeys(settings_.controls, Act::Fly) +
+                         " flies or lands; " + actionKeys(settings_.controls, Act::OrbitView) + " for the orbit camera.");
+}
+
+bool Editor::solidBox(DVec3 lo, DVec3 hi, double* top) const {
+  bool hit = false;
+  double t = -1e9;
+  if (lo.y < 0) {  // the studded ground
+    hit = true;
+    t = 0;
+  }
+  const TickBox box{{std::int64_t(std::floor(lo.x / kTickM)), std::int64_t(std::floor(lo.y / kTickM)), std::int64_t(std::floor(lo.z / kTickM))},
+                    {std::int64_t(std::ceil(hi.x / kTickM)), std::int64_t(std::ceil(hi.y / kTickM)), std::int64_t(std::ceil(hi.z / kTickM))}};
+  for (const PartInstance& p : scene().parts()) {
+    if (contains(moving_, p.id)) continue;
+    const TickBox b = scene().worldBounds(p);
+    if (b.min.x < box.max.x && box.min.x < b.max.x && b.min.y < box.max.y && box.min.y < b.max.y && b.min.z < box.max.z &&
+        box.min.z < b.max.z) {
+      hit = true;
+      t = std::max(t, b.max.y * kTickM);
+    }
+  }
+  if (hit && top) *top = t;
+  return hit;
+}
+
+bool Editor::mouseCaptured() const {
+  return !orbit_ && !freeMouse_ && !noInput_ && !hasCursorOverride_ && !showSettings_ && !showAbout_ && fileDialog_ == 0 &&
+         IsWindowFocused();
 }
 
 void Editor::focusOn(const std::vector<PartId>& ids) {
@@ -375,39 +475,40 @@ void Editor::focusOn(const std::vector<PartId>& ids) {
 }
 
 void Editor::updateCamera(float dt, bool mouseFree, bool keysFree) {
-  const Vector2 d = GetMouseDelta();
-  const float orbit = 0.006f * settings_.orbitSpeed;
-  if (IsMouseButtonDown(MOUSE_BUTTON_RIGHT) && (mouseFree || IsMouseButtonDown(MOUSE_BUTTON_RIGHT))) {
-    yaw_ -= d.x * orbit;
-    pitch_ += d.y * orbit * (settings_.invertY ? -1.0f : 1.0f);
+  const Vector2 d = noInput_ ? Vector2{0, 0} : GetMouseDelta();
+  if (!orbit_) {
+    // Walking: the same body and keys as survival.
+    if (mouseCaptured()) walk_.look(d.x, d.y, settings_.mouseSensitivity, settings_.invertY);
+    WalkInput in;
+    if (keysFree) in = pc_.walk();
+    else pc_.resetToggles();
+    walk_.step(in, dt, [this](DVec3 lo, DVec3 hi, double* top) { return solidBox(lo, hi, top); });
+    return;
   }
+  // Orbit camera: turn and slide with the mouse, zoom with the wheel; the walking keys slide it too.
+  const float orbit = 0.006f * settings_.orbitSpeed;
   const Vector3 fwd{-std::sin(yaw_), 0, -std::cos(yaw_)}, right{std::cos(yaw_), 0, -std::sin(yaw_)};
-  if (IsMouseButtonDown(MOUSE_BUTTON_MIDDLE)) {
+  if (mouseFree && pc_.down(Act::OrbitSlide)) {
     const float k = dist_ * 0.0018f * settings_.panSpeed;
     target_.x += (-d.x * right.x + d.y * fwd.x) * k;
     target_.z += (-d.x * right.z + d.y * fwd.z) * k;
+  } else if (mouseFree && pc_.down(Act::OrbitTurn)) {
+    yaw_ -= d.x * orbit;
+    pitch_ += d.y * orbit * (settings_.invertY ? -1.0f : 1.0f);
   }
   if (mouseFree) {
-    const float wheel = GetMouseWheelMove();
+    const float wheel = pc_.wheel(Act::OrbitZoomIn) - pc_.wheel(Act::OrbitZoomOut);
     if (wheel != 0) dist_ *= std::pow(0.87f, wheel * settings_.zoomSpeed);
   }
-  if (keysFree && !ctrlDown()) {
-    const float speed = dist_ * 0.9f * settings_.panSpeed * dt * (shiftDown() ? 2.5f : 1.0f);
-    float f = 0, s = 0;
-    if (IsKeyDown(KEY_W)) f += 1;
-    if (IsKeyDown(KEY_S)) f -= 1;
-    if (IsKeyDown(KEY_D)) s += 1;
-    if (IsKeyDown(KEY_A)) s -= 1;
+  if (keysFree) {
+    if (pc_.down(Act::OrbitZoomIn) && pc_.wheel(Act::OrbitZoomIn) == 0) dist_ *= std::pow(0.3f, dt * settings_.zoomSpeed);
+    if (pc_.down(Act::OrbitZoomOut) && pc_.wheel(Act::OrbitZoomOut) == 0) dist_ *= std::pow(3.0f, dt * settings_.zoomSpeed);
+    const WalkInput in = pc_.walk();
+    const float speed = dist_ * 0.9f * settings_.panSpeed * dt * (in.sprint ? 2.5f : 1.0f);
+    const float f = float(in.forward), s = -float(in.side);
     target_.x += (fwd.x * f + right.x * s) * speed;
     target_.z += (fwd.z * f + right.z * s) * speed;
-    if (IsKeyDown(KEY_LEFT)) yaw_ += 1.8f * dt;
-    if (IsKeyDown(KEY_RIGHT)) yaw_ -= 1.8f * dt;
-    if (IsKeyDown(KEY_UP)) pitch_ += 1.2f * dt;
-    if (IsKeyDown(KEY_DOWN)) pitch_ -= 1.2f * dt;
-    if (IsKeyDown(KEY_PAGE_UP)) dist_ *= std::pow(0.3f, dt);
-    if (IsKeyDown(KEY_PAGE_DOWN)) dist_ *= std::pow(3.0f, dt);
-    if (IsKeyDown(KEY_SPACE)) target_.y += speed * 0.6f;
-    if (IsKeyDown(KEY_C)) target_.y -= speed * 0.6f;
+    target_.y += ((in.jump ? 1.0f : 0.0f) - (in.sneak ? 1.0f : 0.0f)) * speed * 0.6f;
   }
   pitch_ = std::clamp(pitch_, -0.2f, 1.55f);
   dist_ = std::clamp(dist_, 0.8f, 400.0f);
@@ -419,10 +520,18 @@ void Editor::updateCamera(float dt, bool mouseFree, bool keysFree) {
 
 void Editor::updateHover() {
   hoverValid_ = false;
-  const Ray ray = GetScreenToWorldRay(cursor(), camera());
+  Ray ray;
+  if (mouseCaptured()) {  // walking: what the crosshair is on
+    const Camera3D c = camera();
+    const Vector3 f{c.target.x - c.position.x, c.target.y - c.position.y, c.target.z - c.position.z};
+    ray = Ray{c.position, f};
+  } else {
+    ray = GetScreenToWorldRay(cursor(), camera());
+  }
   const DVec3 o{ray.position.x / kTickM, ray.position.y / kTickM, ray.position.z / kTickM};
   const DVec3 dir{ray.direction.x, ray.direction.y, ray.direction.z};
   hoverValid_ = scene().raycast(o, dir, hover_, moving_);
+  if (hoverValid_ && mouseCaptured() && hover_.t * kTickM > kReachM) hoverValid_ = false;
 }
 
 void Editor::update(float dt) {
@@ -438,9 +547,18 @@ void Editor::update(float dt) {
   if (!moving_.empty() && std::any_of(moving_.begin(), moving_.end(), [&](PartId id) { return !scene().find(id); }))
     dropHeld();
 
+  // The controls on now: walking (or the orbit camera), editing, and building while you hold a part.
+  pc_.setGroups({ActionGroup::OnFoot, ActionGroup::Editing});
+  pc_.enable(ActionGroup::Building, !held_.empty());
+  pc_.enable(ActionGroup::Orbit, orbit_);
   const ImGuiIO& io = ImGui::GetIO();
-  const bool mouseFree = !io.WantCaptureMouse || hasCursorOverride_;
-  const bool keysFree = !io.WantTextInput;
+  const bool captured = mouseCaptured();
+  if (!noInput_ && !hasCursorOverride_) {
+    if (captured && !IsCursorHidden()) DisableCursor();
+    if (!captured && IsCursorHidden()) EnableCursor();
+  }
+  const bool mouseFree = !noInput_ && (captured || !io.WantCaptureMouse || hasCursorOverride_);
+  const bool keysFree = !noInput_ && !io.WantTextInput && !bindingInProgress();
   updateCamera(dt, mouseFree, keysFree);
   updateHover();
   if (!mouseFree && !boxSelecting_) hoverValid_ = false;
@@ -456,59 +574,77 @@ void Editor::update(float dt) {
 
   // Keys
   if (keysFree) {
-    const bool ctrl = ctrlDown(), shift = shiftDown();
-    if (IsKeyPressed(KEY_ESCAPE)) {
+    if (pc_.pressed(Act::Pause)) {
       if (!held_.empty()) dropHeld();
-      else selection_.clear();
+      else if (!selection_.empty()) selection_.clear();
+      else if (!orbit_) freeMouse_ = !freeMouse_;  // the cursor, for the menus
     }
-    if (ctrl) {
-      if (IsKeyPressed(KEY_Z)) shift ? redo() : undo();
-      if (IsKeyPressed(KEY_Y)) redo();
-      if (IsKeyPressed(KEY_C)) copySelection();
-      if (IsKeyPressed(KEY_V)) paste();
-      if (IsKeyPressed(KEY_X)) {
-        copySelection();
-        deleteSelection();
-      }
-      if (IsKeyPressed(KEY_D)) {
-        copySelection();
-        paste();
-      }
-      if (IsKeyPressed(KEY_A)) selectAll();
-      if (IsKeyPressed(KEY_S)) {
-        if (currentFile_.empty() || shift) fileDialog_ = 2;
-        else if (saveTo(currentFile_, false)) dirty_ = false;
-      }
-      if (IsKeyPressed(KEY_O)) fileDialog_ = 1;
-      if (IsKeyPressed(KEY_N)) newScene();
-    } else {
-      if (IsKeyPressed(KEY_R) && !held_.empty()) {
-        const Orientation t = Orientation::yaw(shift ? 3 : 1);
+    if (pc_.pressed(Act::Undo)) undo();
+    if (pc_.pressed(Act::Redo)) redo();
+    if (pc_.pressed(Act::Copy)) copySelection();
+    if (pc_.pressed(Act::Paste)) paste();
+    if (pc_.pressed(Act::Cut)) {
+      copySelection();
+      deleteSelection();
+    }
+    if (pc_.pressed(Act::Duplicate)) {
+      copySelection();
+      paste();
+    }
+    if (pc_.pressed(Act::SelectAll)) selectAll();
+    if (pc_.pressed(Act::FileSave)) {
+      if (currentFile_.empty()) fileDialog_ = 2;
+      else if (saveTo(currentFile_, false)) dirty_ = false;
+    }
+    if (pc_.pressed(Act::FileSaveAs)) fileDialog_ = 2;
+    if (pc_.pressed(Act::FileOpen)) fileDialog_ = 1;
+    if (pc_.pressed(Act::FileNew)) newScene();
+    if (!held_.empty()) {
+      auto turn = [&](Orientation t) {
         held_.turn(t);
         if (moving_.empty() && held_.parts.size() == 1) lastTurn_ = held_.parts[0].rot;
-      }
-      if (IsKeyPressed(KEY_T) && !held_.empty()) {
-        held_.turn(Orientation::about(shift ? Axis::Z : Axis::X, 1));
-        if (moving_.empty() && held_.parts.size() == 1) lastTurn_ = held_.parts[0].rot;
-      }
-      if (IsKeyPressed(KEY_TAB)) ++leadCycle_;
-      if (IsKeyPressed(KEY_DELETE) || IsKeyPressed(KEY_BACKSPACE)) deleteSelection();
-      if (IsKeyPressed(KEY_G)) grabSelection();
-      if (IsKeyPressed(KEY_E)) eyedropper();
-      if (IsKeyPressed(KEY_F)) {
-        if (!selection_.empty()) focusOn(selection_);
-        else if (hoverValid_ && hover_.part != kGround) focusOn({hover_.part});
-      }
-      if (IsKeyPressed(KEY_F1)) showHelp_ = !showHelp_;
-      if (IsKeyPressed(KEY_F3)) showStats_ = !showStats_;
-      if (IsKeyPressed(KEY_F12)) screenshot();
+      };
+      if (pc_.pressed(Act::TurnPart)) turn(Orientation::yaw(1));
+      if (pc_.pressed(Act::TurnPartBack)) turn(Orientation::yaw(3));
+      if (pc_.pressed(Act::TipPart)) turn(Orientation::about(Axis::X, 1));
+      if (pc_.pressed(Act::TipPartSide)) turn(Orientation::about(Axis::Z, 1));
+      if (pc_.pressed(Act::NextStud)) ++leadCycle_;
     }
+    if (pc_.pressed(Act::Delete)) deleteSelection();
+    if (pc_.pressed(Act::Grab)) grabSelection();
+    if (pc_.pressed(Act::PickPart)) eyedropper();
+    if (pc_.pressed(Act::OrbitFrame)) {
+      if (!selection_.empty()) focusOn(selection_);
+      else if (hoverValid_ && hover_.part != kGround) focusOn({hover_.part});
+    }
+    if (pc_.pressed(Act::OrbitView)) setOrbit(!orbit_);
+    if (!orbit_ && pc_.pressed(Act::Fly)) {
+      walk_.setFlying(!walk_.flying);
+      setStatus(walk_.flying ? "Flying: " + actionKeys(settings_.controls, Act::Jump) + " rises, " +
+                                   actionKeys(settings_.controls, Act::Sneak) + " sinks."
+                             : "Walking.");
+    }
+    if (pc_.pressed(Act::Inventory)) {
+      if (orbit_) showParts_ = !showParts_;
+      else {
+        freeMouse_ = !freeMouse_;
+        if (freeMouse_) showParts_ = showPalette_ = true;
+      }
+    }
+    if (pc_.pressed(Act::Help)) showHelp_ = !showHelp_;
+    if (pc_.pressed(Act::Stats)) showStats_ = !showStats_;
+    if (pc_.pressed(Act::HideHud)) hideUi_ = !hideUi_;
+    if (pc_.pressed(Act::Screenshot)) screenshot();
   }
 
-  // Mouse: place, or select (click or drag a box)
-  if (mouseFree && IsMouseButtonPressed(MOUSE_BUTTON_LEFT)) {
-    if (!held_.empty()) {
-      clickPlace();
+  // Mouse: place with Place the part; select with Work (click, or drag a box when the cursor is out).
+  if (mouseFree && !held_.empty() && pc_.pressed(Act::PlacePart)) clickPlace();
+  const bool selAdd = mouseFree && pc_.pressed(Act::AddSelect), selBuild = mouseFree && pc_.pressed(Act::SelectBuild),
+             selOne = mouseFree && pc_.pressed(Act::Work);
+  if (held_.empty() && (selAdd || selBuild || selOne)) {
+    pressAct_ = selAdd ? Act::AddSelect : selBuild ? Act::SelectBuild : Act::Work;
+    if (captured) {
+      clickSelect(pressAct_);
     } else {
       pressedInView_ = true;
       pressPos_ = cursor();
@@ -517,10 +653,9 @@ void Editor::update(float dt) {
   if (pressedInView_) {
     const Vector2 c = cursor();
     if (std::fabs(c.x - pressPos_.x) + std::fabs(c.y - pressPos_.y) > 6) boxSelecting_ = true;
-    if (IsMouseButtonReleased(MOUSE_BUTTON_LEFT)) {
-      const bool add = shiftDown(), toggle = ctrlDown();
+    if (!IsMouseButtonDown(0) && !IsMouseButtonDown(1) && !IsMouseButtonDown(2)) {
       if (boxSelecting_) {
-        if (!add && !toggle) selection_.clear();
+        if (pressAct_ == Act::Work) selection_.clear();
         const float x0 = std::min(c.x, pressPos_.x), x1 = std::max(c.x, pressPos_.x);
         const float y0 = std::min(c.y, pressPos_.y), y1 = std::max(c.y, pressPos_.y);
         const Camera3D cam = camera();
@@ -531,26 +666,11 @@ void Editor::update(float dt) {
           const Vector3 to{centre.x - cam.position.x, centre.y - cam.position.y, centre.z - cam.position.z};
           const Vector3 look{cam.target.x - cam.position.x, cam.target.y - cam.position.y, cam.target.z - cam.position.z};
           if (to.x * look.x + to.y * look.y + to.z * look.z <= 0) continue;
-          const Vector2 s = GetWorldToScreen(centre, cam);
-          if (s.x >= x0 && s.x <= x1 && s.y >= y0 && s.y <= y1) {
-            if (toggle && contains(selection_, p.id)) eraseSorted(selection_, p.id);
-            else insertSorted(selection_, p.id);
-          }
+          const Vector2 sp = GetWorldToScreen(centre, cam);
+          if (sp.x >= x0 && sp.x <= x1 && sp.y >= y0 && sp.y <= y1) insertSorted(selection_, p.id);
         }
-      } else if (hoverValid_ && hover_.part != kGround) {
-        if (toggle) {
-          if (contains(selection_, hover_.part)) eraseSorted(selection_, hover_.part);
-          else insertSorted(selection_, hover_.part);
-        } else if (add) {
-          insertSorted(selection_, hover_.part);
-        } else if (IsKeyDown(KEY_LEFT_ALT)) {
-          selection_ = scene().assemblyOf(hover_.part);
-          std::sort(selection_.begin(), selection_.end());
-        } else {
-          selection_ = {hover_.part};
-        }
-      } else if (!add && !toggle) {
-        selection_.clear();
+      } else {
+        clickSelect(pressAct_);
       }
       pressedInView_ = boxSelecting_ = false;
     }
@@ -576,7 +696,7 @@ void Editor::draw() {
   view.studGrid = settings_.showStudGrid;
   const Camera3D cam = camera();
   r_.begin(cam, view);
-  r_.drawGround(target_);
+  r_.drawGround(orbit_ ? target_ : Vector3{float(walk_.pos.x), 0, float(walk_.pos.z)});
   const PartId hoverPart = (hoverValid_ && held_.empty() && hover_.part != kGround) ? hover_.part : 0;
   r_.drawScene(scene(), moving_, selection_, hoverPart);
   for (PartId id : selection_)
@@ -598,11 +718,14 @@ void Editor::draw() {
 
   rlImGuiBegin();
   ImGui::GetIO().FontGlobalScale = settings_.uiScale;
-  drawMenu();
-  if (showParts_) drawPartBrowser();
-  if (showPalette_) drawPalette();
-  drawStatusBar();
-  drawHud();
+  if (!hideUi_) {
+    drawMenu();
+    if (showParts_) drawPartBrowser();
+    if (showPalette_) drawPalette();
+    drawStatusBar();
+    drawHud();
+  }
+  drawFpsCorner(settings_, hideUi_ ? 8 : ImGui::GetFrameHeight() + 6);
   if (showHelp_) drawHelp();
   if (showSettings_) drawSettings();
   if (showAbout_) drawAbout();
@@ -624,44 +747,51 @@ void Editor::setStatus(std::string s) {
 
 void Editor::drawMenu() {
   if (!ImGui::BeginMainMenuBar()) return;
+  // Shortcuts as they're bound (Settings > Controls). The strings live until the next call.
+  static std::string keyText[64];
+  int used = 0;
+  auto k = [&](Act a) -> const char* {
+    keyText[used % 64] = actionKeys(settings_.controls, a);
+    return keyText[used++ % 64].c_str();
+  };
   if (ImGui::BeginMenu("File")) {
-    if (ImGui::MenuItem("New", "Ctrl+N")) newScene();
-    if (ImGui::MenuItem("Open...", "Ctrl+O")) fileDialog_ = 1;
-    if (ImGui::MenuItem("Save", "Ctrl+S")) {
+    if (ImGui::MenuItem("New", k(Act::FileNew))) newScene();
+    if (ImGui::MenuItem("Open...", k(Act::FileOpen))) fileDialog_ = 1;
+    if (ImGui::MenuItem("Save", k(Act::FileSave))) {
       if (currentFile_.empty()) fileDialog_ = 2;
       else if (saveTo(currentFile_, false)) dirty_ = false;
     }
-    if (ImGui::MenuItem("Save as...", "Ctrl+Shift+S")) fileDialog_ = 2;
+    if (ImGui::MenuItem("Save as...", k(Act::FileSaveAs))) fileDialog_ = 2;
     ImGui::Separator();
     if (ImGui::MenuItem("Open the blueprints folder")) {
       paths::ensureDir(paths_.blueprintDir);
       OpenURL(paths_.blueprintDir.c_str());
     }
-    if (ImGui::MenuItem("Screenshot", "F12")) screenshot();
+    if (ImGui::MenuItem("Screenshot", k(Act::Screenshot))) screenshot();
     ImGui::Separator();
     if (ImGui::MenuItem("Exit to main menu")) exitToMenu_ = true;
     if (ImGui::MenuItem("Quit", "Alt+F4")) quit_ = true;
     ImGui::EndMenu();
   }
   if (ImGui::BeginMenu("Edit")) {
-    if (ImGui::MenuItem("Undo", "Ctrl+Z", false, history_.canUndo())) undo();
-    if (ImGui::MenuItem("Redo", "Ctrl+Y", false, history_.canRedo())) redo();
+    if (ImGui::MenuItem("Undo", k(Act::Undo), false, history_.canUndo())) undo();
+    if (ImGui::MenuItem("Redo", k(Act::Redo), false, history_.canRedo())) redo();
     ImGui::Separator();
     const bool sel = !selection_.empty();
-    if (ImGui::MenuItem("Cut", "Ctrl+X", false, sel)) {
+    if (ImGui::MenuItem("Cut", k(Act::Cut), false, sel)) {
       copySelection();
       deleteSelection();
     }
-    if (ImGui::MenuItem("Copy", "Ctrl+C", false, sel)) copySelection();
-    if (ImGui::MenuItem("Paste", "Ctrl+V", false, !clipboard_.empty())) paste();
-    if (ImGui::MenuItem("Duplicate", "Ctrl+D", false, sel)) {
+    if (ImGui::MenuItem("Copy", k(Act::Copy), false, sel)) copySelection();
+    if (ImGui::MenuItem("Paste", k(Act::Paste), false, !clipboard_.empty())) paste();
+    if (ImGui::MenuItem("Duplicate", k(Act::Duplicate), false, sel)) {
       copySelection();
       paste();
     }
-    if (ImGui::MenuItem("Move", "G", false, sel)) grabSelection();
-    if (ImGui::MenuItem("Delete", "Del", false, sel)) deleteSelection();
+    if (ImGui::MenuItem("Move", k(Act::Grab), false, sel)) grabSelection();
+    if (ImGui::MenuItem("Delete", k(Act::Delete), false, sel)) deleteSelection();
     ImGui::Separator();
-    if (ImGui::MenuItem("Select all", "Ctrl+A")) selectAll();
+    if (ImGui::MenuItem("Select all", k(Act::SelectAll))) selectAll();
     if (ImGui::MenuItem("Select nothing", "Esc", false, sel)) selection_.clear();
     ImGui::Separator();
     if (ImGui::MenuItem("Settings...")) showSettings_ = true;
@@ -670,9 +800,14 @@ void Editor::drawMenu() {
   if (ImGui::BeginMenu("View")) {
     ImGui::MenuItem("Parts", nullptr, &showParts_);
     ImGui::MenuItem("Colours", nullptr, &showPalette_);
-    ImGui::MenuItem("Stats", "F3", &showStats_);
+    ImGui::MenuItem("Stats", k(Act::Stats), &showStats_);
     if (ImGui::MenuItem("Studded ground", nullptr, &settings_.showStudGrid)) settingsChanged_ = true;
-    if (ImGui::MenuItem("Focus on selection", "F", false, !selection_.empty())) focusOn(selection_);
+    if (ImGui::MenuItem("Orbit camera", k(Act::OrbitView), orbit_)) setOrbit(!orbit_);
+    if (ImGui::MenuItem("Fly", k(Act::Fly), walk_.flying, !orbit_)) walk_.setFlying(!walk_.flying);
+    if (ImGui::MenuItem("Focus on selection", k(Act::OrbitFrame), false, !selection_.empty())) {
+      setOrbit(true);
+      focusOn(selection_);
+    }
     ImGui::EndMenu();
   }
   if (ImGui::BeginMenu("Multiplayer")) {
@@ -684,7 +819,7 @@ void Editor::drawMenu() {
     ImGui::EndMenu();
   }
   if (ImGui::BeginMenu("Help")) {
-    if (ImGui::MenuItem("Controls", "F1")) showHelp_ = true;
+    if (ImGui::MenuItem("Controls", k(Act::Help))) showHelp_ = true;
     const bool canCheck = updater_.state() != Updater::State::Managed;
     if (ImGui::MenuItem("Check for updates", nullptr, false, canCheck)) {
       updateNoticeClosed_ = false;
@@ -779,27 +914,49 @@ void Editor::drawPalette() {
 
 void Editor::drawHud() {
   ImDrawList* dl = ImGui::GetForegroundDrawList();
-  const Vector2 c = cursor();
+  const bool captured = mouseCaptured();
+  const ImGuiViewport* vp0 = ImGui::GetMainViewport();
+  const Vector2 c = captured ? Vector2{vp0->Pos.x + vp0->Size.x * 0.5f, vp0->Pos.y + vp0->Size.y * 0.5f} : cursor();
+  // Walking: a crosshair (Settings > Interface).
+  if (captured && settings_.showCrosshair) {
+    const CrosshairColour& cc = kCrosshairColours[settings_.crosshairColour];
+    const float k = 8 * settings_.uiScale * settings_.crosshairSize, w = std::max(1.5f, 2 * settings_.crosshairSize);
+    dl->AddLine(ImVec2(c.x - k, c.y + 1), ImVec2(c.x + k, c.y + 1), IM_COL32(0, 0, 0, 90), w);
+    dl->AddLine(ImVec2(c.x + 1, c.y - k), ImVec2(c.x + 1, c.y + k), IM_COL32(0, 0, 0, 90), w);
+    dl->AddLine(ImVec2(c.x - k, c.y), ImVec2(c.x + k, c.y), IM_COL32(cc.r, cc.g, cc.b, 210), w);
+    dl->AddLine(ImVec2(c.x, c.y - k), ImVec2(c.x, c.y + k), IM_COL32(cc.r, cc.g, cc.b, 210), w);
+  }
   if (!held_.empty() && ghost_.found && !ghost_.valid && !ghost_.reason.empty()) {
     const std::string why = "Can't place: " + ghost_.reason;
     dl->AddText(ImVec2(c.x + 18, c.y + 14), IM_COL32(0, 0, 0, 160), why.c_str());
     dl->AddText(ImVec2(c.x + 17, c.y + 13), IM_COL32(255, 110, 100, 255), why.c_str());
   }
-  // A hint line at the top centre.
+  // A hint line at the top centre, with the keys as they're bound.
+  const Bindings& kb = settings_.controls;
+  auto k = [&](Act a) { return actionKeys(kb, a); };
   std::string hint;
   if (!moving_.empty()) {
-    hint = "Moving " + std::to_string(moving_.size()) + " parts   Click: put down   R: turn   T: tip   Tab: other stud   Esc: cancel";
+    hint = "Moving " + std::to_string(moving_.size()) + " parts   " + k(Act::PlacePart) + ": put down   " + k(Act::TurnPart) +
+           ": turn   " + k(Act::TipPart) + ": tip   " + k(Act::NextStud) + ": other stud   Esc: cancel";
   } else if (!held_.empty()) {
     const std::string what = held_.parts.size() == 1 ? lib_.part(held_.parts[0].def).name
                                                     : std::to_string(held_.parts.size()) + " parts";
-    hint = what + "   Click: place   R: turn   T: tip   Tab: other stud   Esc: put away";
+    hint = what + "   " + k(Act::PlacePart) + ": place   " + k(Act::TurnPart) + ": turn   " + k(Act::TipPart) + ": tip   " +
+           k(Act::NextStud) + ": other stud   Esc: put away";
   } else if (!selection_.empty()) {
-    hint = std::to_string(selection_.size()) + " selected   G: move   Del: delete   Ctrl+D: duplicate   Click a colour to paint";
+    hint = std::to_string(selection_.size()) + " selected   " + k(Act::Grab) + ": move   " + k(Act::Delete) + ": delete   " +
+           k(Act::Duplicate) + ": duplicate   Click a colour to paint";
+  } else if (orbit_) {
+    hint = "Orbit camera   " + k(Act::OrbitTurn) + " drag: turn   " + k(Act::OrbitSlide) + " drag: slide   " +
+           k(Act::OrbitView) + ": walk   F1: controls";
+  } else if (captured) {
+    hint = k(Act::Inventory) + ": pick a part   " + k(Act::Work) + ": select   " + k(Act::Fly) + ": fly   " +
+           k(Act::OrbitView) + ": orbit camera   F1: controls";
   } else {
-    hint = "Pick a part on the left   Click a part to select it   Right-drag: turn view   Wheel: zoom   F1: help";
+    hint = "Pick a part on the left   " + k(Act::Inventory) + " or Esc: back to walking   F1: controls";
   }
   const ImVec2 ts = ImGui::CalcTextSize(hint.c_str());
-  const ImGuiViewport* vp = ImGui::GetMainViewport();
+  const ImGuiViewport* vp = vp0;
   const ImVec2 at(vp->Pos.x + (vp->Size.x - ts.x) * 0.5f, vp->Pos.y + ImGui::GetFrameHeight() + 10);
   dl->AddRectFilled(ImVec2(at.x - 10, at.y - 5), ImVec2(at.x + ts.x + 10, at.y + ts.y + 5), IM_COL32(20, 24, 32, 170), 6);
   dl->AddText(at, IM_COL32(235, 238, 245, 255), hint.c_str());
@@ -838,48 +995,16 @@ void Editor::drawStatusBar() {
 }
 
 void Editor::drawHelp() {
-  ImGui::SetNextWindowSize(ImVec2(520 * settings_.uiScale, 0), ImGuiCond_FirstUseEver);
-  if (!ImGui::Begin("Controls", &showHelp_, ImGuiWindowFlags_AlwaysAutoResize)) {
-    ImGui::End();
-    return;
-  }
-  auto row = [](const char* k, const char* v) {
-    ImGui::TableNextRow();
-    ImGui::TableNextColumn();
-    ImGui::TextUnformatted(k);
-    ImGui::TableNextColumn();
-    ImGui::TextUnformatted(v);
+  // Creative uses the same keys as survival; survival's own (workstations, the hotbar) aren't listed.
+  auto creative = [](Act a) {
+    return !(a == Act::UseItem || a == Act::Interact || a == Act::BuildMode || a == Act::TurnStation || a == Act::NextItem ||
+             a == Act::PrevItem || (a >= Act::Slot1 && a <= Act::Slot9));
   };
-  if (ImGui::BeginTable("keys", 2, ImGuiTableFlags_RowBg | ImGuiTableFlags_SizingFixedFit)) {
-    ImGui::TableSetupColumn("Key");
-    ImGui::TableSetupColumn("Does");
-    ImGui::TableHeadersRow();
-    row("Right mouse drag", "Turn the view");
-    row("Middle mouse drag", "Slide the view");
-    row("Mouse wheel", "Zoom");
-    row("W A S D / arrows", "Move / turn the view (Shift: faster)");
-    row("Space / C", "Raise / lower the view");
-    row("F", "Focus on the selection");
-    row("Click a part in the list", "Pick it up");
-    row("Click", "Place the part you hold");
-    row("R / Shift+R", "Turn the held part");
-    row("T / Shift+T", "Tip the held part on its side");
-    row("Tab", "Hold it by another stud");
-    row("E", "Pick up a copy of the part under the mouse");
-    row("Esc", "Put the part away / select nothing");
-    row("Click a placed part", "Select it (Shift: add, Ctrl: toggle, Alt: whole model)");
-    row("Drag on empty space", "Select with a box");
-    row("G", "Move the selection");
-    row("Delete", "Delete the selection");
-    row("Ctrl+C / Ctrl+V / Ctrl+D", "Copy / paste / duplicate");
-    row("Click a colour", "Paint the selection, or colour the held part");
-    row("Ctrl+Z / Ctrl+Y", "Undo / redo");
-    row("Ctrl+S / Ctrl+O / Ctrl+N", "Save / open / new");
-    row("F3", "Stats");
-    row("F12", "Screenshot (Documents\\PolyBrick\\Screenshots)");
-    ImGui::EndTable();
-  }
-  ImGui::End();
+  if (drawControlsHelp(settings_, &showHelp_,
+                       {ActionGroup::General, ActionGroup::OnFoot, ActionGroup::Building, ActionGroup::Orbit, ActionGroup::Editing},
+                       creative, "Click a part in the browser to hold it; click a colour to paint the selection or the held part. "
+                                 "Drag on empty space (with the cursor out) to select with a box."))
+    showSettings_ = true;
 }
 
 void Editor::drawSettings() {

@@ -1,9 +1,13 @@
-// The build mode editor: an orbit camera over the studded ground, a part browser and colour palette, placing parts
-// with snapping, selecting, moving, copying, painting and deleting, undo and redo, saving and opening blueprints.
+// Creative: you walk (or fly) over the studded ground with the same body and controls as survival, or switch to an
+// orbit camera that circles your build. A part browser and colour palette, placing parts with snapping, selecting,
+// moving, copying, painting and deleting, undo and redo, saving and opening blueprints.
 //
 // Every change goes through a command sent to the local server (net::LocalSession), exactly as it will in
 // multiplayer; the scene the editor shows is the client's replica.
 #pragma once
+
+#include "app/ControlsInput.hpp"
+#include "game/Walker.hpp"
 
 #include <memory>
 #include <string>
@@ -38,9 +42,12 @@ class Editor {
   void buildWelcomeModel();
   void holdNewPart(PartIndex def);
   void setCursorOverride(foundry::compat::Vector2 p) { cursorOverride_ = p; hasCursorOverride_ = true; }
-  void setCamera(float yaw, float pitch, float dist, foundry::compat::Vector3 target);
+  void setCamera(float yaw, float pitch, float dist, foundry::compat::Vector3 target);  // switches to the orbit camera
+  void setWalker(DVec3 feet, float yaw, float pitch, bool flying);                       // walking, here
+  void setNoInput(bool v) { noInput_ = v; }  // scripted runs: ignore the real mouse and keyboard
   bool clickPlace();  // places the held parts where the ghost is, as a click would
   void selectAll();
+  void clickSelect(Act how);
   const Scene& scene() const { return session_->client().scene(); }
   const std::string& status() const { return status_; }
 
@@ -66,6 +73,9 @@ class Editor {
   foundry::compat::Vector2 cursor() const;
   foundry::compat::Camera3D camera() const;
   void updateCamera(float dt, bool mouseFree, bool keysFree);
+  bool solidBox(DVec3 lo, DVec3 hi, double* top) const;  // metres: the ground and the parts
+  bool mouseCaptured() const;                             // walking, looking with the mouse (no cursor)
+  void setOrbit(bool on);
   void updateHover();
   void focusOn(const std::vector<PartId>& ids);
 
@@ -91,7 +101,12 @@ class Editor {
   std::unique_ptr<net::LocalSession> session_;
   History history_;
 
-  // Camera
+  // Camera: walking (the same body and controls as survival) or orbiting
+  PlayerControls pc_;
+  Walker walk_;
+  bool orbit_ = false;
+  bool freeMouse_ = false;          // walking with the cursor out, for the part browser and colours
+  bool noInput_ = false;
   foundry::compat::Vector3 target_{0, 0, 0};
   float yaw_ = 0.75f, pitch_ = 0.55f, dist_ = 9.0f;
 
@@ -101,6 +116,7 @@ class Editor {
   bool hoverValid_ = false;
   RayHit hover_;
   bool boxSelecting_ = false, pressedInView_ = false;
+  Act pressAct_ = Act::Work;        // which select action started the click or box
   foundry::compat::Vector2 pressPos_{};
 
   // Held parts
@@ -125,6 +141,7 @@ class Editor {
   float autosaveTimer_ = 0;
 
   // Windows
+  bool hideUi_ = false;            // General > Hide the interface
   bool showParts_ = true, showPalette_ = true, showHelp_ = false, showSettings_ = false, showAbout_ = false,
        showStats_ = false, settingsChanged_ = false, updateNoticeClosed_ = false;
   int fileDialog_ = 0;             // 0 none, 1 open, 2 save as

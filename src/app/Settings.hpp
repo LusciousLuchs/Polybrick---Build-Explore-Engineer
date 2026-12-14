@@ -4,6 +4,8 @@
 
 #include <string>
 
+#include "app/Controls.hpp"
+
 namespace pb {
 
 struct Settings {
@@ -13,6 +15,24 @@ struct Settings {
   float zoomSpeed = 1.0f;        // mouse wheel
   bool invertY = false;          // invert vertical camera turning
   float mouseSensitivity = 1.0f; // looking around in survival (first person)
+  bool sprintToggle = false;     // press Sprint once to start, again to stop (instead of holding it)
+  bool sneakToggle = false;      // the same for Sneak
+  Bindings controls;             // keys and mouse buttons for every action (settings.json keeps only the changed ones)
+
+  // Gameplay
+  bool headBob = true;           // the view bobs as you walk
+  bool pauseWhenUnfocused = true;  // survival pauses when you switch to another window
+  float messageSeconds = 6.0f;   // how long messages stay on screen
+  bool showAimText = true;       // the name of what you aim at, under the crosshair
+
+  // Interface
+  bool showCrosshair = true;
+  float crosshairSize = 1.0f;    // 0.5..2.5
+  int crosshairColour = 0;       // index into kCrosshairColours
+  bool showHitMarker = true;     // a cross over the crosshair when a blow lands
+  float hurtFlash = 1.0f;        // 0..1: how strongly the screen edge flashes red when you're hurt
+  bool showFps = false;          // frame rate in the top right corner
+  bool showPosition = false;     // survival: where you are and which way you face
 
   // Display
   int windowWidth = 1600;
@@ -29,6 +49,8 @@ struct Settings {
   float uiScale = 1.0f;
 
   float terrainDistance = 200.0f; // metres: how far survival terrain is drawn
+  float brightness = 1.0f;        // 0.5..2: survival ambient light (shadows and nights)
+  float animalDistance = 160.0f;  // metres: animals further than this aren't drawn (they still live)
   float renderScale = 1.0f;       // 0.5..1: the 3D view is drawn at this fraction of the window's size, then stretched
                                   // (a big saving on older graphics chips; the interface stays sharp)
 
@@ -55,6 +77,18 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
 
 // Keeps every value in its allowed range (a hand-edited file can hold anything).
 void clampSettings(Settings& s);
+
+struct CrosshairColour {
+  const char* name;
+  unsigned char r, g, b;
+};
+inline constexpr CrosshairColour kCrosshairColours[] = {
+    {"White", 255, 255, 255}, {"Yellow", 255, 230, 60}, {"Green", 90, 255, 120}, {"Cyan", 80, 230, 255}, {"Pink", 255, 110, 200}};
+inline constexpr int kCrosshairColourCount = 5;
+
+// Window sizes offered in Settings > Display.
+inline constexpr int kWindowSizes[][2] = {{1280, 720}, {1366, 768}, {1600, 900}, {1920, 1080}, {2560, 1440}, {3840, 2160}};
+inline constexpr int kWindowSizeCount = 6;
 
 // Graphics quality presets: how far terrain and nature are drawn, where the detailed models start, the 3D resolution.
 struct QualityPreset {

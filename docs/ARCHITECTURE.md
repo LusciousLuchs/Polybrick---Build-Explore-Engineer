@@ -24,6 +24,7 @@ The step-by-step plan for the first phase is in [PHASE1_PLAN.md](PHASE1_PLAN.md)
 | World: seeded generation (biomes, terrain, trees and rocks), editable terrain, streaming meshes, world saves | Built (`pb_world`); voxel terrain rework planned (section 9) |
 | Survival: items, workstations, processes up to bronze, needs, the first-person client | Built (`pb_survival`, `src/game`) |
 | Wildlife: 12 species, behaviour, regional spawning, hunting and butchering, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
+| Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
 
 ## Technology stack
@@ -314,11 +315,37 @@ multiplayer.
 | Mirroring, symmetry tools | 3 (needs the mirror-part table filled in for asymmetric parts) |
 | Construction cost | 5 (needs prices) |
 
+**Controls are universal (built, 0.6.0).** Every mode reads the same bindings (`src/app/Controls.hpp`), so a key does the
+same thing wherever it makes sense. Actions are in groups:
+
+| Group | When it's on |
+|---|---|
+| General | Always: pause, help, hide the interface, stats, full screen, screenshot |
+| On foot | Walking, in every mode: move, jump, sprint, sneak, fly (creative), work/select, inventory or part browser |
+| Building | Holding a part, in every mode: place, turn, tip, next attachment point |
+| Vehicle | Driving, flying or sailing a build: throttle, brake, steer, pitch, roll, rise and sink, gears, four machine functions, camera, get out (bound now, used once vehicles arrive in Phase 3) |
+| Orbit camera | Creative's circling view: turn, slide, zoom, frame the selection |
+| Editing | Creative: select more, select a whole build, grab, pick, delete, undo, clipboard, files |
+
+- Each action has two slots. An input can carry Ctrl, Shift or Alt. The more specific binding wins, so Shift+R turns a part
+  back without also turning it forward, and Ctrl+A selects all without stepping left. Modifiers that an active group
+  uses as plain keys (Shift sprints, Ctrl sneaks) don't block other presses.
+- Building and the Orbit camera sit on top of On foot. While one is on, a key it shares with an On foot action is its own
+  (Tab opens the inventory, but while you hold a part it changes the attachment point). On foot actions marked as staying
+  on (walking, jumping, sprinting, sneaking) can't be taken: sharing one of those is a clash.
+- Two actions clash when they share an input and can be on at the same time. The Settings window shows clashes in red and
+  says what else uses the key. Tests check that the defaults have none.
+- `settings.json` keeps only the bindings that differ from the defaults, as text ("Ctrl+Shift+S"), so defaults can
+  improve without overwriting a player's choices.
+- Survival and creative walk with the same body (`Walker`): the same speeds, step-up, jump, swimming and (creative) flying.
+  Creative starts on foot. The orbit camera is a view you switch to (O), with the walking keys sliding it.
+
 **Placement:**
-- The part in hand follows the cursor as a ghost. The ray hits a part, or the ground's endless stud grid.
+- The part in hand follows the crosshair (or the cursor, with the mouse freed or in the orbit camera) as a ghost. The ray hits a part, or the ground's endless stud grid.
 - The editor picks the held part's connector closest to the hit, and a target connector on the surface that has a rule
   with it. It aligns the two, checks for intersections, and shows the ghost green or red.
-- R turns the part about the hit face's axis. T tips it to put another face down. Tab cycles which connector leads.
+- Turn (R) turns the part about the hit face's axis. Tip (T) puts another face down. Next attachment point (Tab) cycles
+  which connector leads. All of these are rebindable.
   Every candidate is an exact lattice pose.
 
 ## 7. Physics and structure (planned, Phase 2)

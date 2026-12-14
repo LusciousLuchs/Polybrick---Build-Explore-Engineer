@@ -5,6 +5,10 @@
 
 #include "TestMain.hpp"
 #include "app/Settings.hpp"
+#include "game/Walker.hpp"
+
+#include <algorithm>
+#include <set>
 #include "app/Updater.hpp"
 #include "editor/Placer.hpp"
 
@@ -158,6 +162,189 @@ static void testSettings() {
   CHECK(r.fov == Settings{}.fov);
 }
 
+static void testControls() {
+  // The table is in Act order, with unique ids that resolve back.
+  std::set<std::string> ids;
+  for (int i = 0; i < kActionCount; ++i) {
+    const ActionInfo& a = actionInfo(Act(i));
+    CHECK(int(a.act) == i);
+    CHECK(ids.insert(a.id).second);
+    CHECK(findAction(a.id) == &a);
+    CHECK(a.name[0] != 0);
+  }
+  CHECK(findAction("nope") == nullptr);
+
+  // The defaults don't clash, and every default reads back from its text.
+  const Bindings d;
+  for (int i = 0; i < kActionCount; ++i)
+    for (const InputBind& b : d[Act(i)]) {
+      const std::vector<Act> c = clashes(d, Act(i), b);
+      if (!c.empty()) std::printf("  default clash: %s with %s\n", actionInfo(Act(i)).name, actionInfo(c[0]).name);
+      CHECK(c.empty());
+      InputBind back;
+      CHECK(parseBind(bindText(b), back));
+      CHECK(back == b);
+    }
+  CHECK(d.isDefault(Act::Jump));
+
+  // Text forms.
+  CHECK(bindText(d[Act::FileSaveAs][0]) == "Ctrl+Shift+S");
+  CHECK(bindText(d[Act::Sprint][0]) == "Left Shift");
+  CHECK(bindText(d[Act::Work][0]) == "Mouse Left");
+  CHECK(bindText(d[Act::NextItem][0]) == "Wheel Down");
+  InputBind b;
+  CHECK(parseBind("ctrl + page up", b) && b == InputBind::key(keys::PageUp, InputBind::Ctrl));
+  CHECK(parseBind("Num 5", b) && b == InputBind::key(325));
+  CHECK(parseBind("", b) && b.empty());
+  CHECK(!parseBind("Hyper+Q", b));
+  CHECK(!parseBind("Banana", b));
+  CHECK(actionKeys(d, Act::Sneak) == "Left Ctrl / C");
+
+  // Clashes: Jump on J clashes with nothing, on E with Open / drink.
+  Bindings bs;
+  CHECK(clashes(bs, Act::Jump, InputBind::key(keys::letter('J'))).empty());
+  CHECK(clashes(bs, Act::Jump, InputBind::key(keys::letter('E'))) == std::vector<Act>{Act::Interact});
+  // Building takes over On foot keys that don't stay on in building mode (Tab: inventory / next stud) ...
+  CHECK(clashes(bs, Act::NextStud, InputBind::key(keys::Tab)).empty());
+  // ... but not the ones that do (Space: jump).
+  CHECK(clashes(bs, Act::NextStud, InputBind::key(keys::Space)) == std::vector<Act>{Act::Jump});
+  // The orbit camera's wheel zoom takes over the hotbar's wheel, but not walking keys.
+  CHECK(clashes(bs, Act::OrbitZoomIn, InputBind::wheel(true)).empty());
+  CHECK(clashes(bs, Act::OrbitFrame, InputBind::key(keys::letter('W'))) == std::vector<Act>{Act::Forward});
+  // Editing meets walking and building (creative has all three at once).
+  CHECK(clashes(bs, Act::Grab, InputBind::key(keys::letter('R'))) == (std::vector<Act>{Act::TurnStation, Act::TurnPart}));
+  // General keys clash everywhere; vehicles and walking don't meet.
+  CHECK(clashes(bs, Act::Horn, InputBind::key(keys::F3)) == std::vector<Act>{Act::Stats});
+  CHECK(clashes(bs, Act::Horn, InputBind::key(keys::letter('B'))).empty());
+  CHECK(groupsOverlap(ActionGroup::OnFoot, ActionGroup::Building) && !groupsOverlap(ActionGroup::Vehicle, ActionGroup::Editing));
+
+  // Search: words of the name, group or section, or whole key names.
+  auto found = [&](const char* q) {
+    std::vector<Act> out;
+    for (int i = 0; i < kActionCount; ++i)
+      if (actionMatches(bs, Act(i), q)) out.push_back(Act(i));
+    return out;
+  };
+  CHECK(found("jump") == std::vector<Act>{Act::Jump});
+  CHECK((found("vehicle steer") == std::vector<Act>{Act::SteerLeft, Act::SteerRight}));
+  CHECK((found("STEER") == std::vector<Act>{Act::SteerLeft, Act::SteerRight}));
+  {
+    const std::vector<Act> sh = found("shift");
+    CHECK(std::find(sh.begin(), sh.end(), Act::Sprint) != sh.end());
+    CHECK(std::find(sh.begin(), sh.end(), Act::Boost) != sh.end());
+    CHECK(std::find(sh.begin(), sh.end(), Act::FileSaveAs) != sh.end());
+    CHECK(std::find(sh.begin(), sh.end(), Act::Jump) == sh.end());
+  }
+  CHECK(found("  ").size() == std::size_t(kActionCount));
+  CHECK(found("zzzz").empty());
+
+  // Reset.
+  bs[Act::Jump] = {InputBind::key(keys::letter('J')), {}};
+  CHECK(!bs.isDefault(Act::Jump));
+  bs.resetGroup(ActionGroup::OnFoot);
+  CHECK(bs == Bindings{});
+
+  // Saved and loaded: only changed bindings are written; bad entries are skipped.
+  namespace fs = std::filesystem;
+  const std::string path = (fs::temp_directory_path() / "pb_controls_test" / "settings.json").string();
+  fs::remove_all(fs::path(path).parent_path());
+  Settings s;
+  s.controls[Act::Jump] = {InputBind::key(keys::letter('J')), InputBind::mouse(2)};
+  s.controls[Act::Undo] = {InputBind::key(keys::letter('U'), InputBind::Ctrl | InputBind::Alt), {}};
+  s.sprintToggle = true;
+  s.crosshairColour = 3;
+  std::string err;
+  CHECK(changedBindings(s.controls).size() == 2);
+  CHECK(saveSettings(path, s, err));
+  Settings r;
+  CHECK(loadSettings(path, r, err));
+  CHECK(r.controls == s.controls && r.sprintToggle && r.crosshairColour == 3);
+  {
+    FILE* f = std::fopen(path.c_str(), "wb");
+    std::fputs("{\"controls\": {\"foot.jump\": [\"K\", \"\"], \"foot.sprint\": [\"Banana\", \"\"], \"no.such\": [\"A\", \"\"],"
+               " \"general.pause\": [\"P\", \"\"], \"foot.work\": 7}, \"crosshairColour\": 99}", f);
+    std::fclose(f);
+  }
+  CHECK(loadSettings(path, r, err));
+  CHECK(r.controls[Act::Jump][0] == InputBind::key(keys::letter('K')) && r.controls[Act::Jump][1].empty());
+  CHECK(r.controls.isDefault(Act::Sprint) && r.controls.isDefault(Act::Pause) && r.controls.isDefault(Act::Work));
+  CHECK(r.crosshairColour == kCrosshairColourCount - 1);
+}
+
+static void testWalker() {
+  // A floor at y = 0, a wall from x = 3, and a low step (0.32 m) from z = 3 on.
+  auto solid = [](DVec3 lo, DVec3 hi, double* top) {
+    bool hit = false;
+    double t = -1e9;
+    auto box = [&](DVec3 a, DVec3 b) {
+      if (lo.x < b.x && a.x < hi.x && lo.y < b.y && a.y < hi.y && lo.z < b.z && a.z < hi.z) {
+        hit = true;
+        t = std::max(t, b.y);
+      }
+    };
+    box({-50, -1, -50}, {50, 0, 50});
+    box({3, 0, -50}, {4, 5, 50});
+    box({-50, 0, 3}, {2, 0.32, 40});
+    if (hit && top) *top = t;
+    return hit;
+  };
+  Walker w;
+  w.pos = {0, 0.5, 0};
+  WalkInput none;
+  for (int i = 0; i < 60; ++i) w.step(none, 1 / 60.0f, solid);
+  CHECK(w.grounded && std::abs(w.pos.y) < 0.01);  // fell onto the floor
+  // Walk along +x (yaw pi/2) into the wall: stopped short of it.
+  w.yaw = 1.5707963f;
+  WalkInput fwd;
+  fwd.forward = 1;
+  for (int i = 0; i < 120; ++i) w.step(fwd, 1 / 60.0f, solid);
+  CHECK(w.pos.x > 2.6 && w.pos.x < 3 - Walker::kHalfWidth + 1e-3);
+  // Sprint is faster than walking; sneaking slower.
+  auto distance = [&](WalkInput in) {
+    Walker t;
+    t.pos = {0, 0.0001, -20};
+    t.grounded = true;
+    for (int i = 0; i < 120; ++i) t.step(in, 1 / 60.0f, solid);
+    return t.pos.z + 20;
+  };
+  WalkInput sprint = fwd, sneak = fwd;
+  sprint.sprint = true;
+  sneak.sneak = true;
+  const double dWalk = distance(fwd), dSprint = distance(sprint), dSneak = distance(sneak);
+  CHECK(dSprint > dWalk * 1.3 && dSneak < dWalk * 0.6 && dWalk > 6);
+  // Walking into the low step climbs it.
+  Walker s;
+  s.pos = {0, 0.0001, 1};
+  for (int i = 0; i < 120; ++i) s.step(fwd, 1 / 60.0f, solid);
+  CHECK(s.pos.z > 3.2 && s.pos.y > 0.3);
+  // A jump leaves the ground and comes back.
+  Walker j;
+  j.pos = {-5, 0.0001, -5};
+  for (int i = 0; i < 5; ++i) j.step(none, 1 / 60.0f, solid);
+  WalkInput jump;
+  jump.jump = true;
+  CHECK(j.step(jump, 1 / 60.0f, solid));
+  double peak = 0;
+  for (int i = 0; i < 90; ++i) {
+    j.step(none, 1 / 60.0f, solid);
+    peak = std::max(peak, j.pos.y);
+  }
+  CHECK(peak > 0.8 && peak < 1.3 && j.grounded);
+  // Flying: no gravity; Jump rises, Sneak sinks, landing doesn't end it.
+  j.setFlying(true);
+  for (int i = 0; i < 60; ++i) j.step(none, 1 / 60.0f, solid);
+  CHECK(j.flying && j.pos.y < 0.01 + 1e-3);
+  for (int i = 0; i < 60; ++i) j.step(jump, 1 / 60.0f, solid);
+  CHECK(j.pos.y > 4);
+  const double high = j.pos.y;
+  for (int i = 0; i < 60; ++i) j.step(none, 1 / 60.0f, solid);
+  CHECK(std::abs(j.pos.y - high) < 0.6);  // hovers
+  WalkInput down;
+  down.sneak = true;
+  for (int i = 0; i < 240; ++i) j.step(down, 1 / 60.0f, solid);
+  CHECK(j.flying && j.pos.y < 0.01);
+}
+
 static void testUpdater() {
   CHECK(compareVersions("0.1.0", "0.1.0") == 0);
   CHECK(compareVersions("v0.1.0", "0.1") == 0);
@@ -191,6 +378,8 @@ int main() {
   testTurnAndLeadCycle();
   testBlockedAndGroups();
   testSettings();
+  testControls();
+  testWalker();
   testUpdater();
   return testResult();
 }

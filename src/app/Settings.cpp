@@ -26,6 +26,12 @@ void clampSettings(Settings& s) {
   s.terrainDistance = std::clamp(s.terrainDistance, 64.0f, 480.0f);
   s.renderScale = std::clamp(s.renderScale, 0.5f, 1.0f);
   s.autosaveMinutes = std::clamp(s.autosaveMinutes, 0, 60);
+  s.messageSeconds = std::clamp(s.messageSeconds, 2.0f, 20.0f);
+  s.crosshairSize = std::clamp(s.crosshairSize, 0.5f, 2.5f);
+  s.crosshairColour = std::clamp(s.crosshairColour, 0, kCrosshairColourCount - 1);
+  s.hurtFlash = std::clamp(s.hurtFlash, 0.0f, 1.0f);
+  s.brightness = std::clamp(s.brightness, 0.5f, 2.0f);
+  s.animalDistance = std::clamp(s.animalDistance, 40.0f, 250.0f);
   {
     bool known = false;
     for (const char* api : {"auto", "vulkan", "d3d12", "d3d11", "opengl"}) known |= s.graphicsApi == api;
@@ -70,6 +76,34 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   b("checkForUpdates", out.checkForUpdates);
   s("bloodEffects", out.bloodEffects);
   s("playerName", out.playerName);
+  b("sprintToggle", out.sprintToggle);
+  b("sneakToggle", out.sneakToggle);
+  b("headBob", out.headBob);
+  b("pauseWhenUnfocused", out.pauseWhenUnfocused);
+  f("messageSeconds", out.messageSeconds);
+  b("showAimText", out.showAimText);
+  b("showCrosshair", out.showCrosshair);
+  f("crosshairSize", out.crosshairSize);
+  i("crosshairColour", out.crosshairColour);
+  b("showHitMarker", out.showHitMarker);
+  f("hurtFlash", out.hurtFlash);
+  b("showFps", out.showFps);
+  b("showPosition", out.showPosition);
+  f("brightness", out.brightness);
+  f("animalDistance", out.animalDistance);
+  // Controls: {"foot.jump": ["Space", ""], ...}, only the ones changed from the defaults.
+  {
+    const json::Value c = r.get("controls");
+    if (c.isObject()) {
+      std::vector<BindingText> rows;
+      for (const std::string& k : c.keys()) {
+        const json::Value v = c.get(k.c_str());
+        if (!v.isArray()) continue;
+        rows.push_back({k, std::string(v.at(0).asString()), std::string(v.at(1).asString())});
+      }
+      applyBindingText(out.controls, rows);
+    }
+  }
   clampSettings(out);
   return true;
 }
@@ -101,6 +135,28 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("checkForUpdates", s.checkForUpdates);
   kv("bloodEffects", std::string_view(s.bloodEffects));
   kv("playerName", std::string_view(s.playerName));
+  kv("sprintToggle", s.sprintToggle);
+  kv("sneakToggle", s.sneakToggle);
+  kv("headBob", s.headBob);
+  kv("pauseWhenUnfocused", s.pauseWhenUnfocused);
+  kv("messageSeconds", double(s.messageSeconds));
+  kv("showAimText", s.showAimText);
+  kv("showCrosshair", s.showCrosshair);
+  kv("crosshairSize", double(s.crosshairSize));
+  kv("crosshairColour", s.crosshairColour);
+  kv("showHitMarker", s.showHitMarker);
+  kv("hurtFlash", double(s.hurtFlash));
+  kv("showFps", s.showFps);
+  kv("showPosition", s.showPosition);
+  kv("brightness", double(s.brightness));
+  kv("animalDistance", double(s.animalDistance));
+  w.newline().key("controls").beginObject();
+  for (const BindingText& b : changedBindings(s.controls)) {
+    w.newline().key(b.id).beginArray();
+    w.value(std::string_view(b.main)).value(std::string_view(b.second));
+    w.endArray();
+  }
+  w.newline().endObject();
   w.newline().endObject();
 
   std::error_code ec;

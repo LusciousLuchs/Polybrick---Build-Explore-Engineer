@@ -29,10 +29,9 @@ double nowMs() {
 }
 
 constexpr double kCellM = world::kCellM;
-constexpr double kEyeHeight = 1.62;
-constexpr double kHalfW = SurvivalWorld::kPlayerWidth / 2, kHeight = SurvivalWorld::kPlayerHeight;
-constexpr double kGravity = 22.0, kJump = 6.6, kWalk = 4.3, kSprint = 6.6, kSwim = 2.6;
-constexpr double kStepUp = 0.37;   // a brick: walk up terrain steps without jumping
+constexpr double kHalfW = Walker::kHalfWidth, kHeight = Walker::kHeight;
+static_assert(Walker::kHalfWidth * 2 - SurvivalWorld::kPlayerWidth < 1e-6 && SurvivalWorld::kPlayerWidth - Walker::kHalfWidth * 2 < 1e-6 &&
+              Walker::kHeight - SurvivalWorld::kPlayerHeight < 1e-6 && SurvivalWorld::kPlayerHeight - Walker::kHeight < 1e-6);
 constexpr float kChunkM = float(world::kChunkCells * world::kCellM);
 
 ImU32 col(Color c, float a = 1) { return IM_COL32(c.r, c.g, c.b, int(255 * a)); }
@@ -110,7 +109,8 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
       settings_(settings),
       updater_(updater),
       paths_(std::move(paths)),
-      world_(std::move(world)) {
+      world_(std::move(world)),
+      pc_(settings) {
   terrain_.init(world_->terrain());
   std::string err;
   nature_.init(features_, rules_, paths_.gameRoot, err);
@@ -120,8 +120,8 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
     creatures_.init(eco->species(), paths_.gameRoot, cerr);
     if (!cerr.empty()) std::fprintf(stderr, "creature models: %s\n", cerr.c_str());
   }
-  yaw_ = world_->player().yaw;
-  pitch_ = world_->player().pitch;
+  walk_.yaw = world_->player().yaw;
+  walk_.pitch = world_->player().pitch;
   say("Welcome to " + world_->info().name + ". Press F1 for controls.");
 }
 
@@ -141,8 +141,8 @@ void SurvivalGame::shutdown() {
 }
 
 bool SurvivalGame::save(std::string* error) {
-  world_->player().yaw = yaw_;
-  world_->player().pitch = pitch_;
+  world_->player().yaw = walk_.yaw;
+  world_->player().pitch = walk_.pitch;
   std::string err;
   const bool ok = world_->save(paths_.worldDir, err);
   if (!ok) say("Couldn't save the world: " + err, true);
@@ -165,11 +165,13 @@ void SurvivalGame::say(std::string s, bool bad) {
 
 DVec3 SurvivalGame::eye() const {
   const DVec3& p = world_->player().pos;
-  return {p.x, p.y + kEyeHeight - crouch_ * 0.4 + std::sin(bob_) * 0.03, p.z};
+  Walker w = walk_;
+  w.pos = p;
+  return w.eye(settings_.headBob);
 }
 
 DVec3 SurvivalGame::forward() const {
-  return {std::cos(pitch_) * std::sin(yaw_), std::sin(pitch_), std::cos(pitch_) * std::cos(yaw_)};
+  return walk_.forward();
 }
 
 Camera3D SurvivalGame::camera() const {
@@ -241,102 +243,25 @@ bool SurvivalGame::solidBox(DVec3 lo, DVec3 hi, double* topOut) const {
 void SurvivalGame::updateLook(float) {
   if (noInput_) return;
   const Vector2 d = GetMouseDelta();
-  const float s = 0.0024f * settings_.mouseSensitivity;
-  yaw_ -= d.x * s;
-  pitch_ += d.y * s * (settings_.invertY ? 1.0f : -1.0f);
-  pitch_ = std::clamp(pitch_, -1.54f, 1.54f);
+  walk_.look(d.x, d.y, settings_.mouseSensitivity, settings_.invertY);
 }
 
 void SurvivalGame::updateMovement(float dt) {
   survival::Player& pl = world_->player();
   DVec3& p = pl.pos;
-  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0;
-  double fwd = 0, side = 0;
-  bool jump = false, sprintKey = false;
-  if (input) {
-    if (IsKeyDown(KEY_W)) fwd += 1;
-    if (IsKeyDown(KEY_S)) fwd -= 1;
-    if (IsKeyDown(KEY_D)) side -= 1;
-    if (IsKeyDown(KEY_A)) side += 1;
-    jump = IsKeyDown(KEY_SPACE);
-    sprintKey = IsKeyDown(KEY_LEFT_SHIFT);
-    sneaking_ = IsKeyDown(KEY_LEFT_CONTROL) || IsKeyDown(KEY_C);
-  } else {
-    sneaking_ = false;
-  }
-  crouch_ += ((sneaking_ && !swimming_ ? 1.0f : 0.0f) - crouch_) * std::min(1.0f, dt * 10);
-  if (scriptWalk_) fwd = 1;
-  swimming_ = inWater({p.x, p.y + 0.9, p.z});
-  sprinting_ = sprintKey && fwd > 0 && pl.needs.stamina > 1 && !swimming_ && !sneaking_;
-  const double speed = swimming_ ? kSwim : sprinting_ ? kSprint : sneaking_ ? kWalk * 0.45 : kWalk;
-  const double sy = std::sin(yaw_), cy = std::cos(yaw_);
-  DVec3 want{sy * fwd + cy * side, 0, cy * fwd - sy * side};
-  const double len = std::sqrt(want.x * want.x + want.z * want.z);
-  if (len > 1e-6) {
-    want.x *= speed / len;
-    want.z *= speed / len;
-  }
-  // Snappy on the ground, floaty in the air and water.
-  const double accel = grounded_ ? 14.0 : swimming_ ? 4.0 : 2.5;
-  vel_.x += (want.x - vel_.x) * std::min(1.0, accel * dt);
-  vel_.z += (want.z - vel_.z) * std::min(1.0, accel * dt);
-
-  if (swimming_) {
-    const double target = jump ? 2.4 : -0.6;
-    vel_.y += (target - vel_.y) * std::min(1.0, 3.0 * dt);
-  } else {
-    vel_.y -= kGravity * dt;
-    if (jump && grounded_) {
-      vel_.y = kJump;
-      pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
-    }
-  }
-  vel_.y = std::max(vel_.y, -40.0);
-
-  // Move in small steps, one axis at a time; step up low ledges while on the ground.
-  const int steps = std::max(1, int(std::ceil(std::max({std::abs(vel_.x), std::abs(vel_.y), std::abs(vel_.z)}) * dt / 0.08)));
-  const double h = dt / steps;
-  bool landed = false;
-  for (int i = 0; i < steps; ++i) {
-    for (int axis = 0; axis < 2; ++axis) {
-      const double dv = (axis == 0 ? vel_.x : vel_.z) * h;
-      if (dv == 0) continue;
-      DVec3 np = p;
-      (axis == 0 ? np.x : np.z) += dv;
-      const DVec3 lo{np.x - kHalfW, np.y, np.z - kHalfW}, hi{np.x + kHalfW, np.y + kHeight, np.z + kHalfW};
-      double top;
-      if (!solidBox(lo, hi, &top)) {
-        p = np;
-        continue;
-      }
-      const double rise = top - np.y;
-      if ((grounded_ || swimming_) && rise > 0 && rise <= kStepUp + 1e-6) {
-        const DVec3 lo2{lo.x, top + 1e-4, lo.z}, hi2{hi.x, top + 1e-4 + kHeight, hi.z};
-        if (!solidBox(lo2, hi2)) {
-          np.y = top + 1e-4;
-          p = np;
-          continue;
-        }
-      }
-      (axis == 0 ? vel_.x : vel_.z) = 0;
-    }
-    const double dy = vel_.y * h;
-    DVec3 np = p;
-    np.y += dy;
-    const DVec3 lo{np.x - kHalfW, np.y, np.z - kHalfW}, hi{np.x + kHalfW, np.y + kHeight, np.z + kHalfW};
-    double top;
-    if (solidBox(lo, hi, &top)) {
-      if (dy < 0) {
-        p.y = std::max(p.y + dy, top + 1e-4);
-        landed = true;
-      }
-      vel_.y = 0;
-    } else {
-      p = np;
-    }
-  }
-  // Grounded: something solid just under the feet.
-  grounded_ = landed || solidBox({p.x - kHalfW, p.y - 0.03, p.z - kHalfW}, {p.x + kHalfW, p.y, p.z + kHalfW});
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !bindingInProgress();
+  if (buildMode_) pc_.setGroups({ActionGroup::OnFoot, ActionGroup::Building});
+  else pc_.setGroups({ActionGroup::OnFoot});
+  WalkInput in;
+  if (input) in = pc_.walk();
+  else pc_.resetToggles();
+  if (scriptWalk_) in.forward = 1;
+  walk_.canSprint = pl.needs.stamina > 1;
+  walk_.pos = p;
+  const bool jumped = walk_.step(in, dt, [this](DVec3 lo, DVec3 hi, double* top) { return solidBox(lo, hi, top); },
+                                 [this](DVec3 q) { return inWater(q); });
+  p = walk_.pos;
+  if (jumped) pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
   // Stay inside the world (it's ringed by ocean anyway).
   const double lim = world_->gen().halfCells() * kCellM;
   p.x = std::clamp(p.x, -lim, lim);
@@ -344,10 +269,8 @@ void SurvivalGame::updateMovement(float dt) {
   if (p.y < -60) {  // fell through somewhere impossible: put back on top
     const std::int64_t x = std::int64_t(std::floor(p.x / kCellM)), z = std::int64_t(std::floor(p.z / kCellM));
     p.y = world_->terrain().surfaceY(x, z) * kPlateM + 0.1;
-    vel_ = {};
+    walk_.vel = {};
   }
-  const double hv = std::sqrt(vel_.x * vel_.x + vel_.z * vel_.z);
-  if (grounded_ && hv > 0.5) bob_ += float(hv * dt * 2.2);
 }
 
 // ---- Features near the player ------------------------------------------------------------------------------------------
@@ -495,27 +418,33 @@ bool SurvivalGame::stationGhost(CellPos& cell) const {
 
 void SurvivalGame::updateActions(float dt) {
   survival::Player& pl = world_->player();
-  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !pl.dead;
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && !pl.dead && !bindingInProgress();
   targetText_.clear();
   targetWhy_.clear();
 
   // Hotbar.
   if (input) {
     for (int i = 0; i < survival::Inventory::kHotbar; ++i)
-      if (IsKeyPressed(KEY_ONE + i)) pl.hotbar = i;
-    const float wheel = GetMouseWheelMove();
-    if (wheel != 0 && !buildMode_) pl.hotbar = (pl.hotbar + (wheel < 0 ? 1 : survival::Inventory::kHotbar - 1)) % survival::Inventory::kHotbar;
-    if (IsKeyPressed(KEY_B)) {
+      if (pc_.pressed(Act(int(Act::Slot1) + i))) pl.hotbar = i;
+    constexpr int n = survival::Inventory::kHotbar;
+    if (pc_.pressed(Act::NextItem)) pl.hotbar = (pl.hotbar + 1) % n;
+    if (pc_.pressed(Act::PrevItem)) pl.hotbar = (pl.hotbar + n - 1) % n;
+    if (pc_.pressed(Act::BuildMode)) {
       buildMode_ = !buildMode_;
       if (buildMode_ && buildPart_ == kNoPart && !pl.inv.parts.empty())
         selectPart(pl.inv.parts.begin()->first.first, pl.inv.parts.begin()->first.second);
-      say(buildMode_ ? "Building: right-click places, R/T turn, Tab picks a part" : "Building off");
+      const Bindings& b = settings_.controls;
+      say(buildMode_ ? "Building: " + actionKeys(b, Act::PlacePart) + " places, " + actionKeys(b, Act::TurnPart) + " turns, " +
+                           actionKeys(b, Act::TipPart) + " tips, " + actionKeys(b, Act::Inventory) + " picks a part"
+                     : "Building off");
     }
-    if (IsKeyPressed(KEY_R)) {
-      if (buildMode_ && !held_.empty()) held_.turn(Orientation::yaw(IsKeyDown(KEY_LEFT_SHIFT) ? 3 : 1));
-      stationRot_ = (stationRot_ + 1) & 3;
+    if (buildMode_ && !held_.empty()) {
+      if (pc_.pressed(Act::TurnPart)) held_.turn(Orientation::yaw(1));
+      if (pc_.pressed(Act::TurnPartBack)) held_.turn(Orientation::yaw(3));
+      if (pc_.pressed(Act::TipPart)) held_.turn(Orientation::about(Axis::X, 1));
+      if (pc_.pressed(Act::TipPartSide)) held_.turn(Orientation::about(Axis::Z, 1));
     }
-    if (IsKeyPressed(KEY_T) && buildMode_ && !held_.empty()) held_.turn(Orientation::about(Axis::X, 1));
+    if (pc_.pressed(Act::TurnStation)) stationRot_ = (stationRot_ + 1) & 3;
   }
 
   // Describe what's aimed at.
@@ -574,7 +503,7 @@ void SurvivalGame::updateActions(float dt) {
   if (!can.ok && !can.message.empty()) targetWhy_ = can.message;
 
   // Hold the left button to work.
-  const bool workKey = ((input && IsMouseButtonDown(MOUSE_BUTTON_LEFT)) || (scriptWork_ && !pl.dead)) && !buildMode_;
+  const bool workKey = ((input && pc_.down(Act::Work)) || (scriptWork_ && !pl.dead)) && !buildMode_;
   if (workKey && target_.kind == TargetKind::Creature) {
     // Hold to keep swinging: a blow each time what's in your hand is ready again.
     work_ = 0;
@@ -630,14 +559,14 @@ void SurvivalGame::updateActions(float dt) {
   const survival::ItemStack& hand = pl.inv.slots[std::size_t(pl.hotbar)];
   const survival::ItemDef* handDef = hand.empty() ? nullptr : &rules_.item(hand.item);
 
-  if (IsKeyPressed(KEY_E)) {
+  if (pc_.pressed(Act::Interact)) {
     if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
-    else if (target_.kind == TargetKind::Water || swimming_) {
+    else if (target_.kind == TargetKind::Water || walk_.swimming) {
       const Result r = world_->drinkWater();
       say(r.message, !r.ok);
     }
   }
-  if (IsMouseButtonPressed(MOUSE_BUTTON_RIGHT)) {
+  if (buildMode_ ? pc_.pressed(Act::PlacePart) : pc_.pressed(Act::UseItem)) {
     Result r;
     bool acted = true;
     if (buildMode_) {
@@ -676,9 +605,7 @@ void SurvivalGame::updateActions(float dt) {
     }
     if (acted) say(r.message, !r.ok);
   }
-  if (IsKeyPressed(KEY_TAB)) {
-    if (buildMode_) ++leadCycle_;
-  }
+  if (buildMode_ && pc_.pressed(Act::NextStud)) ++leadCycle_;
 }
 
 // ---- Frame -------------------------------------------------------------------------------------------------------------
@@ -692,7 +619,7 @@ void SurvivalGame::update(float dt) {
   } timer{t0, perf_.updateMs};
   frameTime_ = dt;
   for (Message& m : messages_) m.age += dt;
-  while (!messages_.empty() && messages_.front().age > 6) messages_.pop_front();
+  while (!messages_.empty() && messages_.front().age > settings_.messageSeconds) messages_.pop_front();
 
   const Camera3D cam = camera();
   terrain_.update(cam.position, settings_.terrainDistance);
@@ -721,20 +648,27 @@ void SurvivalGame::update(float dt) {
   }
 
   if (!noInput_) {
-    if (IsKeyPressed(KEY_ESCAPE)) {
+    if (buildMode_) pc_.setGroups({ActionGroup::OnFoot, ActionGroup::Building});
+    else pc_.setGroups({ActionGroup::OnFoot});
+    // Not while typing in a box or choosing a key in Settings.
+    const bool keys = !bindingInProgress() && !ImGui::GetIO().WantTextInput;
+    if (keys && pc_.pressed(Act::Pause)) {
       if (showSettings_) showSettings_ = false;
       else if (stationWindow_ != 0) stationWindow_ = 0;
       else if (showInventory_) showInventory_ = false;
       else if (buildMode_) buildMode_ = false;
       else paused_ = !paused_;
     }
-    if (!paused_ && !pl.dead && (IsKeyPressed(KEY_I) || (IsKeyPressed(KEY_TAB) && !buildMode_))) {
+    if (keys && !paused_ && !pl.dead && pc_.pressed(Act::Inventory)) {
       showInventory_ = !showInventory_;
       stationWindow_ = 0;
     }
-    if (IsKeyPressed(KEY_F1)) showHelp_ = !showHelp_;
-    if (IsKeyPressed(KEY_F3)) showStats_ = !showStats_;
-    if (IsKeyPressed(KEY_F12)) {
+    if (keys && pc_.pressed(Act::Help)) showHelp_ = !showHelp_;
+    if (keys && pc_.pressed(Act::Stats)) showStats_ = !showStats_;
+    if (keys && pc_.pressed(Act::HideHud)) hideHud_ = !hideHud_;
+    // Switching to another window pauses (Settings > Gameplay).
+    if (settings_.pauseWhenUnfocused && !IsWindowFocused() && !paused_ && !pl.dead) paused_ = true;
+    if (keys && pc_.pressed(Act::Screenshot)) {
       const std::string dir = u8string(u8path(paths::blueprintDir()).parent_path() / "Screenshots");
       paths::ensureDir(dir);
       const std::time_t now = std::time(nullptr);
@@ -754,7 +688,7 @@ void SurvivalGame::update(float dt) {
     if (dt > 1.0f / 24) slowTime_ += dt;
     if (slowWatch_ > 30) {
       if (slowTime_ > 20 && (settings_.renderScale > 0.7f || settings_.terrainDistance > 130)) {
-        say("Running slowly? Try Settings > Display > Graphics quality: Medium or Low.");
+        say("Running slowly? Try Settings > Graphics > Graphics quality: Medium or Low.");
         slowHinted_ = true;
       }
       slowWatch_ = slowTime_ = 0;
@@ -770,10 +704,10 @@ void SurvivalGame::update(float dt) {
   }
 
   survival::Activity act;
-  act.sprinting = sprinting_ && (std::abs(vel_.x) + std::abs(vel_.z) > 1);
+  act.sprinting = walk_.sprinting && (std::abs(walk_.vel.x) + std::abs(walk_.vel.z) > 1);
   act.working = work_ > 0;
-  act.swimming = swimming_;
-  act.sneaking = sneaking_;
+  act.swimming = walk_.swimming;
+  act.sneaking = walk_.sneaking;
   const bool wasDead = pl.dead;
   world_->tick(dt, act);
   updateLife(dt);
@@ -840,6 +774,14 @@ Lighting SurvivalGame::lighting() const {
   L.fillCol = lerp3({0.08f, 0.1f, 0.18f}, {0.75f, 0.84f, 1.0f}, day);
   L.ambSky = lerp3({0.09f, 0.11f, 0.2f}, {0.74f, 0.80f, 0.90f}, day);
   L.ambGround = lerp3({0.05f, 0.05f, 0.07f}, {0.46f, 0.44f, 0.40f}, day);
+  // Settings > Graphics > Brightness lifts shadows, mostly at night.
+  {
+    const float b = 1.0f + (settings_.brightness - 1.0f) * (1.0f - 0.8f * day);
+    auto lift = [&](Vector3& v) { v = {v.x * b, v.y * b, v.z * b}; };
+    lift(L.ambSky);
+    lift(L.ambGround);
+    lift(L.fillCol);
+  }
   const Color nightSky{12, 18, 36, 255}, daySky{148, 196, 236, 255}, duskSky{236, 150, 96, 255};
   L.sky = lerpC(lerpC(nightSky, daySky, day), duskSky, dusk * 0.6f);
   // Lit fires and furnaces near the camera.
@@ -979,10 +921,10 @@ void SurvivalGame::drawWorld() {
   perf_.triangles += double(r_.triangles());
 }
 
-void SurvivalGame::drawCreatures(Vector3 cam, Vector3 fwd) {
+void SurvivalGame::drawCreatures(Vector3 cam, Vector3 /*fwd*/) {
   const life::Ecosystem* eco = world_->life();
   if (!eco || !creatures_.ready()) return;
-  const float maxD = std::min(settings_.terrainDistance, 160.0f);
+  const float maxD = std::min(settings_.terrainDistance, settings_.animalDistance);
   const bool bloodOff = HitEffects::bloodFrom(settings_.bloodEffects) == HitEffects::Blood::Off;
   for (const life::Creature& c : eco->creatures()) {
     if (c.mode == life::Mode::Burrowed) continue;
@@ -1042,7 +984,8 @@ void SurvivalGame::draw() {
   const double ui0 = nowMs();
   rlImGuiBegin();
   ImGui::GetIO().FontGlobalScale = settings_.uiScale;
-  drawHud();
+  if (!hideHud_) drawHud();
+  drawFpsCorner(settings_);
   if (showInventory_) drawInventory();
   if (stationWindow_ != 0) drawStationWindow();
   if (showHelp_) drawHelp();
@@ -1100,14 +1043,14 @@ void SurvivalGame::drawHud() {
   const survival::Player& pl = world_->player();
   const ImVec2 c(W * 0.5f, H * 0.5f);
   // Hurt: a red edge, strongest on the side the blow came from.
-  if (hurtFlash_ > 0 && !pl.dead) {
-    const float a = std::min(1.0f, hurtFlash_ / 0.6f);
+  if (hurtFlash_ > 0 && !pl.dead && settings_.hurtFlash > 0) {
+    const float a = std::min(1.0f, hurtFlash_ / 0.6f) * settings_.hurtFlash;
     ImDrawList* bg = ImGui::GetBackgroundDrawList();
     const float e = 70 * s;
     const ImU32 clear = IM_COL32(200, 20, 20, 0);
     const DVec3& p = pl.pos;
     // Where the attacker is, relative to where you face: +1 right, -1 left, +1 ahead, -1 behind.
-    const double fx = std::sin(double(yaw_)), fz = std::cos(double(yaw_));
+    const double fx = std::sin(double(walk_.yaw)), fz = std::cos(double(walk_.yaw));
     double ax = hurtFrom_.x - p.x, az = hurtFrom_.z - p.z;
     const double al = std::sqrt(ax * ax + az * az);
     float side = 0, ahead = 0;
@@ -1128,9 +1071,16 @@ void SurvivalGame::drawHud() {
   }
   // Crosshair, and a cross over it when a blow lands.
   if (!pl.dead && !paused_) {
-    dl->AddLine(ImVec2(c.x - 8 * s, c.y), ImVec2(c.x + 8 * s, c.y), IM_COL32(255, 255, 255, 200), 2);
-    dl->AddLine(ImVec2(c.x, c.y - 8 * s), ImVec2(c.x, c.y + 8 * s), IM_COL32(255, 255, 255, 200), 2);
-    if (hitMarker_ > 0) {
+    if (settings_.showCrosshair) {
+      const CrosshairColour& cc = kCrosshairColours[settings_.crosshairColour];
+      const ImU32 ch = IM_COL32(cc.r, cc.g, cc.b, 210), shadow = IM_COL32(0, 0, 0, 90);
+      const float k = 8 * s * settings_.crosshairSize, w = std::max(1.5f, 2 * settings_.crosshairSize);
+      dl->AddLine(ImVec2(c.x - k, c.y + 1), ImVec2(c.x + k, c.y + 1), shadow, w);
+      dl->AddLine(ImVec2(c.x + 1, c.y - k), ImVec2(c.x + 1, c.y + k), shadow, w);
+      dl->AddLine(ImVec2(c.x - k, c.y), ImVec2(c.x + k, c.y), ch, w);
+      dl->AddLine(ImVec2(c.x, c.y - k), ImVec2(c.x, c.y + k), ch, w);
+    }
+    if (hitMarker_ > 0 && settings_.showHitMarker) {
       const ImU32 m = IM_COL32(255, 235, 200, int(255 * std::min(1.0f, hitMarker_ / 0.15f)));
       const float i = 6 * s, o = 13 * s;
       dl->AddLine(ImVec2(c.x - o, c.y - o), ImVec2(c.x - i, c.y - i), m, 2.5f);
@@ -1147,8 +1097,10 @@ void SurvivalGame::drawHud() {
     dl->AddText(ImVec2(c.x - sz.x / 2, y), colr, t.c_str());
   };
   if (!showInventory_ && stationWindow_ == 0 && !paused_) {
-    centred(c.y + 24 * s, targetText_, IM_COL32(255, 255, 255, 235));
-    centred(c.y + 46 * s, targetWhy_, IM_COL32(255, 140, 120, 235));
+    if (settings_.showAimText) {
+      centred(c.y + 24 * s, targetText_, IM_COL32(255, 255, 255, 235));
+      centred(c.y + 46 * s, targetWhy_, IM_COL32(255, 140, 120, 235));
+    }
     if (work_ > 0 && workNeeded_ > 0) {
       const float w = 160 * s, y = c.y + 70 * s;
       dl->AddRectFilled(ImVec2(c.x - w / 2, y), ImVec2(c.x + w / 2, y + 8 * s), IM_COL32(0, 0, 0, 140), 3);
@@ -1181,7 +1133,17 @@ void SurvivalGame::drawHud() {
       x += w + 16;
     };
     if (pl.poison > 0) tag("Poisoned", IM_COL32(70, 120, 30, 200));
-    if (sneaking_) tag("Sneaking", IM_COL32(40, 40, 60, 170));
+    if (walk_.sneaking) tag("Sneaking", IM_COL32(40, 40, 60, 170));
+  }
+  if (settings_.showPosition) {
+    const DVec3& p = pl.pos;
+    float deg = std::fmod(walk_.yaw * 57.29578f, 360.0f);
+    if (deg < 0) deg += 360;
+    char b[96];
+    std::snprintf(b, sizeof b, "x %.1f  y %.1f  z %.1f   facing %.0f deg", p.x, p.y, p.z, deg);
+    const float y = 22 + ImGui::GetFontSize();
+    dl->AddRectFilled(ImVec2(10, y), ImVec2(20 + ImGui::CalcTextSize(b).x, y + ImGui::GetFontSize() + 6), IM_COL32(0, 0, 0, 110), 4);
+    dl->AddText(ImVec2(15, y + 3), IM_COL32(255, 255, 255, 230), b);
   }
   drawHotbar();
   drawNeeds();
@@ -1263,7 +1225,7 @@ void SurvivalGame::drawMessages() {
   const float W = float(GetScreenWidth()), s = settings_.uiScale;
   float y = 50 * s;
   for (const Message& m : messages_) {
-    const float a = std::clamp(6.0f - m.age, 0.0f, 1.0f);
+    const float a = std::clamp(settings_.messageSeconds - m.age, 0.0f, 1.0f);
     const ImVec2 sz = ImGui::CalcTextSize(m.text.c_str());
     const float x = W - sz.x - 20 * s;
     dl->AddRectFilled(ImVec2(x - 6, y - 3), ImVec2(x + sz.x + 6, y + sz.y + 3), IM_COL32(0, 0, 0, int(120 * a)), 4);
@@ -1582,7 +1544,7 @@ void SurvivalGame::drawDeath() {
                                                                                        : "What you carried is lost.");
   if (ImGui::Button("Try again", ImVec2(-1, 36 * s))) {
     world_->respawn();
-    vel_ = {};
+    walk_.vel = {};
   }
   ImGui::End();
 }
@@ -1596,33 +1558,11 @@ void SurvivalGame::drawLoading() {
 }
 
 void SurvivalGame::drawHelp() {
-  const float s = settings_.uiScale;
-  ImGui::SetNextWindowPos(ImVec2(float(GetScreenWidth()) - 20, 60 * s), ImGuiCond_Appearing, ImVec2(1, 0));
-  ImGui::Begin("Controls", &showHelp_, ImGuiWindowFlags_AlwaysAutoResize);
-  const char* rows[][2] = {
-      {"W A S D", "Walk"}, {"Shift", "Sprint"}, {"Space", "Jump, swim up"}, {"Mouse", "Look"},
-      {"Hold left button", "Gather, chop, mine, dig, take a part apart"},
-      {"Right button", "Use what's in your hand: place ground, a workstation, eat"},
-      {"Left button (animal)", "Strike with what's in your hand (a spear reaches furthest)"},
-      {"Hold left button (dead animal)", "Butcher it (needs a knife)"},
-      {"Ctrl or C", "Sneak: slower and quieter"},
-      {"E", "Use a workstation, drink water"}, {"Tab or I", "Inventory and hand crafting"},
-      {"1 to 9, wheel", "Choose from the hotbar"}, {"B", "Building mode (parts you've made)"},
-      {"R / T", "Turn a part or workstation"}, {"Tab (building)", "Snap by a different stud"},
-      {"Esc", "Close, pause"}, {"F3", "Stats"}, {"F12", "Screenshot"}};
-  if (ImGui::BeginTable("keys", 2)) {
-    for (auto& r : rows) {
-      ImGui::TableNextRow();
-      ImGui::TableNextColumn();
-      ImGui::TextColored(ImVec4(1, 0.85f, 0.4f, 1), "%s", r[0]);
-      ImGui::TableNextColumn();
-      ImGui::TextUnformatted(r[1]);
-    }
-    ImGui::EndTable();
-  }
-  ImGui::Separator();
-  ImGui::TextWrapped("Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone axe and pick, then a workbench. Keep fed, watered and warm.");
-  ImGui::End();
+  auto survivalOnly = [](Act a) { return a != Act::Fly; };
+  if (drawControlsHelp(settings_, &showHelp_, {ActionGroup::General, ActionGroup::OnFoot, ActionGroup::Building}, survivalOnly,
+                       "Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone "
+                       "axe and pick, then a workbench. Keep fed, watered and warm."))
+    showSettings_ = true;
 }
 
 void SurvivalGame::drawStats() {
