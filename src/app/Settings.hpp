@@ -31,6 +31,7 @@ struct Settings {
   float crosshairSize = 1.0f;    // 0.5..2.5
   int crosshairColour = 0;       // index into kCrosshairColours
   bool showHitMarker = true;     // a cross over the crosshair when a blow lands
+  bool showHeldItem = true;      // what's in your hand, drawn in first person
   float hurtFlash = 1.0f;        // 0..1: how strongly the screen edge flashes red when you're hurt
   bool showFps = false;          // frame rate in the top right corner
   bool showPosition = false;     // survival: where you are and which way you face

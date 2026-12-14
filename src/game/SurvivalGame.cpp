@@ -119,6 +119,11 @@ SurvivalGame::SurvivalGame(const survival::Rules& rules, const world::FeatureLib
     creatures_.init(eco->species(), paths_.gameRoot, cerr);
     if (!cerr.empty()) std::fprintf(stderr, "creature models: %s\n", cerr.c_str());
   }
+  {
+    std::string herr;
+    held3d_.init(paths_.gameRoot, herr);
+    if (!herr.empty()) std::fprintf(stderr, "held models: %s\n", herr.c_str());
+  }
   walk_.yaw = world_->player().yaw;
   walk_.pitch = world_->player().pitch;
   say("Welcome to " + world_->info().name + ". Press F1 for controls.");
@@ -135,6 +140,7 @@ void SurvivalGame::shutdown() {
   if (scaled_.id) UnloadRenderTexture(scaled_);
   scaled_ = {};
   creatures_.shutdown();
+  held3d_.shutdown();
   effects_.clear();
   if (IsCursorHidden()) EnableCursor();
 }
@@ -505,7 +511,9 @@ void SurvivalGame::updateActions(float dt) {
           targetText_ = (c->young ? "Young " + lowerFirst(sd.name) : sd.name) + (sd.enemy() ? "  -  enemy" : "  -  neutral");
           if (sd.enemy()) targetColour_ = IM_COL32(255, 150, 130, 245);
           const Result s = world_->canStrike(target_.creature, eye(), forward());
-          if (!s.ok && !s.message.empty()) targetWhy_ = s.message;
+          const survival::ItemStack& hs = pl.inv.slots[std::size_t(pl.hotbar)];
+          const bool shooting = !hs.empty() && rules_.weapon(hs.item).ranged;
+          if (!s.ok && !s.message.empty() && !shooting) targetWhy_ = s.message;
           if (sd.tameable()) {
             const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
             if (f.ok) {
@@ -548,7 +556,24 @@ void SurvivalGame::updateActions(float dt) {
 
   // Hold the left button to work.
   const bool workKey = ((input && pc_.down(Act::Work)) || (scriptWork_ && !pl.dead)) && !buildMode_;
-  if (workKey && target_.kind == TargetKind::Creature) {
+  const survival::ItemStack& inHand = pl.inv.slots[std::size_t(pl.hotbar)];
+  const bool ranged = !inHand.empty() && rules_.weapon(inHand.item).ranged && !buildMode_;
+  if (ranged) {
+    // A bow or sling: hold to draw, let go to shoot.
+    work_ = 0;
+    workKey_.clear();
+    if (workKey) {
+      const Result r = world_->drawWeapon(dt);
+      if (!r.ok && !r.message.empty() && !drawWarned_) say(r.message, true);
+      drawWarned_ = !r.ok;
+    } else {
+      drawWarned_ = false;
+      if (pl.draw >= 0) {
+        const Result r = world_->loose(eye(), forward());
+        if (!r.message.empty()) say(r.message, !r.ok);
+      }
+    }
+  } else if (workKey && target_.kind == TargetKind::Creature) {
     // Hold to keep swinging: a blow each time what's in your hand is ready again.
     work_ = 0;
     workKey_.clear();
@@ -980,9 +1005,13 @@ void SurvivalGame::drawWorld() {
     rlEnableDepthMask();
   }
 
+  drawProjectiles();
+
   // The sea, last (it's see-through).
   const float day = smooth(-0.12f, 0.25f, world_->sunHeight());
   terrain_.drawWater(r_, cam.position, settings_.terrainDistance, lerpC(Color{20, 40, 70, 255}, Color{52, 120, 176, 255}, day));
+  // What's in your hand, over everything else nearby.
+  drawHeld();
   r_.end();
   perf_.frames += 1;
   perf_.draws += double(r_.drawCalls());
@@ -1015,6 +1044,127 @@ void SurvivalGame::drawCreatures(Vector3 cam, Vector3 /*fwd*/) {
     creatures_.draw(r_, *eco, c, d, lifeTime_, tint, tc);
   }
   effects_.draw(r_, creatures_, cam, std::min(maxD, 60.0f));
+}
+
+namespace {
+Vector3 v3n(Vector3 v) {
+  const float l = std::sqrt(v.x * v.x + v.y * v.y + v.z * v.z);
+  return l > 1e-6f ? Vector3{v.x / l, v.y / l, v.z / l} : Vector3{0, 1, 0};
+}
+Vector3 v3x(Vector3 a, Vector3 b) { return {a.y * b.z - a.z * b.y, a.z * b.x - a.x * b.z, a.x * b.y - a.y * b.x}; }
+Vector3 v3s(Vector3 a, float k) { return {a.x * k, a.y * k, a.z * k}; }
+Vector3 v3a(Vector3 a, Vector3 b) { return {a.x + b.x, a.y + b.y, a.z + b.z}; }
+float v3d(Vector3 a, Vector3 b) { return a.x * b.x + a.y * b.y + a.z * b.z; }
+}  // namespace
+
+void SurvivalGame::drawProjectiles() {
+  if (!held3d_.ready()) return;
+  for (const survival::Projectile& p : world_->projectiles()) {
+    const Vector3 at{float(p.pos.x), float(p.pos.y), float(p.pos.z)};
+    if (!r_.inView(at, 1.0f)) continue;
+    const survival::ItemDef& d = rules_.item(p.ammo);
+    const std::string model = held3d_.modelFor(d);
+    const Vector3 dir = v3n({float(p.vel.x), float(p.vel.y), float(p.vel.z)});
+    // A spent arrow stands with its head in the ground.
+    // Drawn larger than life, so a spent one can be found again.
+    const float k = model == "arrow" ? 1.6f : 1.5f;
+    const Vector3 o = p.landed && model == "arrow" ? v3a(at, v3s(dir, -0.3f * k)) : at;
+    HeldRenderer::Frame f = HeldRenderer::along(o, dir);
+    held3d_.draw(r_, model, f, Color{d.r, d.g, d.b, 255}, k);
+  }
+}
+
+void SurvivalGame::drawHeld() {
+  const survival::Player& pl = world_->player();
+  if (!held3d_.ready() || buildMode_ || pl.dead || !settings_.showHeldItem) return;
+  const survival::ItemStack& st = pl.inv.slots[std::size_t(pl.hotbar)];
+  if (st.empty()) return;
+  const survival::ItemDef& d = rules_.item(st.item);
+  const std::string model = held3d_.modelFor(d);
+  const Color head{d.r, d.g, d.b, 255};
+  const DVec3 e = eye(), fw = forward();
+  const Vector3 E{float(e.x), float(e.y), float(e.z)};
+  const Vector3 f = v3n({float(fw.x), float(fw.y), float(fw.z)});
+  const Vector3 r = v3n(v3x(f, {0, 1, 0})), u = v3x(r, f);
+  auto place = [&](float right, float down, float ahead) {
+    return v3a(v3a(v3a(E, v3s(r, right)), v3s(u, -down)), v3s(f, ahead));
+  };
+  const survival::WeaponStats w = rules_.weapon(st.item);
+  // How far through a swing (0..1), or -1. Working (chopping, digging) swings over and over.
+  float t = -1;
+  const float len = w.ranged ? 0.25f : w.swing;
+  if (pl.swing > 0 && len > 0) t = std::clamp(1.0f - pl.swing / len, 0.0f, 1.0f);
+  else if (work_ > 0) t = std::fmod(work_ * 1.6f, 1.0f);
+  // A quick blow, then back.
+  const float k = t < 0 ? 0.0f : t < 0.3f ? t / 0.3f : 1.0f - (t - 0.3f) / 0.7f;
+  // Walking sways it a little.
+  const float sway = std::sin(walk_.bob * 2.0f) * 0.008f * (settings_.headBob ? 1.0f : 0.0f);
+  HeldRenderer::Frame fr;
+  const std::string kind = d.isTool ? d.tool.kind : "";
+  if (model == "bow") {
+    const float df = world_->drawFraction();
+    fr.origin = place(-0.10f - 0.04f * df, 0.26f - 0.08f * df + sway, 0.90f);
+    // Turned a little, so you see the curve of the limbs; it straightens as you draw.
+    fr.z = v3n(v3a(f, v3s(r, -0.55f * (1 - df))));
+    fr.y = v3n(v3a(u, v3s(r, -0.65f + 0.3f * df)));
+    fr.y = v3n(v3a(fr.y, v3s(fr.z, -v3d(fr.y, fr.z))));
+    fr.x = v3x(fr.y, fr.z);
+    held3d_.draw(r_, model, fr, head, 0.7f);
+    // An arrow on the string, pulled back as you draw.
+    const int as = world_->ammoSlot();
+    if (as >= 0 && df > 0) {
+      const survival::ItemDef& a = rules_.item(pl.inv.slots[std::size_t(as)].item);
+      HeldRenderer::Frame af = HeldRenderer::along(v3a(fr.origin, v3a(v3s(fr.z, -0.05f - 0.24f * df), v3s(fr.x, 0.015f))), fr.z);
+      held3d_.draw(r_, held3d_.modelFor(a), af, Color{a.r, a.g, a.b, 255}, 0.7f);
+    }
+    return;
+  }
+  if (model == "sling") {
+    const float df = world_->drawFraction();
+    fr.origin = place(0.24f, 0.10f + sway, 0.5f);
+    if (df > 0) {  // whirling
+      const float phi = lifeTime_ * (8.0f + 10.0f * df);
+      fr.y = v3n(v3a(v3s(u, std::cos(phi)), v3s(r, std::sin(phi))));
+      fr.origin = place(0.18f, -0.05f, 0.55f);
+    } else {
+      fr.y = u;
+    }
+    fr.x = v3n(v3x(fr.y, v3x(f, fr.y)));
+    fr.x = v3n(v3a(f, v3s(fr.y, -v3d(f, fr.y))));
+    fr.z = v3x(fr.x, fr.y);
+    held3d_.draw(r_, model, fr, head);
+    return;
+  }
+  // Everything else: a handle in the right hand, the edge forward.
+  // tilt: the handle leans forward from upright; lean: it leans in towards the middle; turn: the edge turns left from
+  // straight ahead, so you see the blade side on.
+  float right = 0.30f, down = 0.34f, ahead = 0.50f, tilt = 0.75f, lean = 0.30f, turn = 0.75f, scale = 0.85f;
+  if (kind == "knife") { right = 0.26f; down = 0.28f; ahead = 0.42f; tilt = 1.0f; lean = 0.25f; scale = 1; }
+  else if (kind == "sword") { down = 0.36f; ahead = 0.45f; tilt = 0.95f; lean = 0.35f; turn = 1.1f; }
+  else if (kind == "spear") { right = 0.26f; down = 0.28f; ahead = -0.1f; tilt = 1.32f; lean = 0.1f; turn = 0; }
+  else if (kind == "shovel") { right = 0.3f; down = 0.18f; ahead = 0.40f; tilt = -0.5f; lean = 0.15f; turn = 0.3f; }
+  else if (model == "arrow") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 1.3f; lean = 0.1f; turn = 0; scale = 1; }
+  else if (model == "stone" || model == "item") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 0.2f; lean = 0; scale = 1; }
+  Vector3 y = v3n(v3a(v3a(v3s(u, std::cos(tilt)), v3s(f, std::sin(tilt))), v3s(r, -lean)));
+  Vector3 x = v3n(v3a(f, v3s(y, -v3d(f, y))));
+  if (kind == "shovel") x = v3s(x, -1);  // the blade below the hand faces forward
+  x = v3a(v3s(x, std::cos(turn)), v3s(v3x(y, x), std::sin(turn)));
+  const Vector3 z = v3x(x, y);
+  fr.origin = place(right, down + sway, ahead);
+  if (kind == "spear") {
+    fr.origin = v3a(fr.origin, v3s(f, 0.45f * k));  // a thrust
+  } else if (k > 0) {
+    // A chop: the head comes forward and down.
+    const float th = 1.1f * k;
+    const Vector3 y2 = v3a(v3s(y, std::cos(th)), v3s(x, std::sin(th)));
+    x = v3a(v3s(x, std::cos(th)), v3s(y, -std::sin(th)));
+    y = y2;
+    fr.origin = v3a(fr.origin, v3a(v3s(f, 0.08f * k), v3s(u, -0.05f * k)));
+  }
+  fr.x = x;
+  fr.y = y;
+  fr.z = z;
+  held3d_.draw(r_, model, fr, head, scale);
 }
 
 void SurvivalGame::draw() {
@@ -1150,6 +1300,13 @@ void SurvivalGame::drawHud() {
       dl->AddLine(ImVec2(c.x - k, c.y), ImVec2(c.x + k, c.y), ch, w);
       dl->AddLine(ImVec2(c.x, c.y - k), ImVec2(c.x, c.y + k), ch, w);
     }
+    // How far a bow or sling is drawn.
+    if (const float df = world_->drawFraction(); df > 0) {
+      const float bw = 70 * s, bh = 6 * s, y0 = c.y + 22 * s;
+      dl->AddRectFilled(ImVec2(c.x - bw / 2 - 1, y0 - 1), ImVec2(c.x + bw / 2 + 1, y0 + bh + 1), IM_COL32(0, 0, 0, 140), 3);
+      dl->AddRectFilled(ImVec2(c.x - bw / 2, y0), ImVec2(c.x - bw / 2 + bw * df, y0 + bh),
+                        df >= 1 ? IM_COL32(120, 230, 120, 240) : IM_COL32(240, 210, 90, 230), 3);
+    }
     if (hitMarker_ > 0 && settings_.showHitMarker) {
       const ImU32 m = IM_COL32(255, 235, 200, int(255 * std::min(1.0f, hitMarker_ / 0.15f)));
       const float i = 6 * s, o = 13 * s;
@@ -1266,6 +1423,13 @@ void SurvivalGame::drawHotbar() {
   const survival::ItemStack& st = pl.inv.slots[std::size_t(pl.hotbar)];
   if (!st.empty() && !buildMode_) {
     std::string n = rules_.item(st.item).name;
+    // A bow or sling says what it has to shoot.
+    if (const survival::WeaponStats ws = rules_.weapon(st.item); ws.ranged) {
+      const int count = ammoCount(ws.ammo);
+      const bool one = count == 1;
+      const char* what = ws.ammo == "arrow" ? (one ? "arrow" : "arrows") : ws.ammo == "shot" ? (one ? "stone" : "stones") : "shots";
+      n += "  (" + std::to_string(count) + " " + what + ")";
+    }
     // Food you've had a lot of lately says so, before you eat it.
     if (rules_.item(st.item).isFood) {
       const float v = world_->variety(st.item);
@@ -1468,6 +1632,7 @@ void SurvivalGame::drawInventory() {
       ImGui::Text("%s x%d", d.name.c_str(), st.count);
       if (!d.description.empty()) ImGui::TextWrapped("%s", d.description.c_str());
       if (d.isTool) ImGui::Text("%s, tier %d: %.0f / %d uses", d.tool.kind.c_str(), d.tool.tier, st.durability, d.tool.durability);
+      if (d.isTool || d.isAmmo) weaponTooltip(st.item);
       if (d.isFood) foodTooltip(st.item);
       if (d.fuelSeconds > 0) ImGui::Text("Burns for %.0f s", d.fuelSeconds);
       ImGui::EndTooltip();
@@ -1676,6 +1841,39 @@ void SurvivalGame::drawLoading() {
   ImGui::End();
 }
 
+int SurvivalGame::ammoCount(const std::string& kind) const {
+  int n = 0;
+  for (const survival::ItemStack& s : world_->player().inv.slots)
+    if (!s.empty() && rules_.item(s.item).isAmmo && rules_.item(s.item).ammo.kind == kind) n += s.count;
+  return n;
+}
+
+void SurvivalGame::weaponTooltip(survival::ItemIndex item) const {
+  const survival::ItemDef& d = rules_.item(item);
+  const ImVec4 dim = ImGui::GetStyle().Colors[ImGuiCol_TextDisabled], good(0.6f, 0.9f, 0.6f, 1);
+  if (d.isAmmo) {
+    ImGui::Text("Damage %.0f %s at full draw", d.ammo.damage, life::damageTypeId(d.ammo.type));
+    if (d.ammo.stagger > 0) ImGui::TextColored(good, "Stuns for up to %.1f s", d.ammo.stagger);
+    ImGui::TextColored(dim, "%.0f%% can be picked up again", d.ammo.recover * 100);
+    return;
+  }
+  if (!d.isTool) return;
+  const survival::WeaponStats w = rules_.weapon(item);
+  if (w.ranged) {
+    const int n = ammoCount(w.ammo);
+    ImGui::Text("Shoots %s (%d in your pack), power x%.2f", w.ammo == "arrow" ? "arrows" : w.ammo == "shot" ? "stones" : w.ammo.c_str(),
+                n, w.power);
+    ImGui::Text("Full draw in %.1f s, %.0f m/s", w.draw, w.launch);
+    ImGui::TextColored(dim, "Hold to draw, let go to shoot");
+    return;
+  }
+  ImGui::Text("Damage %.0f %s, reach %.1f m, a blow every %.2f s", w.damage, life::damageTypeId(w.type), w.reach, w.swing);
+  if (w.sweep > 0) ImGui::TextColored(good, "Sweeps: others in front of you take %.0f%%", w.sweep * 100);
+  if (w.stagger > 0) ImGui::TextColored(good, "Stuns for %.1f s, and spoils an attack", w.stagger);
+  if (w.charge > 1) ImGui::TextColored(good, "Set against a charge: x%.1f", w.charge);
+  if (w.stamina >= 5) ImGui::TextColored(ImVec4(1, 0.7f, 0.5f, 1), "Heavy: %.0f stamina a swing", w.stamina);
+}
+
 void SurvivalGame::foodTooltip(survival::ItemIndex item) const {
   const survival::ItemDef& d = rules_.item(item);
   const survival::FoodInfo& f = d.food;
@@ -1742,7 +1940,12 @@ void SurvivalGame::drawHelp() {
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
            "well fed: you heal and recover faster. Let one run low and it costs you (weak, no energy, no healing, or the "
            "cold bites); an empty one hurts. The same food again and again fills you less each time, so mix it up. "
-           "Stews at a campfire feed every group at once.";
+           "Stews at a campfire feed every group at once.\n\nWeapons: each kind fights its own way. Swords are quick and "
+           "sweep, hitting others in front of you too. Maces and clubs stun: the animal stops, and loses an attack it "
+           "was winding up. Spears reach furthest, and an animal charging at you runs onto the point. War axes hit "
+           "hardest but tire you most. Bows and slings: hold the button to draw, let go to shoot; a full draw flies "
+           "faster and hits harder. Bows shoot arrows, slings throw stones. Walk over a spent arrow to pick it up. "
+           "Hover a weapon in your pack to see how it fights.";
   if (const life::Ecosystem* eco = world_->life()) {
     std::string enemies, neutrals, tame;
     for (const life::SpeciesDef& d : eco->species().defs()) {

@@ -359,6 +359,8 @@ bool pageInterface(Settings& s) {
   ImGui::EndDisabled();
   ch |= ImGui::Checkbox("Hit marker", &s.showHitMarker);
   tip("A cross over the crosshair when a blow lands.");
+  ch |= ImGui::Checkbox("Show what's in your hand", &s.showHeldItem);
+  tip("Your tool or weapon, drawn at the bottom right, with its swing.");
 
   ImGui::SeparatorText("Feedback");
   {
@@ -446,6 +448,7 @@ void resetPage(Settings& s, SettingsPage p) {
       s.crosshairSize = d.crosshairSize;
       s.crosshairColour = d.crosshairColour;
       s.showHitMarker = d.showHitMarker;
+      s.showHeldItem = d.showHeldItem;
       s.hurtFlash = d.hurtFlash;
       s.showFps = d.showFps;
       s.showPosition = d.showPosition;

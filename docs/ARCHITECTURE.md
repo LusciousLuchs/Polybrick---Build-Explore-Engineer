@@ -525,6 +525,28 @@ The design this grows into:
 **Survival** (detail in SURVIVAL_SPEC) sits on sections 9–12: resources, specialised workstations, needs with difficulty
 presets, wildlife, NPCs, agriculture and energy.
 
+**Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
+any value can be overridden per item in `items.json`.
+- Melee kinds, at tier 0 (each tier adds 30% damage): knife, axe, pick, hammer, shovel, spear, club, mace, sword,
+  war axe. Besides damage, reach, swing time and damage type, a kind has traits:
+  - **stagger**: a hit stuns the animal (`Ecosystem::stagger`): it stops, and an attack it was winding up is lost.
+    Bigger animals shake it off sooner (divided by the square root of health / 60). Clubs, maces, hammers.
+  - **sweep**: a share of the damage goes to every other animal (not your own) within reach in a 120° arc. Swords
+    (50%), war axes (35%).
+  - **charge**: a damage multiplier against an animal chasing you at speed. Spears (×1.6).
+  - **stamina** per swing, by weight: 2 for a knife up to 6 for a war axe.
+- Ranged kinds (bow, sling) have `ammo` (a kind: "arrow", "shot"), `draw` (seconds to full), `launch` (m/s at full)
+  and `power`. Ammo items carry `"ammo": {kind, damage, type, stagger, recover}`; stones are sling shot.
+  - Hold to draw (`drawWeapon`), let go to shoot (`loose`). Under a fifth of a draw doesn't shoot. Damage is
+    ammo × power × (0.25 + 0.75 × draw), speed launch × (0.4 + 0.6 × draw). The best ammo in the pack goes first.
+  - `Projectile`s fly under gravity in short steps, checking animals (`Ecosystem::raycast`), the terrain (marched every
+    8 cm) and built parts (`Scene::raycast`). A hit on an animal is a normal hit from the player, doubled on a sleeping
+    one. Where it hits or lands, `recover` decides whether it lies whole: walk within 1.6 m to pick it up. Spent
+    ones last 5 minutes and aren't saved.
+- The client draws what you hold in first person from `art/weapons` (Blender-made, one mesh per colour group, the
+  "head" tinted with the item's colour), with a chop, a thrust, a bow that draws an arrow back, a whirling sling, and
+  a draw meter under the crosshair. Tooltips give each weapon's numbers and traits.
+
 **Nutrition (built, 0.8.0; `survival/Needs`).** Hunger says how full you are; the diet says what you've been eating.
 - Four food groups: protein, starch, produce (fruit and greens) and fat, each 0–100, in `Needs::diet`. Each food's
   `"food"` entry in `items.json` gives what it adds to them (unknown keys are an error). Every group has several

@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PolyBrick VERSION 0.8.0 LANGUAGES CXX)
+project(PolyBrick VERSION 0.9.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -65,6 +65,7 @@ if(WIN32 AND TARGET foundry_imgui)
     src/render/TerrainRenderer.cpp
     src/render/NatureRenderer.cpp
     src/render/CreatureRenderer.cpp
+    src/render/HeldRenderer.cpp
     src/render/HitEffects.cpp
     src/app/SettingsWindow.cpp
     src/app/ControlsInput.cpp

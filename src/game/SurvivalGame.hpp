@@ -19,6 +19,7 @@
 #include "editor/Placer.hpp"
 #include "render/BrickRenderer.hpp"
 #include "render/CreatureRenderer.hpp"
+#include "render/HeldRenderer.hpp"
 #include "render/HitEffects.hpp"
 #include "render/NatureRenderer.hpp"
 #include "render/TerrainRenderer.hpp"
@@ -99,6 +100,10 @@ class SurvivalGame {
   Lighting lighting() const;
   void drawWorld();
   void drawCreatures(foundry::compat::Vector3 cam, foundry::compat::Vector3 fwd);
+  void drawProjectiles();                            // arrows and sling stones, flying or lying
+  void drawHeld();                                   // what's in your hand, in first person, with its swing
+  void weaponTooltip(survival::ItemIndex item) const;
+  int ammoCount(const std::string& kind) const;      // in the pack
   void drawHud();
   void drawHotbar();
   void drawNeeds();
@@ -137,12 +142,14 @@ class SurvivalGame {
   TerrainRenderer terrain_;
   NatureRenderer nature_;
   CreatureRenderer creatures_;
+  HeldRenderer held3d_;
   HitEffects effects_;
 
   // Camera and body
   Walker walk_;          // the body: the same walking as in creative
   PlayerControls pc_;    // the player's bindings
   float hurtFlash_ = 0, hitMarker_ = 0, lifeTime_ = 0;
+  bool drawWarned_ = false;                     // said why a bow can't draw, until the button is let go
   DVec3 hurtFrom_;
 
   // Features near the player, by chunk

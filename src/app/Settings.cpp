@@ -87,6 +87,7 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   f("crosshairSize", out.crosshairSize);
   i("crosshairColour", out.crosshairColour);
   b("showHitMarker", out.showHitMarker);
+  b("showHeldItem", out.showHeldItem);
   f("hurtFlash", out.hurtFlash);
   b("showFps", out.showFps);
   b("showPosition", out.showPosition);
@@ -147,6 +148,7 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("crosshairSize", double(s.crosshairSize));
   kv("crosshairColour", s.crosshairColour);
   kv("showHitMarker", s.showHitMarker);
+  kv("showHeldItem", s.showHeldItem);
   kv("hurtFlash", double(s.hurtFlash));
   kv("showFps", s.showFps);
   kv("showPosition", s.showPosition);
