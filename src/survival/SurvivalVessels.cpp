@@ -470,13 +470,12 @@ bool SurvivalWorld::vesselSolid(DVec3 lo, DVec3 hi, double* top, std::uint32_t* 
   const double reach = len(sub(hi, lo));
   for (const auto& v : vessels_) {
     if (dist(c, v->middle()) > v->radius() + reach) continue;
-    // The box's corners in the vessel's ticks, and what's solid within their bounds.
-    DVec3 mn{1e300, 1e300, 1e300}, mx{-1e300, -1e300, -1e300};
-    for (int k = 0; k < 8; ++k) {
-      const DVec3 t = v->worldToTicks({(k & 1) ? hi.x : lo.x, (k & 2) ? hi.y : lo.y, (k & 4) ? hi.z : lo.z});
-      mn = {std::min(mn.x, t.x), std::min(mn.y, t.y), std::min(mn.z, t.z)};
-      mx = {std::max(mx.x, t.x), std::max(mx.y, t.y), std::max(mx.z, t.z)};
-    }
+    // The same box stood upright in the vessel's own frame, from the middle of its bottom: a body is about as wide
+    // whichever way it faces, and a box turned with the vessel doesn't swell as the vessel heels or turns (one bounding
+    // the world box's corners would, reaching into what's beside you and lifting you onto it).
+    const DVec3 m = v->worldToTicks({(lo.x + hi.x) * 0.5, lo.y, (lo.z + hi.z) * 0.5});
+    const double hx = (hi.x - lo.x) * 0.5 / kTickM, hz = (hi.z - lo.z) * 0.5 / kTickM, h = (hi.y - lo.y) / kTickM;
+    const DVec3 mn{m.x - hx, m.y, m.z - hz}, mx{m.x + hx, m.y + h, m.z + hz};
     const TickBox b{{std::int64_t(std::floor(mn.x)), std::int64_t(std::floor(mn.y)), std::int64_t(std::floor(mn.z))},
                     {std::int64_t(std::ceil(mx.x)), std::int64_t(std::ceil(mx.y)), std::int64_t(std::ceil(mx.z))}};
     std::int64_t t = 0;
@@ -497,6 +496,22 @@ bool SurvivalWorld::vesselSolid(DVec3 lo, DVec3 hi, double* top, std::uint32_t* 
     any = true;
   }
   return any;
+}
+
+std::uint32_t SurvivalWorld::vesselUnder(DVec3 feet, double depthM) const {
+  for (const auto& v : vessels_) {
+    if (dist(feet, v->middle()) > v->radius() + 0.5) continue;
+    const DVec3 t = v->worldToTicks(feet);
+    const TickBox b = v->bounds();
+    if (t.y < double(b.min.y) || t.x < b.min.x - 3 || t.x > b.max.x + 3 || t.z < b.min.z - 3 || t.z > b.max.z + 3) continue;
+    const std::int64_t x = std::int64_t(std::floor(t.x)), z = std::int64_t(std::floor(t.z));
+    const std::int64_t y = std::int64_t(std::floor(t.y));
+    const TickBox col{{x - 3, std::max(b.min.y, y - std::int64_t(depthM / kTickM)), z - 3}, {x + 3, y + 2, z + 3}};
+    if (col.min.y < col.max.y && v->scene().solidIn(col)) return v->id;
+    for (const Station& s : stations_)
+      if (s.vessel == v->id && overlaps(stationTicks(s), col)) return v->id;
+  }
+  return 0;
 }
 
 // ---- Moving them on ---------------------------------------------------------------------------------------------------

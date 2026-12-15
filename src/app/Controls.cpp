@@ -129,6 +129,9 @@ std::vector<ActionInfo> makeTable() {
   veh(Act::FreeLook, "vehicle.free_look", "Camera", "Look around", "Hold to look with the mouse without steering.",
       key(k::LeftAlt), true);
   veh(Act::GetOut, "vehicle.get_out", "Camera", "Get out", "", L('E'), false);
+  veh(Act::Sails, "vehicle.sails", "Sailing", "Set / furl the sails", "At a boat's helm: sails up to catch the wind, or furled.",
+      L('T'), false);
+  veh(Act::Anchor, "vehicle.anchor", "Sailing", "Drop / raise the anchor", "At a boat's helm, if it has an anchor.", L('X'), false);
 
   // Orbit camera
   auto orb = [&](Act a, const char* id, const char* name, const char* help, K m, K s, bool held) {

@@ -2499,8 +2499,8 @@ static void testVesselsInWorld() {
   w.steer({1, 1, false});
   ride(4, true);
   double turned = v->heading() - heading;
-  while (turned > M_PI) turned -= 2 * M_PI;
-  while (turned < -M_PI) turned += 2 * M_PI;
+  while (turned > 3.14159265358979) turned -= 2 * 3.14159265358979;
+  while (turned < -3.14159265358979) turned += 2 * 3.14159265358979;
   std::printf("  tiller to starboard for 4 s: turned %.2f rad\n", turned);
   CHECK(turned < -0.3);
   w.leaveHelm();

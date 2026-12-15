@@ -136,6 +136,11 @@ class Vessel {
   void right();
   // The anchor part's line, world metres (where it leaves the boat), if it has one.
   bool hawse(DVec3& out, double* ropeM = nullptr) const;
+  // The tops of its insides, column by column (its own ticks; each box is flat, min.y == max.y): where its parts wall
+  // in a space, whatever stands in it. The renderer keeps the sea's surface out of them.
+  const std::vector<TickBox>& insideTops() const { return lids_; }
+  // Goes up by one each time rebuild() works it out again.
+  std::uint32_t revision() const { return revision_; }
   // How full each of its enclosed spaces is (0..1), for saving; setting it back needs the same hull.
   const std::vector<float>& fill() const { return fill_; }
   void setFill(std::span<const float> f) {
@@ -202,6 +207,8 @@ class Vessel {
   std::vector<HullCell> cells_;
   std::vector<Face> faces_;
   std::vector<float> fill_, fillTarget_;
+  std::vector<TickBox> lids_;
+  std::uint32_t revision_ = 0;
   double totalAir_ = 0;
   // A grid over its bounds, a cell wider each way, for flooding: 0 open water or air, 1 solid, 2 enclosed.
   int nx_ = 0, ny_ = 0, nz_ = 0;

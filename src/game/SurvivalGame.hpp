@@ -63,6 +63,13 @@ class SurvivalGame {
   }
   void setScriptBlock(bool on) { scriptBlock_ = on; }                                  // hold Block
   void setScriptGod(bool on) { scriptGod_ = on; }                                      // can't be hurt
+  // At a vessel's helm in a scripted run: row (-1..1), the tiller (-1..1) and the sails, held the whole run.
+  void setScriptHelm(float row, float rudder, bool sails) {
+    scriptHelm_ = true;
+    scriptRow_ = row;
+    scriptRudder_ = rudder;
+    scriptSails_ = sails;
+  }
   void setPoseOverride(float attack) { creatures_.poseOverride = attack; }              // animals held mid-attack
   void openInventory() { showInventory_ = true; }
   void openStation(std::uint32_t id) { stationWindow_ = id; }
@@ -86,7 +93,7 @@ class SurvivalGame {
   std::string perfReport(const Perf& stretch) const;
 
  private:
-  enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass, Spent };
+  enum class TargetKind { None, Terrain, Part, Station, Feature, Water, Creature, Carcass, Spent, VesselPart };
   struct Target {
     TargetKind kind = TargetKind::None;
     world::CellPos cell;        // terrain
@@ -96,6 +103,8 @@ class SurvivalGame {
     world::Feature feature;
     std::uint32_t creature = 0;
     std::uint32_t spent = 0;    // an arrow, dart or javelin lying where it landed
+    std::uint32_t vessel = 0;   // VesselPart: the vessel; `part` is in its scene, `face` and `local` (ticks) in its lattice
+    DVec3 local;
     double distance = 0;        // metres
     DVec3 point;                // metres
   };
@@ -108,6 +117,7 @@ class SurvivalGame {
   void updateFeatures();
   float natureDistance() const;  // metres: trees and rocks are drawn this far
   void updateLife(float dt);
+  void updateHelm(float dt);       // at a vessel's helm: the keys row, steer and set sails
   void say(std::string s, bool bad = false);
 
   // Physics
@@ -123,6 +133,13 @@ class SurvivalGame {
   DVec3 forward() const;
   Lighting lighting() const;
   void drawWorld();
+  // Vessels: where a vessel's lattice is drawn (its turn, and its origin relative to the renderer's).
+  foundry::compat::Matrix vesselFrame(const survival::Vessel& v) const;
+  void drawVessels();
+  void drawVesselLids();                             // keeps the sea's surface out of their insides; before the water
+  // A workstation from the hand aimed at a vessel's deck: which vessel, and the cell in its lattice.
+  bool vesselStationGhost(std::uint32_t& vessel, world::CellPos& cell) const;
+  std::string helmStatus() const;
   void drawCreatures(foundry::compat::Vector3 cam, foundry::compat::Vector3 fwd);
   void drawProjectiles();                            // arrows and sling stones, flying or lying
   void drawHeld();                                   // what's in your hand, in first person, with its swing
@@ -213,6 +230,7 @@ class SurvivalGame {
   MaterialIndex buildMaterial_ = 0;
   HeldGroup held_;
   PlacementTry ghost_;
+  std::uint32_t ghostVessel_ = 0;     // the ghost is in this vessel's lattice (0: the world's)
   int leadCycle_ = 0;
   int stationRot_ = 0;
 
@@ -247,6 +265,21 @@ class SurvivalGame {
   // Running slowly: a hint about the quality setting, once.
   float slowTime_ = 0, slowWatch_ = 0;
   bool slowHinted_ = false;
+
+  // Vessels
+  std::uint32_t aboard_ = 0;          // the vessel you stand on (or in), carried along with it
+  bool scriptHelm_ = false, scriptSails_ = false;
+  float scriptRow_ = 0, scriptRudder_ = 0;
+  float helmRudder_ = 0;              // the tiller, easing towards where the keys put it
+  float oarPhase_ = 0;                // the oars' stroke, for drawing
+  struct Lid {
+    foundry::compat::Mesh mesh{};
+    std::uint32_t revision = 0;
+    bool has = false;
+  };
+  std::unordered_map<std::uint32_t, Lid> lids_;
+  foundry::compat::Material lidMat_{};
+  bool lidMatReady_ = false;
 };
 
 }  // namespace pb

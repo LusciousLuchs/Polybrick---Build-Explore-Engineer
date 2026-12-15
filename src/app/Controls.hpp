@@ -64,7 +64,7 @@ enum class Act : std::uint16_t {
   // Vehicle
   Accelerate, Brake, SteerLeft, SteerRight, Handbrake, Boost, GearUp, GearDown, PitchDown, PitchUp, RollLeft,
   RollRight, Rise, Sink, Horn, Lights, Function1, Function2, Function3, Function4, VehicleCamera, LookBehind,
-  FreeLook, GetOut,
+  FreeLook, GetOut, Sails, Anchor,
   // Orbit camera
   OrbitTurn, OrbitSlide, OrbitZoomIn, OrbitZoomOut, OrbitFrame,
   // Editing

@@ -273,6 +273,38 @@ static void testSailing() {
   CHECK(std::hypot(v.vel.x, v.vel.z) < 0.05);
 }
 
+// Left to itself, a boat with its mast a stud off the middle (the nearest it can be on a hull an even number of studs
+// wide) and a crew standing to one side runs before the wind, and a wind on the beam turns it to run before it.
+static void testSailingHandsOff() {
+  for (const DVec3 wind : {DVec3{0, 0, 8}, DVec3{8, 0, 0}}) {
+    Vessel v(g_parts);
+    const Boat b = buildBoat(v, 8, 8, 3);
+    fitOut(v, b, false);
+    CHECK(put(v, "pb:plate_8x8", {0, -4, 0}));  // one plate under the floor: one piece
+    CHECK(put(v, "pb:mast", {50, 4, 60}));
+    CHECK(put(v, "pb:sail", {50 + 5 - 32, 4 + 116 - 74, 60}));
+    v.rebuild();
+    TestEnv env;
+    env.windV = wind;
+    double t = 0;
+    run(v, env, 3, t);
+    const DVec3 start = v.middle();
+    v.helm.sails = true;
+    for (double end = t + 40; t < end; t += 1.0 / 60) {
+      const VesselLoad crew{v.toWorld({1.65, 0.12, 1.2}), 80};
+      v.step(1.0f / 60, t, env, std::span<const VesselLoad>(&crew, 1));
+    }
+    const DVec3 end = v.middle(), d{end.x - start.x, 0, end.z - start.z};
+    const double downwind = (d.x * wind.x + d.z * wind.z) / 8;
+    std::printf("  hands off, wind %.0f %.0f: %.1f m downwind, heading %.2f, %.2f m/s\n", wind.x, wind.z, downwind,
+                v.heading(), v.speed());
+    CHECK(downwind > 40);
+    // Running before it: within about 20 degrees of dead downwind.
+    CHECK(std::cos(v.heading() - std::atan2(wind.x, wind.z)) > 0.94);
+    CHECK(!v.capsized());
+  }
+}
+
 static void testAnchor() {
   for (bool anchored : {false, true}) {
     Vessel v(g_parts);
@@ -387,6 +419,7 @@ int main() {
   testRowing();
   testSteering();
   testSailing();
+  testSailingHandsOff();
   testAnchor();
   testGrounding();
   testHeelAndRight();

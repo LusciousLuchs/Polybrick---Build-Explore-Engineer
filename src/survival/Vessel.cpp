@@ -217,9 +217,9 @@ void Vessel::rebuild() {
   ny_ = int(gridMax.y - gridMin_.y);
   nz_ = int(gridMax.z - gridMin_.z);
   const std::size_t n = std::size_t(nx_) * std::size_t(ny_) * std::size_t(nz_);
-  std::vector<float> cover(n, 0.0f);
+  std::vector<float> cover(n, 0.0f), partCover(n, 0.0f);
   std::vector<double> massOf(n, 0.0);
-  auto spread = [&](const TickBox& box, double kg, double perTick) {
+  auto spread = [&](const TickBox& box, double kg, double perTick, bool part) {
     for (std::int64_t cy = floorDiv(box.min.y, kTicksPerPlate); cy * kTicksPerPlate < box.max.y; ++cy)
       for (std::int64_t cz = floorDiv(box.min.z, kTicksPerStud); cz * kTicksPerStud < box.max.z; ++cz)
         for (std::int64_t cx = floorDiv(box.min.x, kTicksPerStud); cx * kTicksPerStud < box.max.x; ++cx) {
@@ -230,6 +230,7 @@ void Vessel::rebuild() {
           const std::size_t i = std::size_t(gridIndex(int(cx - gridMin_.x), int(cy - gridMin_.y), int(cz - gridMin_.z)));
           const double ticks = double(ox * oy * oz);
           cover[i] += float(ticks / double(kCellTicks));
+          if (part) partCover[i] += float(ticks / double(kCellTicks));
           massOf[i] += kg * ticks * perTick;
         }
   };
@@ -243,7 +244,7 @@ void Vessel::rebuild() {
       ticks += double(sz.x * sz.y * sz.z);
     }
     if (ticks <= 0) continue;
-    for (const TickBox& s : d.solids) spread(place(s, p.rot, p.pos), kg, 1.0 / ticks);
+    for (const TickBox& s : d.solids) spread(place(s, p.rot, p.pos), kg, 1.0 / ticks, true);
     stats_.massKg += kg;
     // What it does.
     const PartFunction& f = d.function;
@@ -271,7 +272,7 @@ void Vessel::rebuild() {
     const IVec3 sz = e.box.size();
     const double ticks = double(sz.x * sz.y * sz.z);
     if (ticks <= 0) continue;
-    spread(e.box, e.kg, 1.0 / ticks);
+    spread(e.box, e.kg, 1.0 / ticks, false);
     stats_.massKg += e.kg;
   }
   stats_.oars = int(oars_.size());
@@ -313,6 +314,47 @@ void Vessel::rebuild() {
         if (kind_[g] == 0 && !reached[std::size_t(k * nx_ + i)]) kind_[g] = 2;
       }
   }
+  // The insides as the parts alone wall them in (whatever stands inside), and the top of them in each column: where
+  // the sea's surface mustn't be drawn.
+  lids_.clear();
+  {
+    std::vector<int> top(std::size_t(nx_) * std::size_t(nz_), -1);
+    for (int j = 0; j < ny_; ++j) {
+      std::fill(reached.begin(), reached.end(), 0);
+      stack.clear();
+      auto open = [&](int i, int k) { return partCover[std::size_t(gridIndex(i, j, k))] < 0.5f; };
+      for (int k = 0; k < nz_; ++k)
+        for (int i = 0; i < nx_; ++i)
+          if ((i == 0 || k == 0 || i == nx_ - 1 || k == nz_ - 1) && open(i, k)) {
+            reached[std::size_t(k * nx_ + i)] = 1;
+            stack.push_back(k * nx_ + i);
+          }
+      while (!stack.empty()) {
+        const int c = stack.back();
+        stack.pop_back();
+        const int i = c % nx_, k = c / nx_;
+        const int nb[4][2] = {{i + 1, k}, {i - 1, k}, {i, k + 1}, {i, k - 1}};
+        for (const auto& q : nb) {
+          if (q[0] < 0 || q[1] < 0 || q[0] >= nx_ || q[1] >= nz_) continue;
+          const int qc = q[1] * nx_ + q[0];
+          if (reached[std::size_t(qc)] || !open(q[0], q[1])) continue;
+          reached[std::size_t(qc)] = 1;
+          stack.push_back(qc);
+        }
+      }
+      for (int k = 0; k < nz_; ++k)
+        for (int i = 0; i < nx_; ++i)
+          if (open(i, k) && !reached[std::size_t(k * nx_ + i)]) top[std::size_t(k * nx_ + i)] = j;
+    }
+    for (int k = 0; k < nz_; ++k)
+      for (int i = 0; i < nx_; ++i)
+        if (const int j = top[std::size_t(k * nx_ + i)]; j >= 0) {
+          const std::int64_t y = (gridMin_.y + j + 1) * kTicksPerPlate;
+          lids_.push_back({{(gridMin_.x + i) * kTicksPerStud, y, (gridMin_.z + k) * kTicksPerStud},
+                           {(gridMin_.x + i + 1) * kTicksPerStud, y, (gridMin_.z + k + 1) * kTicksPerStud}});
+        }
+  }
+  ++revision_;
   airOf_.assign(n, -1);
   auto centre = [&](int i, int j, int k) {
     return DVec3{(double(gridMin_.x + i) + 0.5) * kCellWidthM, (double(gridMin_.y + j) + 0.5) * kCellHeightM,
@@ -644,7 +686,13 @@ void Vessel::substep(double h, std::span<const VesselLoad> loads, DVec3 current,
       const DVec3 lee = normalized(sub(d, mul(fwd, cb)));
       const double q = 0.5 * kAirDensity * s.area * speedA * speedA;
       // The extra pull goes into the drive alone: the push sideways, which heels the boat, is as real wind gives.
-      push(p, add(mul(fwd, q * drive * (drive > 0 ? kSailPower : 1.0)), mul(lee, q * side)));
+      // The drive pulls along the line through the middle of its weight, seen from above, at the sail's height: a
+      // mast a stud off the middle (as one has to be on a hull an even number of studs wide), or a boat heeled by
+      // what's aboard, doesn't slew round off the wind. The push sideways works where the sail is, so a sail well
+      // forward lets the bow fall away downwind.
+      const DVec3 along = mul(fwd, dot(sub(p, comW), fwd));
+      push({comW.x + along.x, p.y, comW.z + along.z}, mul(fwd, q * drive * (drive > 0 ? kSailPower : 1.0)));
+      push(p, mul(lee, q * side));
     }
   }
 

@@ -41,6 +41,10 @@ class NatureRenderer {
   // A station; `alpha` < 1 and a tint for placement ghosts.
   void drawStation(BrickRenderer& r, survival::StationIndex def, foundry::compat::Vector3 baseCentre, int rot, bool lit,
                    float alpha = 1, float tint = 0, foundry::compat::Color tintColor = {255, 255, 255, 255});
+  // The same through a frame: `t` puts the station's base centre (turned by its rotation already) where it's drawn.
+  // For workstations aboard a vessel.
+  void drawStationAt(BrickRenderer& r, survival::StationIndex def, foundry::compat::Matrix t, bool lit, float alpha = 1,
+                     float tint = 0, foundry::compat::Color tintColor = {255, 255, 255, 255});
 
   std::size_t batches() const { return batches_.size(); }
 

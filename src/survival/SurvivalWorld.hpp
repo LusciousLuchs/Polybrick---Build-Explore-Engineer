@@ -294,9 +294,13 @@ class SurvivalWorld {
   Result rightVessel(std::uint32_t vessel);          // capsized: set it upright again
   // The nearest vessel part along a ray (world metres); the hit is in the vessel's ticks.
   bool raycastVessel(DVec3 originM, DVec3 dirM, double maxM, std::uint32_t& vessel, RayHit& hit) const;
-  // Is a vessel's hull (or a workstation aboard) in this box (world metres)? `top`: the highest top among what was
-  // hit (world metres), and `vessel` which one.
+  // Is a vessel's hull (or a workstation aboard) in this box (world metres; a body: tested as the same size stood
+  // upright on the vessel's deck, turning and heeling with it)? `top`: the highest top among what was hit (world
+  // metres), and `vessel` which one.
   bool vesselSolid(DVec3 lo, DVec3 hi, double* top = nullptr, std::uint32_t* vesselId = nullptr) const;
+  // The vessel you'd be standing on or in at this point (world metres, your feet): one with something of it under
+  // the point within `depthM`, the point being over its bottom. 0 if none.
+  std::uint32_t vesselUnder(DVec3 feet, double depthM = 2.5) const;
   // The wind now (metres per second, level): the world's prevailing wind, swinging slowly, stronger when the sea is
   // rough, with gusts.
   DVec3 wind() const { return windAt(time_); }

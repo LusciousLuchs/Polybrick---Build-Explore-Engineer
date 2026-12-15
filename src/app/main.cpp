@@ -34,6 +34,7 @@
 //   --controls-search T ... with this in the Controls page's search box
 //   --stand X,Y,Z,YAW,PITCH[,FLY]   creative: stand (or fly, FLY=1) here, looking this way (degrees)
 //   --update-self-test  check for an update and download it (without installing), print what happened, and quit
+//   --boat MODE         (survival) a launched boat on open water nearby: deck, swim, helm (sails set), row, sail or turn
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
@@ -141,6 +142,92 @@ void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary
       if (resting) c->mode = pb::life::Mode::Rest;
     }
   }
+}
+
+// Scripted runs (--boat deck|swim|helm|row|sail|turn): a wooden boat on open water near the start, launched, with
+// oars, a mast and sail, an anchor and a workbench aboard. You stand on its deck (deck), swim beside it (swim), or are
+// at its helm: still (helm), rowing (row), under sail (sail), or rowing hard to starboard (turn).
+bool launchTestBoat(pb::SurvivalGame& g, const pb::PartLibrary& lib, const pb::survival::Rules& rules, const std::string& mode) {
+  using namespace pb;
+  survival::SurvivalWorld& w = g.world();
+  const world::Terrain& t = w.terrain();
+  auto deep = [&](std::int64_t x, std::int64_t z) { return t.column(x, z).height <= -10 && t.openWater(x, -1, z); };
+  const std::int64_t sx = std::int64_t(std::floor(w.player().pos.x / world::kCellM)), sz = std::int64_t(std::floor(w.player().pos.z / world::kCellM));
+  std::int64_t bx = 0, bz = 0;
+  bool found = false;
+  for (int r = 0; r < 600 && !found; ++r)
+    for (std::int64_t i = -r; i <= r && !found; ++i)
+      for (std::int64_t k = -r; k <= r && !found; ++k) {
+        if (std::max(std::llabs(i), std::llabs(k)) != r) continue;
+        const std::int64_t x = sx + i * 16, z = sz + k * 16;
+        if (!deep(x, z)) continue;
+        bool all = true;
+        for (std::int64_t dx = -30; dx <= 30 && all; dx += 6)
+          for (std::int64_t dz = -30; dz <= 30 && all; dz += 6) all = deep(x + dx, z + dz);
+        if (all) bx = x, bz = z, found = true;
+      }
+  if (!found) {
+    std::printf("boat: no open water near the start\n");
+    return false;
+  }
+  const MaterialIndex wood = lib.findMaterial("pb:wood");
+  auto put = [&](const char* id, IVec3 pos, Orientation rot = {}) {
+    PartInstance p;
+    p.id = w.scene().allocateId();
+    p.def = lib.findPart(id);
+    p.pos = pos;
+    p.rot = rot;
+    p.material = wood;
+    PlacementOptions opt;
+    opt.requireConnection = false;
+    std::string why;
+    if (!w.scene().addPart(p, opt, &why)) std::printf("boat: can't put %s: %s\n", id, why.c_str());
+    return p.id;
+  };
+  const IVec3 B{bx * 10, 0, bz * 10};
+  const int bw = 8, bl = 8, bricks = 3;
+  const std::int64_t top = 4 + bricks * 12;
+  put("pb:plate_8x8", B);
+  for (int b = 0; b < bricks; ++b)
+    for (int x = 0; x < bw; ++x)
+      for (int z = 0; z < bl; ++z)
+        if (x == 0 || z == 0 || x == bw - 1 || z == bl - 1) put("pb:brick_1x1", {B.x + x * 10, 4 + b * 12, B.z + z * 10});
+  const PartId rudder = put("pb:rudder", {B.x + 50, top - 30, B.z - 20});
+  put("pb:oar", {B.x + 50, top - 27, B.z + 40});
+  put("pb:oar", {B.x + 30, top - 27, B.z + 50}, Orientation::yaw(2));
+  put("pb:anchor", {B.x + 70, top - 20, B.z + 20});
+  put("pb:mast", {B.x + 50, 4, B.z + 60});
+  put("pb:sail", {B.x + 50 + 5 - 32, 4 + 116 - 74, B.z + 60});
+  w.scene().takeEvents();
+  std::uint32_t vid = 0;
+  w.player().pos = {(B.x + 55) * kTickM, 4 * kTickM, (B.z + 25) * kTickM};
+  const survival::Result r = w.launch(rudder, &vid);
+  std::printf("boat: %s\n", r.message.c_str());
+  if (!r.ok) return false;
+  // A workbench on the floor, forward.
+  const survival::ItemIndex bench = rules.findItem("pb:workbench");
+  w.player().inv.add(bench, 1);
+  for (int k = 0; k < survival::Inventory::kSlots; ++k)
+    if (w.player().inv.slots[std::size_t(k)].item == bench) {
+      const survival::Vessel* v = w.vessel(vid);
+      const IVec3 o{std::int64_t(std::lround(v->pos.x / kTickM)), std::int64_t(std::lround(v->pos.y / kTickM)), std::int64_t(std::lround(v->pos.z / kTickM))};
+      const survival::Result s = w.placeStationOn(vid, k, {(B.x + 10 - o.x) / 10, (4 - o.y) / 4, (B.z + 20 - o.z) / 10}, 1);
+      if (!s.ok) std::printf("boat: workbench: %s\n", s.message.c_str());
+      break;
+    }
+  if (mode == "swim") {
+    // In the sea beside it, a few metres off its starboard side, looking back at it.
+    const survival::Vessel* v = w.vessel(vid);
+    const DVec3 m = v->middle();
+    w.player().pos = {m.x + 6.0, -0.6, m.z - 2.0};
+    return true;
+  }
+  if (mode != "deck") {
+    const survival::Result h = w.takeHelm(vid);
+    if (!h.ok) std::printf("boat: helm: %s\n", h.message.c_str());
+    g.setScriptHelm(mode == "row" || mode == "turn" ? 1.0f : 0.0f, mode == "turn" ? 1.0f : 0.0f, mode == "sail" || mode == "helm");
+  }
+  return true;
 }
 
 void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, const pb::PartLibrary& lib) {
@@ -296,6 +383,7 @@ int main(int argc, char** argv) {
   bool hasAt = false;
   double atXZ[2] = {0, 0};  // metres: doubles, so a spot thousands of km out is exact
   std::string settingsPage, controlsSearch;
+  std::string boatMode;
   unsigned long long seed = 0;
   for (int i = 1; i < argc; ++i) {
     auto next = [&]() -> const char* { return i + 1 < argc ? argv[++i] : ""; };
@@ -320,6 +408,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%lf,%lf", &atXZ[0], &atXZ[1]) == 2;
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--boat")) boatMode = next();
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
     else if (!std::strcmp(argv[i], "--slot")) slot = std::atoi(next()) - 1;
     else if (!std::strcmp(argv[i], "--hand")) handItem = next();
@@ -572,6 +661,7 @@ int main(int argc, char** argv) {
           break;
         }
     }
+    if (!boatMode.empty()) launchTestBoat(*game, lib, rules, boatMode);
     if (hasDiet) game->world().player().needs.diet = {diet[0], diet[1], diet[2], diet[3]};
     for (const auto& [id, n] : eaten)
       for (int k = 0; k < n; ++k) {
@@ -733,6 +823,14 @@ int main(int argc, char** argv) {
       std::printf("player at %.2f %.2f %.2f\n", pl.pos.x, pl.pos.y, pl.pos.z);
       for (const pb::survival::ItemStack& st : pl.inv.slots)
         if (!st.empty()) std::printf("  %s x%d\n", rules.item(st.item).id.c_str(), st.count);
+    }
+    for (const auto& v : game->world().vessels()) {
+      const pb::DVec3 m = v->middle(), p = game->world().player().pos;
+      const pb::DVec3 l = v->toLocal(p);
+      std::printf("vessel %u at %.2f %.2f %.2f, %.2f m/s, heading %.2f, %s%s; you at %.2f %.2f %.2f (%.0f %.0f %.0f ticks aboard)%s\n",
+                  v->id, m.x, m.y, m.z, v->speed(), v->heading(), v->capsized() ? "capsized" : "upright",
+                  v->aground() ? ", aground" : "", p.x, p.y, p.z, l.x / pb::kTickM, l.y / pb::kTickM, l.z / pb::kTickM,
+                  game->world().helm() == v->id ? ", at the helm" : "");
     }
     game->shutdown();
     game.reset();

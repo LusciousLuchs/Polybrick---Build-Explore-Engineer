@@ -151,6 +151,9 @@ void SurvivalGame::shutdown() {
   sky_.shutdown();
   stars_ = nullptr;
   effects_.clear();
+  for (auto& [id, lid] : lids_)
+    if (lid.has) UnloadMesh(lid.mesh);
+  lids_.clear();
   if (IsCursorHidden()) EnableCursor();
 }
 
@@ -210,7 +213,8 @@ Camera3D SurvivalGame::camera() const {
 
 // ---- Physics -----------------------------------------------------------------------------------------------------------
 
-bool SurvivalGame::inWater(DVec3 p) const { return world_->waterAt(p); }
+// Inside a vessel's hull the sea doesn't reach you, though you're below its level.
+bool SurvivalGame::inWater(DVec3 p) const { return world_->waterAt(p) && !world_->vesselUnder(p, 3.0); }
 
 bool SurvivalGame::solidBox(DVec3 lo, DVec3 hi, double* topOut) const {
   bool hit = false;
@@ -238,6 +242,7 @@ bool SurvivalGame::solidBox(DVec3 lo, DVec3 hi, double* topOut) const {
     if (overlaps(b, box)) note(b.max.y * kTickM);
   }
   for (const survival::Station& s : world_->stations()) {
+    if (s.vessel) continue;  // aboard a vessel: with its hull, below
     CellPos slo, shi;
     world_->stationBox(s.def, s.cell, s.rot, slo, shi);
     const TickBox b{{slo.x * kTicksPerStud, slo.y * kTicksPerPlate, slo.z * kTicksPerStud},
@@ -259,6 +264,9 @@ bool SurvivalGame::solidBox(DVec3 lo, DVec3 hi, double* topOut) const {
           note(f.y + h);
       }
     }
+  // Vessels' hulls and what stands on their decks.
+  double vt = 0;
+  if (world_->vesselSolid(lo, hi, &vt)) note(vt);
   if (topOut) *topOut = top;
   return hit;
 }
@@ -272,6 +280,7 @@ void SurvivalGame::updateLook(float) {
 void SurvivalGame::updateMovement(float dt) {
   survival::Player& pl = world_->player();
   DVec3& p = pl.pos;
+  if (world_->helm()) return updateHelm(dt);
   const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !bindingInProgress();
   if (buildMode_) pc_.setGroups({ActionGroup::OnFoot, ActionGroup::Building});
   else pc_.setGroups({ActionGroup::OnFoot});
@@ -283,16 +292,19 @@ void SurvivalGame::updateMovement(float dt) {
   walk_.canSprint = pl.needs.stamina > 1 && !pl.blocking;
   walk_.speedScale = world_->speedScale();
   walk_.pos = p;
-  // The water here: the swell lifts and drops a swimmer, and rivers carry them downstream.
+  // The water here: the swell lifts and drops a swimmer, and rivers carry them downstream. Not in a boat.
   {
     const world::WaterPoint w = world::waterPoint(world_->terrain(), p.x, p.z);
-    walk_.waterSurface = w.water ? water_.waves().height(p.x, p.z, world_->time(), w.scale) - 0.03 : std::nan("");
-    walk_.drift = {w.flowX, 0, w.flowZ};
+    const bool afloat = aboard_ != 0;
+    walk_.waterSurface = w.water && !afloat ? water_.waves().height(p.x, p.z, world_->time(), w.scale) - 0.03 : std::nan("");
+    walk_.drift = afloat ? DVec3{} : DVec3{w.flowX, 0, w.flowZ};
   }
   const bool jumped = walk_.step(in, dt, [this](DVec3 lo, DVec3 hi, double* top) { return solidBox(lo, hi, top); },
                                  [this](DVec3 q) { return inWater(q); });
   p = walk_.pos;
   if (jumped) pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 2.0f);
+  // On (or in) a vessel: it carries you along (update()).
+  aboard_ = world_->vesselUnder(p, walk_.grounded ? 0.4 : 2.5);
   // Stay inside the world: a finite one is ringed by ocean anyway; an infinite one has a border 50,000 km out.
   const double lim = world_->gen().halfCells() * kCellM;
   p.x = std::clamp(p.x, -lim, lim);
@@ -391,6 +403,19 @@ void SurvivalGame::updateTarget() {
       target_.kind = TargetKind::Part;
       target_.part = hit.part;
       target_.face = hit.face;
+    }
+  }
+  // Vessels' parts.
+  {
+    std::uint32_t vid = 0;
+    RayHit hit;
+    if (world_->raycastVessel(o, d, best, vid, hit) && hit.t < best) {
+      best = hit.t;
+      target_.kind = TargetKind::VesselPart;
+      target_.vessel = vid;
+      target_.part = hit.part;
+      target_.face = hit.face;
+      target_.local = hit.point;
     }
   }
   // Stations.
@@ -537,7 +562,28 @@ void SurvivalGame::updateActions(float dt) {
         can = Result::yes();
         seconds = 0.4f;
         key = "p" + std::to_string(target_.part);
+        // A rudder on a hull at the water's edge: launch it.
+        if (rules_.parts().part(p->def).function.kind == "rudder") {
+          const Result l = world_->canLaunch(target_.part);
+          if (l.ok) targetHint_ = actionKeys(settings_.controls, Act::Interact) + ": launch the boat";
+          else if (!l.message.empty()) targetHint_ = "To launch: " + lowerFirst(l.message);
+        }
       }
+      break;
+    }
+    case TargetKind::VesselPart: {
+      const survival::Vessel* v = world_->vessel(target_.vessel);
+      const PartInstance* p = v ? v->scene().find(target_.part) : nullptr;
+      if (!p) break;
+      targetText_ = rules_.parts().part(p->def).name + " (" + rules_.parts().material(p->material).name + ")";
+      can = Result::yes();
+      seconds = 0.4f;
+      key = "v" + std::to_string(target_.vessel) + ":" + std::to_string(target_.part);
+      const std::string fn = rules_.parts().part(p->def).function.kind;
+      const std::string e = actionKeys(settings_.controls, Act::Interact);
+      if (v->capsized()) targetHint_ = e + ": heave the boat upright";
+      else if (fn == "rudder") targetHint_ = e + ": take the helm";
+      else if (fn == "anchor") targetHint_ = e + (v->anchored ? ": raise the anchor" : ": drop the anchor");
       break;
     }
     case TargetKind::Station:
@@ -676,6 +722,9 @@ void SurvivalGame::updateActions(float dt) {
         featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
       } else if (target_.kind == TargetKind::Part) {
         r = world_->dismantle(target_.part);
+      } else if (target_.kind == TargetKind::VesselPart) {
+        r = world_->dismantleFrom(target_.vessel, target_.part);
+        if (r.ok && !world_->vessel(target_.vessel)) r.message += ": the boat is gone";
       } else if (target_.kind == TargetKind::Carcass) {
         r = world_->butcher(target_.creature);
       }
@@ -688,14 +737,22 @@ void SurvivalGame::updateActions(float dt) {
     workKey_.clear();
   }
 
-  // Building ghost.
+  // Building ghost: on whatever's nearer along your aim, the world's constructions or a vessel's.
   ghost_ = {};
+  ghostVessel_ = 0;
   if (buildMode_ && !held_.empty() && pl.inv.partCount(buildPart_, buildMaterial_) > 0) {
     RayHit hit;
     const DVec3 o = eye(), d = forward();
-    if (world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.t * kTickM < SurvivalWorld::kReach + 1) {
-      PlacerOptions opt;
-      opt.leadCycle = leadCycle_;
+    PlacerOptions opt;
+    opt.leadCycle = leadCycle_;
+    const double limit = SurvivalWorld::kReach + 1;
+    const bool onWorld = world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.t * kTickM < limit;
+    std::uint32_t vid = 0;
+    RayHit vhit;
+    if (world_->raycastVessel(o, d, onWorld ? hit.t * kTickM : limit, vid, vhit)) {
+      ghostVessel_ = vid;
+      ghost_ = findPlacement(world_->vessel(vid)->scene(), held_, vhit, opt);
+    } else if (onWorld) {
       ghost_ = findPlacement(world_->scene(), held_, hit, opt);
     }
   }
@@ -718,6 +775,29 @@ void SurvivalGame::updateActions(float dt) {
     } else if (target_.kind == TargetKind::Spent) {
       const Result r = world_->pickUp(target_.spent);
       say(r.message, !r.ok);
+    } else if (target_.kind == TargetKind::Part && world_->scene().find(target_.part) &&
+               rules_.parts().part(world_->scene().find(target_.part)->def).function.kind == "rudder") {
+      std::uint32_t vid = 0;
+      const Result r = world_->launch(target_.part, &vid);
+      say(r.ok ? r.message + ". " + actionKeys(settings_.controls, Act::Interact) + " at the rudder to take the helm" : r.message, !r.ok);
+    } else if (target_.kind == TargetKind::VesselPart) {
+      const survival::Vessel* v = world_->vessel(target_.vessel);
+      const PartInstance* p = v ? v->scene().find(target_.part) : nullptr;
+      const std::string fn = p ? rules_.parts().part(p->def).function.kind : std::string();
+      Result r;
+      if (v && v->capsized()) r = world_->rightVessel(target_.vessel);
+      else if (fn == "rudder") {
+        r = world_->takeHelm(target_.vessel);
+        if (r.ok) {
+          const Bindings& b = settings_.controls;
+          r.message += ": " + actionKeys(b, Act::Accelerate) + "/" + actionKeys(b, Act::Brake) + " row, " + actionKeys(b, Act::SteerLeft) +
+                       "/" + actionKeys(b, Act::SteerRight) + " steer, " + actionKeys(b, Act::Sails) + " sails, " +
+                       actionKeys(b, Act::GetOut) + " leave";
+          helmRudder_ = 0;
+          aboard_ = target_.vessel;
+        }
+      } else if (fn == "anchor") r = world_->toggleAnchor(target_.vessel);
+      if (!r.message.empty()) say(r.message, !r.ok);
     } else if (target_.kind == TargetKind::Station) stationWindow_ = target_.station;
     else if (target_.kind == TargetKind::Water || walk_.swimming) {
       const Result r = world_->drinkWater();
@@ -731,7 +811,7 @@ void SurvivalGame::updateActions(float dt) {
       if (ghost_.valid) {
         for (PartInstance p : placedParts(held_, ghost_.offset)) {
           p.material = buildMaterial_;
-          r = world_->placePart(p);
+          r = ghostVessel_ ? world_->placePartOn(ghostVessel_, p) : world_->placePart(p);
         }
         if (r.ok) r.message.clear();
       } else {
@@ -740,7 +820,9 @@ void SurvivalGame::updateActions(float dt) {
       }
     } else if (handDef && handDef->placesStation != survival::kHand) {
       CellPos c;
-      r = stationGhost(c) ? world_->placeStation(pl.hotbar, c, stationRot_) : Result::no("Aim at flat ground");
+      std::uint32_t vid = 0;
+      if (vesselStationGhost(vid, c)) r = world_->placeStationOn(vid, pl.hotbar, c, stationRot_);
+      else r = stationGhost(c) ? world_->placeStation(pl.hotbar, c, stationRot_) : Result::no("Aim at flat ground");
     } else if (handDef && handDef->placesTerrain) {
       if (target_.kind == TargetKind::Terrain) {
         const IVec3 n = dirVec(target_.face);
@@ -835,7 +917,7 @@ void SurvivalGame::update(float dt) {
       loading_ = false;
       const DVec3& p = world_->player().pos;
       // Not inside the ground (a build or a dig may have changed the spot since the last save).
-      if (solidBox({p.x - kHalfW, p.y, p.z - kHalfW}, {p.x + kHalfW, p.y + kHeight, p.z + kHalfW})) {
+      if (!world_->vesselUnder(p) && solidBox({p.x - kHalfW, p.y, p.z - kHalfW}, {p.x + kHalfW, p.y + kHeight, p.z + kHalfW})) {
         const std::int64_t x = std::int64_t(std::floor(p.x / kCellM)), z = std::int64_t(std::floor(p.z / kCellM));
         world_->player().pos.y = world_->terrain().surfaceY(x, z) * kPlateM + 0.05;
       }
@@ -913,9 +995,26 @@ void SurvivalGame::update(float dt) {
   act.working = work_ > 0;
   act.swimming = walk_.swimming;
   act.sneaking = walk_.sneaking;
+  act.aboard = aboard_;
   const bool wasDead = pl.dead;
+  // Where you stand on the vessel you're aboard, so it carries you (and turns you) as it moves.
+  DVec3 rideLocal;
+  double rideHeading = 0;
+  if (const survival::Vessel* v = world_->vessel(aboard_)) {
+    rideLocal = v->toLocal(pl.pos);
+    rideHeading = v->heading();
+  }
   split(perf_.updMoveMs);
   world_->tick(dt, act);
+  if (const survival::Vessel* v = world_->vessel(aboard_)) {
+    DVec3 feet = v->toWorld(rideLocal);
+    if (world_->helm() == aboard_) world_->helmSpot(aboard_, feet);
+    pl.pos = feet;
+    double turn = v->heading() - rideHeading;
+    if (turn > 3.14159265358979) turn -= 2 * 3.14159265358979;
+    if (turn < -3.14159265358979) turn += 2 * 3.14159265358979;
+    walk_.yaw += float(turn);
+  }
   split(perf_.updWorldMs);
   updateLife(dt);
   split(perf_.updLifeMs);
@@ -1091,8 +1190,9 @@ void SurvivalGame::drawWorld() {
     nature_.endFrame();
   }
 
-  // Stations.
+  // Stations (those aboard a vessel are drawn with it).
   for (const survival::Station& s : world_->stations()) {
+    if (s.vessel) continue;
     CellPos lo, hi;
     world_->stationBox(s.def, s.cell, s.rot, lo, hi);
     const Vector3 base = r_.rel({(lo.x + hi.x) * 0.5 * kCellM, lo.y * kPlateM, (lo.z + hi.z) * 0.5 * kCellM});
@@ -1104,6 +1204,7 @@ void SurvivalGame::drawWorld() {
   // Parts.
   const PartId hover = target_.kind == TargetKind::Part ? target_.part : 0;
   r_.drawScene(world_->scene(), {}, {}, hover);
+  drawVessels();
   stage(perf_.partsMs, perf_.partDraws, perf_.partTris);
 
   // Animals, and what hits throw off.
@@ -1132,14 +1233,30 @@ void SurvivalGame::drawWorld() {
   if (buildMode_ && !held_.empty() && ghost_.found) {
     const Color tint = ghost_.valid ? Color{90, 230, 120, 255} : Color{240, 70, 60, 255};
     rlDisableDepthMask();
+    const survival::Vessel* gv = world_->vessel(ghostVessel_);
+    const Matrix gf = gv ? vesselFrame(*gv) : MatrixIdentity();
     for (PartInstance p : placedParts(held_, ghost_.offset)) {
       p.material = buildMaterial_;
-      r_.drawPart(p, 0.6f, 0.35f, tint);
+      r_.drawPart(p, 0.6f, 0.35f, tint, 0, gv ? &gf : nullptr);
     }
     rlEnableDepthMask();
   }
   CellPos sc;
-  if (!buildMode_ && stationGhost(sc)) {
+  std::uint32_t sv = 0;
+  if (!buildMode_ && vesselStationGhost(sv, sc)) {
+    const survival::ItemStack& s = pl.inv.slots[std::size_t(pl.hotbar)];
+    const survival::StationIndex def = rules_.item(s.item).placesStation;
+    CellPos lo, hi;
+    world_->stationBox(def, sc, stationRot_, lo, hi);
+    const bool ok = world_->canPlaceStationOn(sv, pl.hotbar, sc, stationRot_).ok;
+    const Matrix t = MatrixMultiply(MatrixMultiply(MatrixRotateY(float(stationRot_ & 3) * 1.5707963f),
+                                                   MatrixTranslate(float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM),
+                                                                   float((lo.z + hi.z) * 0.5 * kCellM))),
+                                    vesselFrame(*world_->vessel(sv)));
+    rlDisableDepthMask();
+    nature_.drawStationAt(r_, def, t, false, 0.55f, 0.4f, ok ? Color{90, 230, 120, 255} : Color{240, 70, 60, 255});
+    rlEnableDepthMask();
+  } else if (!buildMode_ && stationGhost(sc)) {
     const survival::ItemStack& s = pl.inv.slots[std::size_t(pl.hotbar)];
     const survival::StationIndex def = rules_.item(s.item).placesStation;
     CellPos lo, hi;
@@ -1153,7 +1270,8 @@ void SurvivalGame::drawWorld() {
 
   drawProjectiles();
 
-  // Water last (it's see-through): tropical seas turquoise, cold ones grey-green.
+  // Water last (it's see-through): tropical seas turquoise, cold ones grey-green. Not inside a boat.
+  drawVesselLids();
   {
     const float warm = smooth(4.0f, 24.0f, world_->airTemperature(world_->player().pos));
     water_.draw(r_, L, world_->time(), warm);
@@ -1165,6 +1283,250 @@ void SurvivalGame::drawWorld() {
   perf_.frames += 1;
   perf_.draws += double(r_.drawCalls());
   perf_.triangles += double(r_.triangles());
+}
+
+// ---- Vessels ------------------------------------------------------------------------------------------------------------
+
+Matrix SurvivalGame::vesselFrame(const survival::Vessel& v) const {
+  const DVec3 ex = v.dirToWorld({1, 0, 0}), ey = v.dirToWorld({0, 1, 0}), ez = v.dirToWorld({0, 0, 1});
+  const Vector3 o = r_.rel(v.pos);
+  Matrix m = MatrixIdentity();
+  m.m0 = float(ex.x); m.m1 = float(ex.y); m.m2 = float(ex.z);
+  m.m4 = float(ey.x); m.m5 = float(ey.y); m.m6 = float(ey.z);
+  m.m8 = float(ez.x); m.m9 = float(ez.y); m.m10 = float(ez.z);
+  m.m12 = o.x; m.m13 = o.y; m.m14 = o.z;
+  return m;
+}
+
+namespace {
+
+// A point of a part (its own ticks, maybe fractional) in its lattice, in metres.
+DVec3 partPointM(const PartInstance& p, DVec3 v) {
+  const IVec3 ax = p.rot.apply({1, 0, 0}), ay = p.rot.apply({0, 1, 0}), az = p.rot.apply({0, 0, 1});
+  return {(p.pos.x + ax.x * v.x + ay.x * v.y + az.x * v.z) * kTickM, (p.pos.y + ax.y * v.x + ay.y * v.y + az.y * v.z) * kTickM,
+          (p.pos.z + ax.z * v.x + ay.z * v.y + az.z * v.z) * kTickM};
+}
+
+// Turning by `angle` about a line through `c` along unit `axis` (all in a lattice's metres).
+Matrix turnAbout(DVec3 c, DVec3 axis, float angle) {
+  return MatrixMultiply(MatrixMultiply(MatrixTranslate(float(-c.x), float(-c.y), float(-c.z)),
+                                       MatrixRotate({float(axis.x), float(axis.y), float(axis.z)}, angle)),
+                        MatrixTranslate(float(c.x), float(c.y), float(c.z)));
+}
+
+}  // namespace
+
+void SurvivalGame::drawVessels() {
+  const PartLibrary& lib = rules_.parts();
+  const DVec3 wind = world_->wind();
+  for (const auto& vp : world_->vessels()) {
+    const survival::Vessel& v = *vp;
+    if (!r_.inView(r_.rel(v.middle()), float(v.radius()))) continue;
+    const Matrix frame = vesselFrame(v);
+    const survival::Helm& h = v.helm;
+    // A square sail swings round to the wind: square across when it's astern, braced round as it comes abeam.
+    const DVec3 fw = v.forward();
+    const double wl = std::hypot(wind.x, wind.z);
+    float yard = 0;
+    if (wl > 0.1 && std::hypot(fw.x, fw.z) > 0.1) {
+      const double a = std::atan2(fw.x * wind.z - fw.z * wind.x, fw.x * wind.x + fw.z * wind.z);  // from the heading to downwind
+      yard = float(std::clamp(-a * 0.5, -1.05, 1.05));
+    }
+    const DVec3 up = v.dirToLocal({0, 1, 0});
+    const float stroke = std::sin(oarPhase_);
+    for (int pass = 0; pass < 2; ++pass) {
+      if (pass == 1) rlDisableDepthMask();
+      for (const PartInstance& p : v.scene().parts()) {
+        const bool clear = p.material < lib.materialCount() && lib.material(p.material).opacity < 0.999f;
+        if (clear != (pass == 1)) continue;
+        const PartDef& d = lib.part(p.def);
+        const std::string& fn = d.function.kind;
+        const bool aimed = target_.kind == TargetKind::VesselPart && target_.vessel == v.id && target_.part == p.id;
+        if (fn == "oar" && (h.row != 0 || h.rudder != 0) && world_->helm() == v.id) {
+          // Sweeping fore and aft about the oarlock, the blade lifted on the way back.
+          const DVec3 pivot = partPointM(p, d.function.a), blade = partPointM(p, d.function.b);
+          DVec3 out{blade.x - pivot.x, 0, blade.z - pivot.z};
+          const double ol = std::hypot(out.x, out.z);
+          if (ol > 1e-6) out = {out.x / ol, 0, out.z / ol};
+          const DVec3 lift{-out.z, 0, out.x};
+          const Matrix m = MatrixMultiply(turnAbout(pivot, {0, 1, 0}, 0.45f * stroke),
+                                          turnAbout(pivot, lift, 0.12f * std::max(0.0f, std::cos(oarPhase_))));
+          r_.drawPartMoved(p, m, frame, 0);
+        } else if (fn == "sail" && h.sails) {
+          r_.drawPartMoved(p, turnAbout(partPointM(p, {32 * double(d.bounds.max.x) / 64.0, 0, 5}), up, yard), frame, 1);
+        } else {
+          const int state = fn == "anchor" ? (v.anchored ? 1 : 0) : 0;
+          r_.drawPart(p, 1.0f, aimed ? 0.18f : 0.0f, Color{255, 255, 255, 255}, state, &frame);
+        }
+      }
+      if (pass == 1) rlEnableDepthMask();
+    }
+    // The anchor's line, down to where it lies.
+    DVec3 hw;
+    if (v.anchored && v.hawse(hw)) DrawLine3D(r_.rel(hw), r_.rel(v.anchorAt), Color{70, 60, 45, 255});
+    // Workstations on its deck.
+    for (const survival::Station& s : world_->stations()) {
+      if (s.vessel != v.id) continue;
+      CellPos lo, hi;
+      world_->stationBox(s.def, s.cell, s.rot, lo, hi);
+      const Matrix t = MatrixMultiply(MatrixMultiply(MatrixRotateY(float(s.rot & 3) * 1.5707963f),
+                                                     MatrixTranslate(float((lo.x + hi.x) * 0.5 * kCellM), float(lo.y * kPlateM),
+                                                                     float((lo.z + hi.z) * 0.5 * kCellM))),
+                                      frame);
+      const bool aimed = target_.kind == TargetKind::Station && target_.station == s.id;
+      nature_.drawStationAt(r_, s.def, t, s.lit, 1, aimed ? 0.15f : 0, WHITE);
+    }
+  }
+}
+
+void SurvivalGame::drawVesselLids() {
+  if (!lidMatReady_) {
+    lidMat_ = LoadMaterialDefault();
+    lidMatReady_ = true;
+  }
+  // Drop the lids of vessels that are gone.
+  for (auto it = lids_.begin(); it != lids_.end();) {
+    if (!world_->vessel(it->first)) {
+      if (it->second.has) UnloadMesh(it->second.mesh);
+      it = lids_.erase(it);
+    } else {
+      ++it;
+    }
+  }
+  const DVec3 e = eye();
+  for (const auto& vp : world_->vessels()) {
+    const survival::Vessel& v = *vp;
+    if (v.flooded() > 0.25f || v.insideTops().empty()) continue;  // swamped: the sea is in it
+    if (!r_.inView(r_.rel(v.middle()), float(v.radius()))) continue;
+    Lid& lid = lids_[v.id];
+    if (!lid.has || lid.revision != v.revision()) {
+      if (lid.has) UnloadMesh(lid.mesh);
+      lid = {};
+      // One flat square over each column of its insides, at y = 0 (moved up to the lid's height when drawn).
+      const std::vector<TickBox>& tops = v.insideTops();
+      Mesh m{};
+      m.vertexCount = int(tops.size() * 6);
+      m.triangleCount = int(tops.size() * 2);
+      m.vertices = static_cast<float*>(MemAlloc(unsigned(tops.size() * 18 * sizeof(float))));
+      float* q = m.vertices;
+      for (const TickBox& b : tops) {
+        const float x0 = float(b.min.x * kTickM), x1 = float(b.max.x * kTickM), z0 = float(b.min.z * kTickM), z1 = float(b.max.z * kTickM);
+        const float c[6][3] = {{x0, 0, z0}, {x0, 0, z1}, {x1, 0, z1}, {x0, 0, z0}, {x1, 0, z1}, {x1, 0, z0}};
+        for (const auto& pt : c) {
+          q[0] = pt[0];
+          q[1] = pt[1];
+          q[2] = pt[2];
+          q += 3;
+        }
+      }
+      UploadMesh(&m, false);
+      lid.mesh = m;
+      lid.has = true;
+      lid.revision = v.revision();
+    }
+    // At the lowest top of its insides, or just under your eye if you're down in it: everything below is the boat's.
+    std::int64_t lowTop = v.insideTops().front().min.y;
+    for (const TickBox& b : v.insideTops()) lowTop = std::min(lowTop, b.min.y);
+    double y = double(lowTop) * kTickM;
+    y = std::min(y, v.toLocal(e).y - 0.04);
+    const Matrix t = MatrixMultiply(MatrixTranslate(0, float(y), 0), vesselFrame(v));
+    // Depth only: multiplying by white leaves the colour as it is.
+    rlDisableBackfaceCulling();
+    BeginBlendMode(BLEND_MULTIPLIED);
+    DrawMesh(lid.mesh, lidMat_, t);
+    EndBlendMode();
+    rlEnableBackfaceCulling();
+  }
+}
+
+bool SurvivalGame::vesselStationGhost(std::uint32_t& vid, CellPos& cell) const {
+  const survival::Player& pl = world_->player();
+  const survival::ItemStack& s = pl.inv.slots[std::size_t(pl.hotbar)];
+  if (s.empty() || rules_.item(s.item).placesStation == survival::kHand) return false;
+  if (target_.kind != TargetKind::VesselPart || target_.face != Dir::PosY) return false;
+  CellPos lo, hi;
+  world_->stationBox(rules_.item(s.item).placesStation, {0, 0, 0}, stationRot_, lo, hi);
+  // Centre the footprint on the aimed cell, standing on the deck's top.
+  const std::int64_t x = floorDiv(std::int64_t(std::floor(target_.local.x)), kTicksPerStud);
+  const std::int64_t z = floorDiv(std::int64_t(std::floor(target_.local.z)), kTicksPerStud);
+  const std::int64_t y = floorDiv(std::int64_t(std::lround(target_.local.y)), kTicksPerPlate);
+  cell = {x - hi.x / 2, y, z - hi.z / 2};
+  vid = target_.vessel;
+  return true;
+}
+
+std::string SurvivalGame::helmStatus() const {
+  const survival::Vessel* v = world_->vessel(world_->helm());
+  if (!v) return {};
+  char buf[256];
+  // The wind as the helmsman feels it: from ahead, abeam or astern, and which side.
+  const DVec3 w = world_->wind(), f = v->forward();
+  const double ws = std::hypot(w.x, w.z);
+  const double a = std::atan2(f.x * w.z - f.z * w.x, f.x * w.x + f.z * w.z);  // heading to downwind, + to port
+  const double from = std::fabs(a) * 180 / 3.14159265358979;                              // 0: from astern, 180: from ahead
+  const char* where = from < 35 ? "astern" : from < 75 ? "on the quarter" : from < 115 ? "abeam" : from < 150 ? "on the bow" : "ahead";
+  const char* side = from < 35 || from >= 150 ? "" : a > 0 ? " (starboard)" : " (port)";
+  std::snprintf(buf, sizeof buf, "%.1f m/s    wind %.0f m/s %s%s    sails %s%s%s", v->speed(), ws, where, side,
+                v->helm.sails ? "set" : "furled", v->anchored ? "    anchored" : "",
+                v->flooded() > 0.05f ? "    taking water" : "");
+  return buf;
+}
+
+void SurvivalGame::updateHelm(float dt) {
+  survival::Player& pl = world_->player();
+  const std::uint32_t id = world_->helm();
+  survival::Vessel* v = world_->vessel(id);
+  if (!v) return;
+  const bool input = !noInput_ && !paused_ && !showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !bindingInProgress() &&
+                     !pl.dead;
+  pc_.setGroups({ActionGroup::Vehicle});
+  survival::Helm h = v->helm;
+  float want = 0;
+  h.row = 0;
+  if (scriptHelm_) {
+    h.row = scriptRow_;
+    want = scriptRudder_;
+    h.sails = scriptSails_;
+  }
+  if (input) {
+    h.row = float(int(pc_.down(Act::Accelerate)) - int(pc_.down(Act::Brake)));
+    want = float(int(pc_.down(Act::SteerRight)) - int(pc_.down(Act::SteerLeft)));
+    if (pc_.pressed(Act::Sails)) {
+      if (v->stats().sails == 0) say("It has no sails: make a mast and a sail, and set them on its deck", true);
+      else {
+        h.sails = !h.sails;
+        say(h.sails ? "Sails set" : "Sails furled");
+      }
+    }
+    if (pc_.pressed(Act::Anchor)) {
+      const Result r = world_->toggleAnchor(id);
+      say(r.message, !r.ok);
+    }
+  }
+  // Rowing tires you; worn out, you pull feebly.
+  if (h.row != 0 && v->stats().oars > 0) {
+    pl.needs.stamina = std::max(0.0f, pl.needs.stamina - 3.0f * dt);
+    if (pl.needs.stamina < 1) h.row *= 0.4f;
+  }
+  helmRudder_ += std::clamp(want - helmRudder_, -2.5f * dt, 2.5f * dt);
+  h.rudder = helmRudder_;
+  world_->steer(h);
+  if (h.row != 0 || h.rudder != 0) oarPhase_ += dt * 2.4f * (h.row < 0 ? -1.0f : 1.0f);
+  // You stand at the helm, looking where you like.
+  DVec3 feet;
+  if (world_->helmSpot(id, feet)) {
+    pl.pos = feet;
+    walk_.pos = feet;
+  }
+  walk_.vel = {};
+  walk_.grounded = true;
+  walk_.swimming = false;
+  aboard_ = id;
+  if (input && (pc_.pressed(Act::GetOut) || v->capsized())) {
+    world_->leaveHelm();
+    say(v->capsized() ? "Capsized!" : "You leave the helm", v->capsized());
+    helmRudder_ = 0;
+  }
 }
 
 void SurvivalGame::drawCreatures(Vector3 cam, Vector3 /*fwd*/) {
@@ -1545,6 +1907,16 @@ void SurvivalGame::drawHud() {
     dl->AddRectFilled(ImVec2(c.x - sz.x / 2 - 6, y - 3), ImVec2(c.x + sz.x / 2 + 6, y + sz.y + 3), IM_COL32(0, 0, 0, 120), 4);
     dl->AddText(ImVec2(c.x - sz.x / 2, y), colr, t.c_str());
   };
+  if (!showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !paused_ && world_->helm()) {
+    // At the helm: how it's going, and the keys.
+    const Bindings& b = settings_.controls;
+    const std::string keys = actionKeys(b, Act::Accelerate) + "/" + actionKeys(b, Act::Brake) + " row    " +
+                             actionKeys(b, Act::SteerLeft) + "/" + actionKeys(b, Act::SteerRight) + " steer    " +
+                             actionKeys(b, Act::Sails) + " sails    " + actionKeys(b, Act::Anchor) + " anchor    " +
+                             actionKeys(b, Act::GetOut) + " leave the helm";
+    centred(60 * s, helmStatus(), IM_COL32(235, 240, 255, 240));
+    centred(82 * s, keys, IM_COL32(200, 210, 220, 215));
+  }
   if (!showInventory_ && stationWindow_ == 0 && petWindow_ == 0 && !paused_) {
     if (settings_.showAimText) {
       centred(c.y + 24 * s, targetText_, targetColour_);

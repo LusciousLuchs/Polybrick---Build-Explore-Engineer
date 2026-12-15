@@ -294,4 +294,12 @@ void NatureRenderer::drawStation(BrickRenderer& r, survival::StationIndex def, V
   if (lit) drawModels(r, stationsLit_[def], t, 0, alpha, tint, tintColor);
 }
 
+void NatureRenderer::drawStationAt(BrickRenderer& r, survival::StationIndex def, Matrix t, bool lit, float alpha, float tint,
+                                   Color tintColor) {
+  if (!ready_ || def >= stations_.size()) return;
+  if (!r.inView({t.m12, t.m13 + 1, t.m14}, 3)) return;
+  drawModels(r, stations_[def], t, 0, alpha, tint, tintColor);
+  if (lit) drawModels(r, stationsLit_[def], t, 0, alpha, tint, tintColor);
+}
+
 }  // namespace pb
