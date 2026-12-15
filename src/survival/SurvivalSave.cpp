@@ -2,6 +2,7 @@
 //   world.json    settings, time, the player, workstations, harvested features, animals killed (by region)
 //   terrain.json  dug and placed terrain cells
 //   build.pbb     the player's constructions (a blueprint)
+//   vessels/      each vessel's parts, v<id>.pbb (in its own lattice; world.json says where it is)
 // Files are written to a temporary name and renamed, so a crash mid-save leaves the last good save.
 #include <algorithm>
 #include <cmath>
@@ -230,7 +231,9 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   for (const Station& s : stations_) {
     w.newline().beginObject()
         .key("id").value(std::int64_t(s.id))
-        .key("station").value(rules_.station(s.def).id)
+        .key("station").value(rules_.station(s.def).id);
+    if (s.vessel) w.key("vessel").value(std::int64_t(s.vessel));
+    w
         .key("cell").beginArray().value(s.cell.x).value(s.cell.y).value(s.cell.z).endArray()
         .key("rot").value(s.rot)
         .key("fuel").value(double(s.fuel))
@@ -247,6 +250,28 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
     w.endObject();
   }
   w.endArray().key("nextStation").value(std::int64_t(nextStation_));
+
+  w.newline().key("vessels").beginArray();
+  for (const auto& v : vessels_) {
+    w.newline().beginObject().key("id").value(std::int64_t(v->id)).key("pos");
+    writeVec(w, v->pos);
+    w.key("rot").beginArray().value(v->rot.w).value(v->rot.x).value(v->rot.y).value(v->rot.z).endArray().key("vel");
+    writeVec(w, v->vel);
+    w.key("spin");
+    writeVec(w, v->spin);
+    w.key("sails").value(v->helm.sails).key("anchored").value(v->anchored);
+    if (v->anchored) {
+      w.key("anchorAt");
+      writeVec(w, v->anchorAt);
+    }
+    if (!v->fill().empty()) {
+      w.key("fill").beginArray();
+      for (float f : v->fill()) w.value(std::round(double(f) * 1000) / 1000);
+      w.endArray();
+    }
+    w.endObject();
+  }
+  w.endArray().key("nextVessel").value(std::int64_t(nextVessel_));
 
   w.newline().key("harvested").beginArray();
   for (auto& [id, t] : harvested_) w.beginArray().value(std::to_string(id)).value(t).endArray();
@@ -285,6 +310,26 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   Blueprint bp = blueprintFromScene(scene_, {}, meta);
   bp.game = info_.game.empty() ? bp.game : info_.game;
   ok = writeFile(dir + "/build.pbb", writeBlueprint(bp, rules_.parts()), errors) && ok;
+
+  // Each vessel's parts, and none left over from vessels that are gone.
+  const std::string vdir = dir + "/vessels";
+  fs::create_directories(u8path(vdir), ec);
+  std::vector<std::string> keep;
+  for (const auto& v : vessels_) {
+    BlueprintMeta vm;
+    vm.name = info_.name + " vessel " + std::to_string(v->id);
+    vm.description = "A vessel in a survival world";
+    vm.created = info_.created;
+    Blueprint vb = blueprintFromScene(v->scene(), {}, vm);
+    vb.game = bp.game;
+    keep.push_back("v" + std::to_string(v->id) + ".pbb");
+    ok = writeFile(vdir + "/" + keep.back(), writeBlueprint(vb, rules_.parts()), errors) && ok;
+  }
+  for (const auto& e : fs::directory_iterator(u8path(vdir), ec)) {
+    const std::string name = e.path().filename().string();
+    if (name.size() > 5 && name[0] == 'v' && name.ends_with(".pbb") && std::find(keep.begin(), keep.end(), name) == keep.end())
+      fs::remove(e.path(), ec);
+  }
   return ok;
 }
 
@@ -395,6 +440,7 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   for (json::Value s : r.get("stations").items()) {
     Station st;
     st.id = std::uint32_t(s.integer("id", 0));
+    st.vessel = std::uint32_t(s.integer("vessel", 0));
     st.def = rules_.findStation(s.str("station"));
     if (st.def == kHand || st.id == 0) {
       warnings += "unknown workstation " + s.str("station") + " was dropped\n";
@@ -474,6 +520,53 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
     if (!bp.missing.empty()) warnings += std::to_string(bp.missing.size()) + " parts from missing data packs were dropped\n";
     scene_.takeEvents();
   }
+
+  // Vessels: their parts, then where they are and how they lie, then the stations aboard.
+  vessels_.clear();
+  helm_ = aboard_ = 0;
+  nextVessel_ = std::uint32_t(r.integer("nextVessel", 1));
+  for (json::Value e : r.get("vessels").items()) {
+    auto v = std::make_unique<Vessel>(rules_.parts());
+    v->id = std::uint32_t(e.integer("id", 0));
+    if (v->id == 0) continue;
+    nextVessel_ = std::max(nextVessel_, v->id + 1);
+    Blueprint vb;
+    std::string verr;
+    if (!loadBlueprintFile(dir + "/vessels/v" + std::to_string(v->id) + ".pbb", rules_.parts(), vb, verr)) {
+      warnings += "a vessel's parts could not be read: " + verr;
+      continue;
+    }
+    std::sort(vb.parts.begin(), vb.parts.end(), [](auto& a, auto& b) { return a.id < b.id; });
+    PlacementOptions opt;
+    opt.requireConnection = false;
+    PartId maxId = 0;
+    for (const PartInstance& part : vb.parts) {
+      std::string why;
+      if (!v->scene().addPart(part, opt, &why)) warnings += "a vessel's part could not be restored: " + why + "\n";
+      maxId = std::max(maxId, part.id);
+    }
+    v->scene().setNextId(std::max(v->scene().nextId(), maxId + 1));
+    v->scene().takeEvents();
+    v->pos = readVec(e.get("pos"));
+    const json::Value q = e.get("rot");
+    v->rot = quatNormalize({q.at(0).asNumber(1), q.at(1).asNumber(), q.at(2).asNumber(), q.at(3).asNumber()});
+    v->vel = readVec(e.get("vel"));
+    v->spin = readVec(e.get("spin"));
+    v->helm.sails = e.get("sails").asBool(false);
+    v->anchored = e.get("anchored").asBool(false);
+    if (v->anchored) v->anchorAt = readVec(e.get("anchorAt"));
+    std::vector<float> fill;
+    for (json::Value f : e.get("fill").items()) fill.push_back(float(f.asNumber()));
+    refreshVessel(*v);
+    v->setFill(fill);
+    vessels_.push_back(std::move(v));
+  }
+  // Stations aboard a vessel that's gone are dropped.
+  std::erase_if(stations_, [&](const Station& s) {
+    if (!s.vessel || vessel(s.vessel)) return false;
+    warnings += "a workstation aboard a lost vessel was dropped\n";
+    return true;
+  });
   if (!warnings.empty()) errors += warnings;  // not fatal: the world loaded
   return true;
 }

@@ -94,6 +94,7 @@ bool SurvivalWorld::WorldGround::intersects(const TickBox& box) const {
 bool SurvivalWorld::WorldGround::raycast(DVec3 o, DVec3 d, double maxT, double& t, Dir& face) const {
   bool hit = w_.terrain_.raycast(o, d, maxT, t, face);
   for (const Station& s : w_.stations_) {
+    if (s.vessel) continue;  // afloat: not part of the ground
     const TickBox b = w_.stationTicks(s);
     double ts;
     int ax;
@@ -121,6 +122,8 @@ SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& fe
       terrain_(gen_),
       ground_(*this),
       scene_(rules.parts()),
+      waves_(gen_.settings().seed),
+      vesselWorld_(*this),
       habitat_(*this) {
   info_.dayMinutes = std::clamp(info_.dayMinutes, 4.0f, 240.0f);
   info_.seasonDays = clampSeasonDays(info_.seasonDays);
@@ -146,6 +149,9 @@ void SurvivalWorld::startNew() {
   player_.pos = {(x + 0.5) * kCellM, y * kPlateM, (z + 0.5) * kCellM};
   player_.spawn = player_.pos;
   if (life_) life_->clear();
+  vessels_.clear();
+  nextVessel_ = 1;
+  helm_ = aboard_ = 0;
 }
 
 const Station* SurvivalWorld::station(std::uint32_t id) const {
@@ -306,6 +312,8 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
   dt = std::min(dt, 1.0f);
   time_ += dt;
   terrain_.setIceYear(snowYear());  // a new day's ice (closing yesterday's holes)
+  aboard_ = act.aboard;
+  updateVessels(dt);
 
   for (Station& s : stations_) {
     const StationDef& d = rules_.station(s.def);
@@ -326,7 +334,8 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     e.airC = airTemperature(player_.pos);
     e.fireC = fireWarmth(player_.pos);
     e.sprinting = act.sprinting;
-    e.working = act.working || !player_.handQueue.empty();
+    const Vessel* rowing = vessel(helm_);
+    e.working = act.working || !player_.handQueue.empty() || (rowing && rowing->helm.row != 0 && rowing->stats().oars > 0);
     e.swimming = act.swimming;
     e.clothingC = wornWarmth();
     e.load = load();
@@ -719,12 +728,15 @@ TickBox SurvivalWorld::stationTicks(const Station& s) const {
 
 DVec3 SurvivalWorld::stationCenter(const Station& s) const {
   const TickBox b = stationTicks(s);
-  return {(b.min.x + b.max.x) * 0.5 * kTickM, (b.min.y + b.max.y) * 0.5 * kTickM, (b.min.z + b.max.z) * 0.5 * kTickM};
+  const DVec3 c{(b.min.x + b.max.x) * 0.5, (b.min.y + b.max.y) * 0.5, (b.min.z + b.max.z) * 0.5};
+  if (s.vessel)
+    if (const Vessel* v = vessel(s.vessel)) return v->ticksToWorld(c);
+  return {c.x * kTickM, c.y * kTickM, c.z * kTickM};
 }
 
 bool SurvivalWorld::boxHitsStation(const TickBox& t, std::uint32_t except) const {
   for (const Station& s : stations_)
-    if (s.id != except && overlaps(stationTicks(s), t)) return true;
+    if (!s.vessel && s.id != except && overlaps(stationTicks(s), t)) return true;
   return false;
 }
 
@@ -807,13 +819,19 @@ Result SurvivalWorld::pickUpStation(std::uint32_t id) {
   // Parts resting on it would float.
   const TickBox t = stationTicks(*s);
   const TickBox above{{t.min.x, t.max.y, t.min.z}, {t.max.x, t.max.y + 1, t.max.z}};
-  for (const PartInstance& p : scene_.parts())
-    if (overlaps(scene_.worldBounds(p), above)) return Result::no("Something is built on it");
+  Vessel* v = s->vessel ? vessel(s->vessel) : nullptr;
+  if (v) {
+    if (v->scene().solidIn(above)) return Result::no("Something is built on it");
+  } else {
+    for (const PartInstance& p : scene_.parts())
+      if (overlaps(scene_.worldBounds(p), above)) return Result::no("Something is built on it");
+  }
   const StationDef& d = rules_.station(s->def);
   if (player_.inv.room(d.item) < 1) return Result::no("Your pack is full");
   player_.inv.add(d.item, 1);
   // Unburnt fuel is lost: a fire can't be packed up.
   stations_.erase(stations_.begin() + (s - stations_.data()));
+  if (v) refreshVessel(*v);
   return Result::yes("Picked up " + d.name);
 }
 
@@ -874,6 +892,19 @@ bool SurvivalWorld::raycastStation(DVec3 o, DVec3 d, double maxM, std::uint32_t&
   for (const Station& s : stations_) {
     const TickBox b = stationTicks(s);
     double ts;
+    if (s.vessel) {
+      // Aboard: the ray in the vessel's frame (turning keeps lengths, so the distance along it is the same).
+      const Vessel* v = vessel(s.vessel);
+      if (!v) continue;
+      const DVec3 lo = v->toLocal(o), ld = v->dirToLocal(d);
+      if (rayBox(lo, ld, {b.min.x * kTickM, b.min.y * kTickM, b.min.z * kTickM}, {b.max.x * kTickM, b.max.y * kTickM, b.max.z * kTickM}, ts) &&
+          ts <= maxM && (!hit || ts < t)) {
+        hit = true;
+        t = ts;
+        id = s.id;
+      }
+      continue;
+    }
     if (rayBox(o, d, {b.min.x * kTickM, b.min.y * kTickM, b.min.z * kTickM}, {b.max.x * kTickM, b.max.y * kTickM, b.max.z * kTickM}, ts) &&
         ts <= maxM && (!hit || ts < t)) {
       hit = true;
@@ -1119,6 +1150,13 @@ bool SurvivalWorld::underSky(const Station& s) const {
   stationBox(s.def, s.cell, s.rot, lo, hi);
   const std::int64_t x = lo.x + (hi.x - lo.x) / 2, z = lo.z + (hi.z - lo.z) / 2;
   const int scan = int(24.0 / kPlateM);
+  if (s.vessel) {
+    // Aboard: only the vessel's own deck or awning over it (a boat under a bridge is gone again soon).
+    const Vessel* v = vessel(s.vessel);
+    const TickBox above{{x * kTicksPerStud, hi.y * kTicksPerPlate, z * kTicksPerStud},
+                        {(x + 1) * kTicksPerStud, (hi.y + scan) * kTicksPerPlate, (z + 1) * kTicksPerStud}};
+    return !v || !v->scene().solidIn(above);
+  }
   for (int k = 0; k < scan; ++k)
     if (terrain_.solid(x, hi.y + k, z)) return false;
   const TickBox above{{x * kTicksPerStud, hi.y * kTicksPerPlate, z * kTicksPerStud},
@@ -1127,6 +1165,7 @@ bool SurvivalWorld::underSky(const Station& s) const {
 }
 
 float SurvivalWorld::burial(const Station& s) const {
+  if (s.vessel) return 0;  // afloat: never a cellar
   CellPos lo, hi;
   stationBox(s.def, s.cell, s.rot, lo, hi);
   const std::int64_t x = lo.x + (hi.x - lo.x) / 2, z = lo.z + (hi.z - lo.z) / 2;

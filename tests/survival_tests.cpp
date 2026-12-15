@@ -2333,6 +2333,222 @@ static void testContinentWorld(int version) {
               world::biomeName(w.terrain().column(px, pz).biome), w.life()->creatures().size());
 }
 
+// Puts a wooden part straight into the world's constructions (no connection needed), for building a test boat.
+static PartId putWorld(SurvivalWorld& w, const char* id, IVec3 pos, Orientation rot = {}) {
+  PartInstance p;
+  p.id = w.scene().allocateId();
+  p.def = g_parts.findPart(id);
+  p.pos = pos;
+  p.rot = rot;
+  p.material = g_parts.findMaterial("pb:wood");
+  PlacementOptions opt;
+  opt.requireConnection = false;
+  std::string why;
+  if (!w.scene().addPart(p, opt, &why)) {
+    std::printf("  can't put %s: %s\n", id, why.c_str());
+    return 0;
+  }
+  w.scene().takeEvents();
+  return p.id;
+}
+
+static void testVesselsInWorld() {
+  WorldInfo info;
+  info.name = "Harbour";
+  info.gen.seed = 6;  // starts near a shallow sea
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  const world::Terrain& t = w.terrain();
+  // Open water at least 1.2 m deep for 12 m round a spot, the nearest to the start.
+  auto deep = [&](std::int64_t x, std::int64_t z) { return t.column(x, z).height <= -10 && t.openWater(x, -1, z); };
+  const std::int64_t sx = std::int64_t(std::floor(w.player().pos.x / world::kCellM)), sz = std::int64_t(std::floor(w.player().pos.z / world::kCellM));
+  std::int64_t bx = 0, bz = 0;
+  bool found = false;
+  for (int r = 0; r < 400 && !found; ++r)
+    for (std::int64_t i = -r; i <= r && !found; ++i)
+      for (std::int64_t k = -r; k <= r && !found; ++k) {
+        if (std::max(std::llabs(i), std::llabs(k)) != r) continue;
+        const std::int64_t x = sx + i * 24, z = sz + k * 24;
+        if (!deep(x, z)) continue;
+        bool all = true;
+        for (std::int64_t dx = -40; dx <= 40 && all; dx += 5)
+          for (std::int64_t dz = -40; dz <= 40 && all; dz += 5) all = deep(x + dx, z + dz);
+        if (all) bx = x, bz = z, found = true;
+      }
+  CHECK(found);
+  if (!found) return;
+
+  // A boat 6 studs by 8 on one big plate (so everything on it is joined), walls three bricks high, on the sea at the
+  // spot: a rudder astern, an oar each side, an anchor on the port wall.
+  const IVec3 B{bx * 10, 0, bz * 10};
+  const int bw = 6, bl = 8, bricks = 3;
+  const std::int64_t top = 4 + bricks * 12;
+  int parts = putWorld(w, "pb:plate_6x8", B) != 0;
+  for (int b = 0; b < bricks; ++b)
+    for (int x = 0; x < bw; ++x)
+      for (int z = 0; z < bl; ++z)
+        if (x == 0 || z == 0 || x == bw - 1 || z == bl - 1) parts += putWorld(w, "pb:brick_1x1", {B.x + x * 10, 4 + b * 12, B.z + z * 10}) != 0;
+  const PartId rudder = putWorld(w, "pb:rudder", {B.x + (bw / 2) * 10, top - 30, B.z - 20});
+  parts += rudder != 0;
+  parts += putWorld(w, "pb:oar", {B.x + (bw - 1) * 10 - 20, top - 27, B.z + (bl / 2) * 10}) != 0;
+  parts += putWorld(w, "pb:oar", {B.x + 30, top - 27, B.z + (bl / 2) * 10 + 10}, Orientation::yaw(2)) != 0;
+  parts += putWorld(w, "pb:anchor", {B.x + (bw - 1) * 10, top - 20, B.z + 30}) != 0;
+  CHECK(int(w.scene().partCount()) == parts);
+  // You, on its floor, with a workbench and a few bricks to build aboard.
+  Player& pl = w.player();
+  pl.pos = {(B.x + 45) * kTickM, 4 * kTickM, (B.z + 40) * kTickM};
+  pl.inv.add(item("pb:workbench"), 1);
+  const PartIndex brick = g_parts.findPart("pb:brick_1x1");
+  const MaterialIndex wood = g_parts.findMaterial("pb:wood");
+  pl.inv.addPart(brick, wood, 4);
+  // A lone rudder isn't a boat.
+  const PartId lone = putWorld(w, "pb:rudder", {B.x - 200, top - 30, B.z});
+  CHECK(!w.canLaunch(lone).ok);
+  w.scene().removePart(lone);
+  w.scene().takeEvents();
+
+  // Launch: every part goes aboard, none stay behind.
+  const Result can = w.canLaunch(rudder);
+  CHECK(can.ok);
+  if (!can.ok) std::printf("  can't launch: %s\n", can.message.c_str());
+  std::uint32_t vid = 0;
+  const Result launched = w.launch(rudder, &vid);
+  CHECK(launched.ok && vid != 0 && w.vessels().size() == 1);
+  CHECK(w.scene().partCount() == 0);
+  Vessel* v = w.vessel(vid);
+  if (!v) return;
+  CHECK(int(v->scene().partCount()) == parts);
+  CHECK(v->stats().rudders == 1 && v->stats().oars == 2 && v->stats().anchors == 1);
+  const IVec3 o{std::int64_t(std::lround(v->pos.x / kTickM)), std::int64_t(std::lround(v->pos.y / kTickM)), std::int64_t(std::lround(v->pos.z / kTickM))};
+  auto local = [&](IVec3 world) { return IVec3{world.x - o.x, world.y - o.y, world.z - o.z}; };
+  const DVec3 deck{(B.x - o.x + 45) * kTickM, (4 - o.y) * kTickM, (B.z - o.z + 40) * kTickM};  // beside the bench, on the floor
+  Activity act;
+  act.aboard = vid;
+  // You ride along where you stand (the client does this as you walk about).
+  auto ride = [&](float seconds, bool atHelm) {
+    for (float s = 0; s < seconds; s += 0.05f) {
+      DVec3 feet = v->toWorld(deck);
+      if (atHelm) w.helmSpot(vid, feet);
+      pl.pos = feet;
+      w.tick(0.05f, act);
+    }
+  };
+  ride(15, false);
+  const double floor = v->toWorld({(B.x - o.x) * kTickM, -o.y * kTickM, (B.z - o.z) * kTickM}).y;
+  std::printf("  launched %d parts, %.0f kg: floor %.2f m under the sea, flooded %.2f\n", parts, v->stats().massKg, -floor, v->flooded());
+  CHECK(floor < 0.05 && floor > -0.8);
+  CHECK(!v->capsized() && v->flooded() < 0.05f && !v->aground());
+
+  // A workbench on its floor: it rides aboard and weighs the boat down.
+  const double before = v->stats().massKg;
+  const int bench = slotOf(w, item("pb:workbench"));
+  const IVec3 bl0 = local({B.x + 10, 4, B.z + 10});
+  const CellPos benchCell{bl0.x / 10, bl0.y / 4, bl0.z / 10};
+  CHECK(!w.canPlaceStationOn(vid, bench, {benchCell.x, benchCell.y + 6, benchCell.z}, 1).ok);  // in the air
+  CHECK(!w.canPlaceStationOn(vid, bench, benchCell, 0).ok);                                    // into the wall
+  const Result placed = w.placeStationOn(vid, bench, benchCell, 1);
+  CHECK(placed.ok);
+  if (!placed.ok) std::printf("  can't place the workbench: %s\n", placed.message.c_str());
+  CHECK(!w.stations().empty() && w.stations().back().vessel == vid);
+  CHECK(v->stats().massKg > before + 50);
+  const std::uint32_t benchId = w.stations().empty() ? 0 : w.stations().back().id;
+  ride(5, false);
+  if (const Station* st = w.station(benchId)) {
+    const DVec3 c = w.stationCenter(*st);
+    CHECK(std::hypot(c.x - v->middle().x, c.z - v->middle().z) < v->radius());
+    // You can aim at it from on deck.
+    std::uint32_t hitId = 0;
+    double ht = 0;
+    const DVec3 eye{pl.pos.x, pl.pos.y + 1.6, pl.pos.z};
+    const DVec3 d{c.x - eye.x, c.y - eye.y, c.z - eye.z};
+    const double dl = std::hypot(d.x, d.y, d.z);
+    CHECK(w.raycastStation(eye, {d.x / dl, d.y / dl, d.z / dl}, 6, hitId, ht) && hitId == benchId);
+  }
+
+  // Building aboard: a brick on the port wall, and back off again.
+  PartInstance extra;
+  extra.def = brick;
+  extra.material = wood;
+  extra.pos = local({B.x, top, B.z + 50});
+  const Result put = w.placePartOn(vid, extra);
+  CHECK(put.ok);
+  if (!put.ok) std::printf("  can't build aboard: %s\n", put.message.c_str());
+  CHECK(int(v->scene().partCount()) == parts + 1 && pl.inv.partCount(brick, wood) == 3);
+  extra.pos.y += 40;  // floating
+  CHECK(!w.canPlacePartOn(vid, extra).ok);
+  PartId added = 0;
+  for (const PartInstance& p : v->scene().parts()) added = std::max(added, p.id);
+  CHECK(w.dismantleFrom(vid, added).ok && pl.inv.partCount(brick, wood) == 4 && int(v->scene().partCount()) == parts);
+  // What you stand on, seen from the world: the floor is under your feet.
+  double under = 0;
+  const DVec3 feet = v->toWorld(deck);
+  CHECK(w.vesselSolid({feet.x - 0.08, feet.y - 0.1, feet.z - 0.08}, {feet.x + 0.08, feet.y + 0.05, feet.z + 0.08}, &under));
+  CHECK(std::fabs(under - feet.y) < 0.1);
+  CHECK(!w.vesselSolid({feet.x - 0.08, feet.y + 0.3, feet.z - 0.08}, {feet.x + 0.08, feet.y + 1.5, feet.z + 0.08}));
+
+  // The helm: row out, then steer.
+  CHECK(w.takeHelm(vid).ok && w.helm() == vid);
+  const DVec3 start = v->middle(), fwd = v->forward();
+  w.steer({0, 1, false});
+  ride(8, true);
+  const DVec3 end = v->middle();
+  const double ahead = (end.x - start.x) * fwd.x + (end.z - start.z) * fwd.z;
+  std::printf("  rowed %.1f m in 8 s (%.2f m/s now)\n", ahead, v->speed());
+  CHECK(ahead > 5 && v->speed() > 1);
+  const double heading = v->heading();
+  w.steer({1, 1, false});
+  ride(4, true);
+  double turned = v->heading() - heading;
+  while (turned > M_PI) turned -= 2 * M_PI;
+  while (turned < -M_PI) turned += 2 * M_PI;
+  std::printf("  tiller to starboard for 4 s: turned %.2f rad\n", turned);
+  CHECK(turned < -0.3);
+  w.leaveHelm();
+  CHECK(w.helm() == 0 && v->helm.row == 0 && v->helm.rudder == 0);
+
+  // The anchor.
+  const Result down = w.toggleAnchor(vid);
+  CHECK(down.ok && v->anchored);
+  if (!down.ok) std::printf("  anchor: %s\n", down.message.c_str());
+  ride(10, false);
+  DVec3 h;
+  v->hawse(h);
+  CHECK(std::hypot(h.x - v->anchorAt.x, h.z - v->anchorAt.z) < 6);
+
+  // Saved and loaded: the boat where it was, with its parts, its anchor down and the workbench aboard.
+  const std::string dir = "build/test_vessels";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  CHECK(std::filesystem::exists(dir + "/vessels/v" + std::to_string(vid) + ".pbb"));
+  WorldInfo info2;
+  CHECK(SurvivalWorld::readInfo(dir, info2, nullptr, errors));
+  SurvivalWorld w2(g_rules, g_features, info2);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("load: %s\n", errors.c_str());
+  const Vessel* v2 = w2.vessel(vid);
+  CHECK(v2 && w2.vessels().size() == 1);
+  if (v2) {
+    CHECK(v2->scene().partCount() == v->scene().partCount() && v2->anchored);
+    CHECK(std::hypot(v2->pos.x - v->pos.x, v2->pos.y - v->pos.y, v2->pos.z - v->pos.z) < 1e-6);
+    CHECK(std::fabs(v2->stats().massKg - v->stats().massKg) < 1e-6);
+  }
+  const Station* st2 = w2.station(benchId);
+  CHECK(st2 && st2->vessel == vid);
+  // A vessel taken apart to the last part is gone, its file with it at the next save.
+  const Result picked = w.pickUpStation(benchId);
+  CHECK(picked.ok);
+  if (!picked.ok) std::printf("  can't pick up the bench: %s\n", picked.message.c_str());
+  for (const PartInstance& p : std::vector<PartInstance>(v->scene().parts())) {
+    pl.pos = v->ticksToWorld({double(p.pos.x), double(p.pos.y), double(p.pos.z)});
+    w.dismantleFrom(vid, p.id);
+  }
+  CHECK(w.vessels().empty() && w.vessel(vid) == nullptr);
+  errors.clear();
+  CHECK(w.save(dir, errors));
+  CHECK(!std::filesystem::exists(dir + "/vessels/v" + std::to_string(vid) + ".pbb"));
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -2360,6 +2576,7 @@ int main() {
   testSeasons();
   testSpoilage();
   testIceAndPreserving();
+  testVesselsInWorld();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

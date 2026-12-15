@@ -46,7 +46,8 @@ target_link_libraries(pb_life PUBLIC pb_world)
 
 # pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
 add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp src/survival/Sky.cpp src/survival/Spoilage.cpp
-  src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp src/survival/Vessel.cpp)
+  src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp src/survival/Vessel.cpp
+  src/survival/SurvivalVessels.cpp)
 target_link_libraries(pb_survival PUBLIC pb_world pb_life)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.

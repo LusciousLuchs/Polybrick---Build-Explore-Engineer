@@ -136,6 +136,11 @@ class Vessel {
   void right();
   // The anchor part's line, world metres (where it leaves the boat), if it has one.
   bool hawse(DVec3& out, double* ropeM = nullptr) const;
+  // How full each of its enclosed spaces is (0..1), for saving; setting it back needs the same hull.
+  const std::vector<float>& fill() const { return fill_; }
+  void setFill(std::span<const float> f) {
+    if (f.size() == fill_.size()) fill_.assign(f.begin(), f.end());
+  }
 
  private:
   struct HullCell {

@@ -20,7 +20,9 @@
 #include "survival/Rules.hpp"
 #include "survival/Sky.hpp"
 #include "survival/Spoilage.hpp"
+#include "survival/Vessel.hpp"
 #include "world/Terrain.hpp"
+#include "world/Waves.hpp"
 
 namespace pb::survival {
 
@@ -64,6 +66,7 @@ struct Tray {
 struct Station {
   std::uint32_t id = 0;
   StationIndex def = 0;
+  std::uint32_t vessel = 0;       // aboard this vessel (cell is then in its lattice's cells), or 0
   world::CellPos cell;            // the footprint's lowest corner
   int rot = 0;                    // quarter turns
   float fuel = 0;                 // seconds left
@@ -111,6 +114,7 @@ struct Projectile {
 // What the client reports about the player each frame.
 struct Activity {
   bool sprinting = false, working = false, swimming = false, sneaking = false;
+  std::uint32_t aboard = 0;       // the vessel the player is standing on, if any
 };
 
 class SurvivalWorld {
@@ -259,6 +263,46 @@ class SurvivalWorld {
   Result placePart(PartInstance p);                    // takes the part from the bin; p.id is assigned
   Result dismantle(PartId id);
 
+  // ---- Vessels (survival/Vessel.hpp) ----
+  // A hull built from bricks becomes a vessel when you use its rudder: everything joined to the rudder, and the
+  // workstations standing on it, float off together. It must reach the water. Its parts then sit in a lattice of its
+  // own, so you build on it (and pick bits off it) as anywhere else.
+  static constexpr int kMaxVesselParts = 6000;
+  static constexpr double kMaxVesselM = 80;           // metres across, at most
+  static constexpr double kVesselActiveM = 320;       // vessels further than this from you wait where they are
+  static constexpr double kCrewKg = 80;               // you, pressing on a deck
+  const std::vector<std::unique_ptr<Vessel>>& vessels() const { return vessels_; }
+  Vessel* vessel(std::uint32_t id);
+  const Vessel* vessel(std::uint32_t id) const;
+  Result canLaunch(PartId rudder) const;
+  Result launch(PartId rudder, std::uint32_t* vesselId = nullptr);
+  Result canPlacePartOn(std::uint32_t vessel, const PartInstance& p) const;   // p in the vessel's ticks
+  Result placePartOn(std::uint32_t vessel, PartInstance p);
+  Result dismantleFrom(std::uint32_t vessel, PartId id);
+  // A workstation on a vessel's deck (cell in its lattice's cells).
+  Result canPlaceStationOn(std::uint32_t vessel, int slot, world::CellPos cell, int rot) const;
+  Result placeStationOn(std::uint32_t vessel, int slot, world::CellPos cell, int rot);
+  // The helm: take it at a vessel's rudder, then say each frame what you ask of it; leaving centres the tiller and
+  // stops the oars (set sails stay set).
+  Result takeHelm(std::uint32_t vessel);
+  void leaveHelm();
+  std::uint32_t helm() const { return helm_; }
+  void steer(const Helm& h);
+  // Where the one at the helm stands (world metres, feet), just forward of the rudder.
+  bool helmSpot(std::uint32_t vessel, DVec3& feet) const;
+  Result toggleAnchor(std::uint32_t vessel);
+  Result rightVessel(std::uint32_t vessel);          // capsized: set it upright again
+  // The nearest vessel part along a ray (world metres); the hit is in the vessel's ticks.
+  bool raycastVessel(DVec3 originM, DVec3 dirM, double maxM, std::uint32_t& vessel, RayHit& hit) const;
+  // Is a vessel's hull (or a workstation aboard) in this box (world metres)? `top`: the highest top among what was
+  // hit (world metres), and `vessel` which one.
+  bool vesselSolid(DVec3 lo, DVec3 hi, double* top = nullptr, std::uint32_t* vesselId = nullptr) const;
+  // The wind now (metres per second, level): the world's prevailing wind, swinging slowly, stronger when the sea is
+  // rough, with gusts.
+  DVec3 wind() const { return windAt(time_); }
+  DVec3 windAt(double t) const;
+  const world::Waves& waves() const { return waves_; }
+
   // ---- Wildlife ----
   life::Ecosystem* life() { return life_.get(); }
   const life::Ecosystem* life() const { return life_.get(); }
@@ -355,7 +399,24 @@ class SurvivalWorld {
     mutable std::unordered_map<std::uint64_t, std::vector<world::Feature>> features_;
   };
 
+  class VesselWorld : public VesselEnv {
+   public:
+    explicit VesselWorld(const SurvivalWorld& w) : w_(w) {}
+    void water(double x, double z, float& swell, DVec3& current) const override;
+    double surface(double x, double z, double t, float swell) const override;
+    double ground(double x, double z, double nearY) const override;
+    bool blocked(DVec3 p) const override;
+    DVec3 wind(double t) const override { return w_.windAt(t); }
+
+   private:
+    const SurvivalWorld& w_;
+  };
+
   Station* stationMut(std::uint32_t id);
+  // Stations aboard a vessel count towards its weight: call after they change.
+  void refreshVessel(Vessel& v);
+  bool boxHitsStationOn(std::uint32_t vessel, const TickBox& ticks, std::uint32_t except = 0) const;
+  void updateVessels(float dt);
   bool cellBlocked(world::CellPos c, bool checkPlayer, std::string* why) const;
   bool boxHitsStation(const TickBox& ticks, std::uint32_t except = 0) const;
   TickBox stationTicks(const Station& s) const;
@@ -374,6 +435,12 @@ class SurvivalWorld {
   Player player_;
   std::vector<Station> stations_;
   std::uint32_t nextStation_ = 1;
+  world::Waves waves_;
+  std::vector<std::unique_ptr<Vessel>> vessels_;
+  std::uint32_t nextVessel_ = 1;
+  std::uint32_t helm_ = 0;            // the vessel whose helm you hold
+  std::uint32_t aboard_ = 0;          // the vessel you stand on (from the client)
+  VesselWorld vesselWorld_;
   mutable std::array<world::Feature, 8> foundFeatures_{};  // findFeature's last answers
   mutable std::size_t foundNext_ = 0, foundCount_ = 0;
   std::unordered_map<std::uint64_t, double> harvested_;  // feature id -> time it was harvested
