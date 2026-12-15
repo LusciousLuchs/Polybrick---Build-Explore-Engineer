@@ -1727,7 +1727,7 @@ void SurvivalWorld::updateProjectiles(float dt) {
         }
       }
       RayHit rh;
-      if (scene_.partCount() > 0 && scene_.raycast({p.pos.x / kTickM, p.pos.y / kTickM, p.pos.z / kTickM}, dn, rh) &&
+      if (scene_.partCount() > 0 && scene_.raycast({p.pos.x / kTickM, p.pos.y / kTickM, p.pos.z / kTickM}, dn, rh, {}, best / kTickM) &&
           rh.part != kGround && rh.t * kTickM < best)
         best = rh.t * kTickM;
       std::uint32_t cid = 0;

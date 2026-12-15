@@ -343,8 +343,8 @@ std::vector<Event> Scene::takeEvents() {
   return out;
 }
 
-bool Scene::raycast(DVec3 o, DVec3 d, RayHit& hit, std::span<const PartId> ignore) const {
-  double best = std::numeric_limits<double>::infinity();
+bool Scene::raycast(DVec3 o, DVec3 d, RayHit& hit, std::span<const PartId> ignore, double maxT) const {
+  double best = maxT;
   bool found = false;
   auto test = [&](const TickBox& b, PartId id) {
     double t0 = 0, t1 = best;

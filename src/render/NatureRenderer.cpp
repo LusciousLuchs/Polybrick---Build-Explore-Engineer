@@ -23,17 +23,25 @@ double nowMs() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-bool loadObjArrays(const std::string& path, std::vector<float>& pos, std::vector<float>& nrm) {
+// Positions, normals and, if the file has vertex colours, a shade per vertex (the colour's red, 0..255).
+bool loadObjArrays(const std::string& path, std::vector<float>& pos, std::vector<float>& nrm,
+                   std::vector<std::uint8_t>& shade) {
   foundry::scene::ObjMesh obj;
   std::string err;
   if (!foundry::scene::loadObj(path, obj, err) || obj.positions.empty()) return false;
   pos = std::move(obj.positions);
   nrm = std::move(obj.normals);
   if (nrm.size() != pos.size()) nrm.assign(pos.size(), 0.0f);
+  shade.clear();
+  if (obj.colors.size() == pos.size()) {
+    shade.reserve(pos.size() / 3);
+    for (std::size_t i = 0; i < obj.colors.size(); i += 3)
+      shade.push_back(std::uint8_t(std::lround(std::clamp(obj.colors[i], 0.0f, 1.0f) * 255.0f)));
+  }
   return true;
 }
 
-Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm) {
+Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm, const std::vector<std::uint8_t>& shade) {
   Mesh m{};
   m.vertexCount = int(pos.size() / 3);
   m.triangleCount = m.vertexCount / 3;
@@ -43,6 +51,14 @@ Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm) {
   m.texcoords = static_cast<float*>(MemAlloc(unsigned(m.vertexCount * 2 * sizeof(float))));
   std::memcpy(m.vertices, pos.data(), bytes);
   std::memcpy(m.normals, nrm.data(), bytes);
+  if (!shade.empty()) {  // grey vertex colours: the shader multiplies them by the draw's colour
+    m.colors = static_cast<unsigned char*>(MemAlloc(unsigned(m.vertexCount * 4)));
+    for (int i = 0; i < m.vertexCount; ++i) {
+      const unsigned char g = shade[std::size_t(i)];
+      m.colors[i * 4] = m.colors[i * 4 + 1] = m.colors[i * 4 + 2] = g;
+      m.colors[i * 4 + 3] = 255;
+    }
+  }
   UploadMesh(&m, false);
   return m;
 }
@@ -73,12 +89,13 @@ int NatureRenderer::meshFor(const std::string& rel, const std::string& root, std
       if (at == std::string::npos) continue;
       p.replace(at, std::strlen(dirs[0]), dirs[k]);
     }
-    if (!loadObjArrays(u8string(u8path(root) / u8path(p)), l.pos[k], l.nrm[k])) continue;
-    l.gpu[k] = upload(l.pos[k], l.nrm[k]);
+    if (!loadObjArrays(u8string(u8path(root) / u8path(p)), l.pos[k], l.nrm[k], l.shade[k])) continue;
+    l.gpu[k] = upload(l.pos[k], l.nrm[k], l.shade[k]);
     l.has[k] = true;
     if (k == 0) {  // only the middle and far versions are merged on the CPU
       l.pos[0].clear();
       l.nrm[0].clear();
+      l.shade[0].clear();
     }
   }
   if (!l.has[0] && !l.has[1]) errors += rel + ": can't load\n";
@@ -184,12 +201,18 @@ void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, DV
       if (!look(def, m, f, mc)) continue;
       const std::vector<float>& P = l.pos[k];
       const std::vector<float>& N = l.nrm[k];
+      const std::vector<std::uint8_t>& S = l.shade[k];
       for (std::size_t i = 0; i + 2 < P.size(); i += 3) {
         const Vector3 p = Vector3Transform({P[i], P[i + 1], P[i + 2]}, t);
         const Vector3 n = Vector3Transform({N[i], N[i + 1], N[i + 2]}, rot);
         pos.insert(pos.end(), {p.x, p.y, p.z});
         nrm.insert(nrm.end(), {n.x, n.y, n.z});
-        col.insert(col.end(), {mc.r, mc.g, mc.b, 255});
+        if (S.empty()) {
+          col.insert(col.end(), {mc.r, mc.g, mc.b, 255});
+        } else {
+          const unsigned g = S[i / 3];
+          col.insert(col.end(), {std::uint8_t(mc.r * g / 255), std::uint8_t(mc.g * g / 255), std::uint8_t(mc.b * g / 255), 255});
+        }
       }
     }
   }

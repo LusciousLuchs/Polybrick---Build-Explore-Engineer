@@ -9,6 +9,7 @@
 #pragma once
 
 #include <cstdint>
+#include <limits>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -109,8 +110,11 @@ class Scene {
   // Does any part's solid body overlap `box` (ticks)? `top`, if given, gets the highest top among them.
   bool solidIn(const TickBox& box, std::int64_t* top = nullptr) const;
 
-  // Nearest part face or ground hit along a ray (origin and direction in ticks). Ignores parts in `ignore`.
-  bool raycast(DVec3 origin, DVec3 dir, RayHit& hit, std::span<const PartId> ignore = {}) const;
+  // Nearest part face or ground hit along a ray (origin and direction in ticks), no further than maxT (in the units of
+  // `dir`: ticks for a unit direction). Ignores parts in `ignore`. Give a maxT whenever the ground is big: a ray that
+  // misses a survival world's terrain otherwise walks a long way through it.
+  bool raycast(DVec3 origin, DVec3 dir, RayHit& hit, std::span<const PartId> ignore = {},
+               double maxT = std::numeric_limits<double>::infinity()) const;
 
   // Stable fingerprint of the construction: the same parts and connections give the same hash, whatever order they
   // were added in. The id counter is not included, so undoing everything gets back the starting hash.

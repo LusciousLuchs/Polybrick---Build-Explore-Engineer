@@ -182,6 +182,11 @@ static void testRaycast() {
   CHECK(s.raycast({5, 100, 5}, {0, -1, 0}, h, ignore));
   CHECK(h.part == kGround);
   CHECK(!s.raycast({5, 100, 5}, {0, 1, 0}, h));
+  // A limit: nothing beyond it, part or ground (the brick's top is 88 ticks below, the ground 100).
+  CHECK(s.raycast({5, 100, 5}, {0, -1, 0}, h, {}, 90) && h.part == a);
+  CHECK(!s.raycast({5, 100, 5}, {0, -1, 0}, h, {}, 80));
+  CHECK(s.raycast({50, 100, 5}, {0, -1, 0}, h, {}, 101) && h.part == kGround);
+  CHECK(!s.raycast({50, 100, 5}, {0, -1, 0}, h, {}, 99));
 }
 
 static void testStateHash() {

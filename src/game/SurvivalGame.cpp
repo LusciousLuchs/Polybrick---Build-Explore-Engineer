@@ -397,7 +397,7 @@ void SurvivalGame::updateTarget() {
   // Parts.
   {
     RayHit hit;
-    if (world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.part != kGround &&
+    if (world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit, {}, best / kTickM) && hit.part != kGround &&
         hit.t * kTickM < best) {
       best = hit.t * kTickM;
       target_.kind = TargetKind::Part;
@@ -746,7 +746,7 @@ void SurvivalGame::updateActions(float dt) {
     PlacerOptions opt;
     opt.leadCycle = leadCycle_;
     const double limit = SurvivalWorld::kReach + 1;
-    const bool onWorld = world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit) && hit.t * kTickM < limit;
+    const bool onWorld = world_->scene().raycast({o.x / kTickM, o.y / kTickM, o.z / kTickM}, d, hit, {}, limit / kTickM);
     std::uint32_t vid = 0;
     RayHit vhit;
     if (world_->raycastVessel(o, d, onWorld ? hit.t * kTickM : limit, vid, vhit)) {

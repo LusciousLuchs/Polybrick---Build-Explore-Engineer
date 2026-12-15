@@ -58,11 +58,13 @@ class NatureRenderer {
   // A model's colour on a feature today; false if it isn't there (fallen leaves, berries out of season).
   bool look(const world::FeatureDef& d, const Model& m, const world::Feature& f, foundry::compat::Color& c) const;
   // One colour group's mesh at each level of detail (0 near, 1 middle, 2 far), on the GPU, and the middle and far
-  // versions also on the CPU, for merging.
+  // versions also on the CPU, for merging. shade: a grey per vertex that multiplies the group's colour (foliage is
+  // dark inside and light at the tips); empty when the file has none.
   struct Lods {
     foundry::compat::Mesh gpu[3]{};
     bool has[3] = {false, false, false};
     std::vector<float> pos[3], nrm[3];
+    std::vector<std::uint8_t> shade[3];
   };
   struct Batch {
     int lod = -1;

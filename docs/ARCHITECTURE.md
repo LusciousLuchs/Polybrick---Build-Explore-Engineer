@@ -31,6 +31,7 @@ their release order.
 | Preserving and ice: frozen ponds and sea, ice and snow that melt, iceboxes and ice houses, drying racks, salt pans, salted meat, jerky and pemmican | Built (`world/Climate`, `survival/Spoilage`, section 13) |
 | Boats: built from wood bricks in any shape and launched from a rudder; buoyancy, flooding, oars, sails, rudder, anchor, waves, wind and currents; walking, building and workstations aboard | Built (`survival/Vessel`, `survival/SurvivalVessels`, `art/boat`, section 13) |
 | Sun shadows: the sun (and a bright moon) shades the ground, trees, rocks, animals, boats and builds round you, in survival and the editor; Off, Short or Long | Built (`render/BrickRenderer`, Foundry's shadow map, section 15) |
+| Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -930,6 +931,16 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
   models with merged faces in the middle distance; models coarsened to 2 × 2-stud, 2-brick blocks far away
   (`art/nature`). Middle and far features of a chunk are merged into one mesh with a colour per vertex
   (`polybrick_litvc` shader), built within a 3 ms budget a frame and kept until the chunk changes.
+- **Leaves and grass (0.18.1)** (`art/nature/build_nature.py`, `NatureRenderer`): tree canopies, bushes, grass and
+  reeds are free-form plant pieces rather than cells: three-leaf sprays over a few overlapping clumps (broadleaf,
+  bush), drooping saw-edged boughs in tiers over dark cones (conifer), big drooping leaves in rings (jungle),
+  arching feathered fronds (palm), small sprays on flat pads (acacia), curved blades in clumps (grass, reeds, with
+  cattail heads). They're double-sided, round a dark core that fills the gaps between them. Each vertex carries a
+  grey shade in the OBJ (Foundry's loader reads `v x y z r g b`); the shader multiplies it by the group's colour, and
+  the merged batches multiply it in on the CPU, so one draw per group still gives dark insides and light tips, and
+  autumn colours keep the shading. The middle version has fewer, simpler leaves; the far one is a few lumpy balls,
+  cones or pads the size of the canopy. In seed 7's forest (software rendering) the scene went from 607k to 680k
+  triangles at the same 878 draws. Bare trees show more limbs.
 - **A floating origin (0.15.0)**, so an infinite world stays precise in floats however far you walk:
   - Everything is drawn relative to the corner of the chunk the eye is in (`SurvivalGame::placeOrigin`,
     `BrickRenderer::setOrigin` and `rel`), so the numbers the GPU sees stay within a few hundred metres.
@@ -992,6 +1003,11 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
     and get them filled in, on Vulkan, Direct3D 12, Direct3D 11 and OpenGL.
   - Cost (seed 3's grassland, software rendering): 605 draws without shadows, 632 with Long; on a graphics card the
     shadow pass is a millisecond or two. Off is there for slow chips.
+- **Aiming without a long walk (0.18.1).** Working out what the crosshair is on asked the scene's ray (`Scene::raycast`)
+  for a ground hit with no limit, and the survival ground is the terrain: looking level or up, with nothing in reach,
+  the ray walked 20,000 cells (making the columns as it went) every frame, about 100 ms in seed 7's forest under wine.
+  The scene's ray now takes a limit, and aiming, build placement and the player's ground check pass their reach. The
+  frame's update in that forest went from 106 ms to 1 ms.
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.
