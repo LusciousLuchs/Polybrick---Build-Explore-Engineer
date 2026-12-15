@@ -46,7 +46,7 @@ target_link_libraries(pb_life PUBLIC pb_world)
 
 # pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
 add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp src/survival/Sky.cpp src/survival/Spoilage.cpp
-  src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp)
+  src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp src/survival/Vessel.cpp)
 target_link_libraries(pb_survival PUBLIC pb_world pb_life)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.
@@ -119,6 +119,10 @@ if(POLYBRICK_BUILD_TESTS)
   add_executable(survival_tests tests/survival_tests.cpp)
   target_link_libraries(survival_tests PRIVATE pb_survival pb_editor)
   add_test(NAME survival_tests COMMAND survival_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
+
+  add_executable(vessel_tests tests/vessel_tests.cpp)
+  target_link_libraries(vessel_tests PRIVATE pb_survival)
+  add_test(NAME vessel_tests COMMAND vessel_tests WORKING_DIRECTORY ${CMAKE_CURRENT_SOURCE_DIR})
 
   add_executable(life_tests tests/life_tests.cpp)
   target_link_libraries(life_tests PRIVATE pb_life)

@@ -5,7 +5,8 @@ build (build_boat.py) and by the game's part data, so the meshes and the data ne
 
 A boat is whatever the player builds out of bricks. These parts only do the jobs bricks can't:
 
-  rudder       steers; using it launches the hull it's fixed to, and it's where you take the helm
+  rudder       steers; using it launches the hull it's fixed to, and it's where you take the helm. Its function
+               gives the blade's top (a) and bottom (b) and its area: what's under water steers
   oar          an oar in its oarlock, sitting on a gunwale; rowing pulls on every oar that reaches the water
   mast         a tall pole to carry a sail (stackable)
   sail         a square sail on a yard, plugged onto the top of a mast
@@ -93,7 +94,7 @@ part(name="rudder", title="Rudder", size=[10, 46, 52], shapes=rudder_shapes(),
      solids=[[0, 30, 20, 10, 42, 30]],
      connectors=[{"type": "pb:anti_stud", "pos": [5, 30, 25], "dir": "-y"}],
      mass_g=0.83, tags=["boat", "steer", "helm", "tiller"],
-     function={"kind": "rudder", "a": [5, 18, 10], "area": 0.35},
+     function={"kind": "rudder", "a": [5, 36, 10], "b": [5, 0, 10], "area": 0.55},
      description="Steers a boat. Fix it to the top of the stern, the blade hanging behind; the tiller points to the "
                  "bow. Use it to launch the hull it's fixed to and take the helm.")
 
