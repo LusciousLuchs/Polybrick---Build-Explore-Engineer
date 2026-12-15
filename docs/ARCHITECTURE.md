@@ -29,6 +29,7 @@ their release order.
 | Seasons: temperatures by biome through the year, snow, autumn colours and bare trees, wild food in season, hibernating bears | Built (`world/Climate`, section 13) |
 | Food spoilage: freshness by temperature, rot, food poisoning; crates, chests and storage jars; cellars; the Food spoilage setting | Built (`survival/Spoilage`, section 13) |
 | Preserving and ice: frozen ponds and sea, ice and snow that melt, iceboxes and ice houses, drying racks, salt pans, salted meat, jerky and pemmican | Built (`world/Climate`, `survival/Spoilage`, section 13) |
+| Boats: built from wood bricks in any shape and launched from a rudder; buoyancy, flooding, oars, sails, rudder, anchor, waves, wind and currents; walking, building and workstations aboard | Built (`survival/Vessel`, `survival/SurvivalVessels`, `art/boat`, section 13) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -762,6 +763,42 @@ releases from 0.11 on, are in [FARMING_PLAN.md](FARMING_PLAN.md).
   whether it's iced, how cold it keeps food and how long its ice will last, and in a sun station's window how fast it
   works there. `--open STATION` opens the last placed station of a kind (testing).
 
+**Boats (built, 0.17.0; `survival/Vessel`, `survival/SurvivalVessels`, `game/SurvivalGame`).** A boat is whatever
+the player builds: there is no boat item. The only boat parts are ones that do something, made at a workbench: a
+rudder (6 planks, 2 cordage), an oar in its oarlock (2 planks, a stick), a mast (2 logs), a square sail or a large one
+(fibre, cordage, sticks) and an anchor (4 stones, 4 cordage, a plank).
+
+- **Launching:** using a rudder fixed to a hull at the water's edge launches everything stud-connected to it (up to
+  6,000 parts and 80 m across), as one `Vessel`. Its keel must be within 0.6 m of the sea, with open, unfrozen water
+  under its footprint. The parts move out of the world's `Scene` into the vessel's own, keeping their ids, in a lattice
+  whose origin is at the rudder. Workstations standing on the hull go aboard with it (`Station::vessel`).
+- **Hull model** (`Vessel::rebuild`): cells of a stud by a plate by a stud. Solid cells displace water and carry the
+  parts' mass; empty cells walled in on their own layer are the insides, dry until water reaches them from below the
+  waterline (a hole, or the gunwale dipping under), then filling and draining over seconds. The faces open to the
+  water outside take pressure and skin drag. `insideTops` gives the top of each column's insides, for drawing.
+- **Forces** (`Vessel::step`, 240 Hz substeps): buoyancy by column against the swell (`world/Waves`, the same heights
+  the water is drawn with); weight aboard (you, 80 kg, and stations by volume); water drag against the current; the
+  rudder as a foil; oars (one person's 800 N shared among the oars that reach the water, the two sides opposed when
+  turning); sails from a table of drive and side force by the wind's angle, the drive along the centre of mass's line
+  so an off-centre mast doesn't slew the boat; the anchor's line within its rope's scope; springy contact with
+  friction where the hull rests on the bottom or on something built. Wind (`SurvivalWorld::windAt`) is the prevailing
+  wind turned slowly by noise, 3–8 m/s with the sea state, in gusts.
+- **In the world:** vessels within 320 m of you are stepped each tick; further ones wait where they are. Building,
+  dismantling and placing stations aboard work in the vessel's lattice (`placePartOn`, `dismantleFrom`,
+  `placeStationOn`), with the same checks as on land. A boat whose rudder is dismantled stays afloat; one with no parts
+  left is gone. A capsized boat can be righted from beside it.
+- **Aboard** (client): you stand on a deck when something of a vessel is under your feet (`vesselUnder`). Each frame
+  your feet are taken in the vessel's frame before the world ticks and put back after, so it carries and turns you.
+  Collisions against a vessel test your box stood upright in its frame (`vesselSolid`), so a heel or a turn never
+  reaches into what's beside you. At the helm (`takeHelm`, standing just forward of the tiller): W/S row, A/D steer,
+  T sets or furls the sails, X drops or weighs the anchor (it fails if the water is deeper than the rope), E leaves.
+- **Drawing:** each vessel is one frame matrix (from `pos` and `rot`, relative to the floating origin); its parts are
+  drawn through it, oars sweeping while you row and set sails swung round to the wind. A depth-only lid at the top of
+  the hull's insides (or just under your eye, if you're down in them), drawn before the water, keeps the sea from
+  showing inside a dry boat; a swamped one has no lid.
+- **Saving:** world.json lists each vessel (its pose, motion, sails, anchor and how flooded it is); its parts are in
+  `vessels/v<id>.pbb`. Stations aboard save which vessel they're on.
+
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.
 - Melee kinds, at tier 0 (each tier adds 30% damage): knife, axe, pick, hammer, shovel, spear, club, mace, sword,
@@ -909,7 +946,7 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
     swings between calm and rough over a quarter of an hour. They move the surface up and down within 46 m of the camera
     and tilt it everywhere; full strength from 2.5 m down, none at the waterline, a fifth on rivers and lakes. The
     shader gets each train's phase at the render origin, worked out in double precision, so it lines up exactly with
-    `Waves::height`, which physics uses (swimmers today, boats in 0.17).
+    `Waves::height`, which physics uses (swimmers, and boats since 0.17).
   - Shading: four finer ripple trains that drift downstream on rivers (two phases blended so they never stretch); sky
     reflected more at grazing angles (Fresnel); a sharp glint of the sun; colour from shallow to deep, turquoise in the
     tropics and grey-green in the cold; see-through in the shallows; foam where water meets dry land and on crests in a
@@ -1041,6 +1078,7 @@ The phases are GAME_SPEC's, with the survival spec folded in. Each phase ends in
 | Structural analysis cost | Event-driven, off the main thread, per affected group |
 | Blueprint size and load time | Table-compressed rows; binary format only if measurements demand it |
 | World-scale numbers losing precision | 64-bit positions, camera-relative rendering, double-precision physics |
+| Boat physics cost for big hulls | One cell grid per hull, rebuilt only when its parts change; buoyancy by column and drag only on faces open to the water; only boats within 320 m are stepped (section 13) |
 | Hitches while new ground loads | Chunks made and meshed on worker threads; single-column reads from the generator; per-frame time budgets; cached noise gradients (section 15) |
 
 Each risk gets a benchmark in the phase that introduces it, with a budget that fails the build if it's exceeded.
