@@ -108,19 +108,57 @@ void MainMenu::drawBackground() {
   }
 }
 
-void MainMenu::drawUpdate() {
+void MainMenu::drawUpdate(Action& a) {
+  // A new version, shown at the top of the menu: download it, watch it come, install it. The game quits for the
+  // install (a small script waits for it to close, puts the new files in place and starts it again).
   using S = Updater::State;
   const S st = updater_.state();
-  if (st != S::Available && st != S::Downloading && st != S::Ready) return;
-  ImGui::SetNextWindowPos(ImVec2(float(GetScreenWidth()) - 20, 20), ImGuiCond_Always, ImVec2(1, 0));
-  ImGui::Begin("Update", nullptr, ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoMove | ImGuiWindowFlags_NoCollapse);
-  ImGui::Text("PolyBrick %s is out.", updater_.latest().version.c_str());
-  if (st == S::Available && ImGui::Button("Download")) updater_.downloadAsync();
-  if (st == S::Downloading) ImGui::ProgressBar(updater_.progress(), ImVec2(220, 0));
-  if (st == S::Ready && ImGui::Button("Install and restart")) {
-    if (!updater_.installAndRestart()) error_ = updater_.message();
+  const ReleaseInfo info = updater_.latest();
+  const bool failed = updater_.failedUpdating();  // the download or the install went wrong (not just the check)
+  if (st != S::Available && st != S::Downloading && st != S::Ready && !failed) return;
+  const float s = settings_.uiScale;
+  const ImVec4 accent(0.16f, 0.52f, 0.30f, 1), accentHover(0.20f, 0.62f, 0.36f, 1), accentActive(0.12f, 0.42f, 0.24f, 1);
+  ImGui::PushStyleColor(ImGuiCol_ChildBg, ImVec4(0.10f, 0.22f, 0.16f, 0.85f));
+  ImGui::PushStyleColor(ImGuiCol_Border, ImVec4(0.30f, 0.70f, 0.45f, 0.9f));
+  ImGui::PushStyleVar(ImGuiStyleVar_ChildRounding, 4 * s);
+  ImGui::BeginChild("##update", ImVec2(-1, 0), ImGuiChildFlags_Borders | ImGuiChildFlags_AutoResizeY);
+  ImGui::Text("PolyBrick %s is out", info.version.c_str());
+  ImGui::SameLine();
+  ImGui::TextDisabled("(you have %s)", updater_.currentVersion().c_str());
+  if (!updater_.installNote().empty() && !failed) {
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextColored(ImVec4(1, 0.6f, 0.5f, 1), "%s", updater_.installNote().c_str());
+    ImGui::PopTextWrapPos();
   }
-  ImGui::End();
+  const ImVec2 bw(-1, 36 * s);
+  ImGui::PushStyleColor(ImGuiCol_Button, accent);
+  ImGui::PushStyleColor(ImGuiCol_ButtonHovered, accentHover);
+  ImGui::PushStyleColor(ImGuiCol_ButtonActive, accentActive);
+  if (st == S::Available) {
+    if (ImGui::Button("Download update", bw)) updater_.downloadAsync();
+  } else if (st == S::Downloading) {
+    char label[48];
+    std::snprintf(label, sizeof label, "Downloading... %d%%", int(updater_.progress() * 100));
+    ImGui::PushStyleColor(ImGuiCol_PlotHistogram, accent);
+    ImGui::ProgressBar(updater_.progress(), bw, label);
+    ImGui::PopStyleColor();
+  } else if (st == S::Ready) {
+    if (ImGui::Button("Install and restart", bw)) {
+      // The install script waits for the game to close. If it can't start, the panel says why.
+      if (updater_.installAndRestart()) a = Action::Quit;
+    }
+  } else {
+    ImGui::PushTextWrapPos(0);
+    ImGui::TextColored(ImVec4(1, 0.6f, 0.5f, 1), "%s", updater_.message().c_str());
+    ImGui::PopTextWrapPos();
+    if (ImGui::Button("Try again", bw)) updater_.downloadAsync();
+  }
+  ImGui::PopStyleColor(3);
+  if (!info.pageUrl.empty() && ImGui::SmallButton("What's new")) OpenURL(info.pageUrl.c_str());
+  ImGui::EndChild();
+  ImGui::PopStyleVar();
+  ImGui::PopStyleColor(2);
+  ImGui::Spacing();
 }
 
 MainMenu::Action MainMenu::draw() {
@@ -156,6 +194,7 @@ MainMenu::Action MainMenu::draw() {
   if (page_ == Page::Main) {
     ImGui::SetNextWindowSize(ImVec2(340 * s, 0));
     ImGui::Begin("##main", nullptr, fl | ImGuiWindowFlags_NoTitleBar);
+    drawUpdate(a);
     const ImVec2 bw(-1, 44 * s);
     const Entry* last = nullptr;
     for (const Entry& w : worlds_)
@@ -195,7 +234,6 @@ MainMenu::Action MainMenu::draw() {
   } else {
     drawLoadWorld(a);
   }
-  drawUpdate();
   if (showSettings_ || settingsChanged_) {
     std::string err;
     if (!drawSettingsWindow(settings_, &showSettings_, settingsChanged_, updater_, settingsFile_, err))

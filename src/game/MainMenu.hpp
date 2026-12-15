@@ -40,7 +40,7 @@ class MainMenu {
   void drawBackground();
   void drawNewWorld(Action& a);
   void drawLoadWorld(Action& a);
-  void drawUpdate();
+  void drawUpdate(Action& a);  // inside the main page's panel
 
   Settings& settings_;
   Updater& updater_;

@@ -96,6 +96,14 @@ Updater::Updater(std::string currentVersion, std::string workDir)
   // POLYBRICK_TEST_UPDATER lets the Windows updater run under Wine, for testing it.
   if (underWine() && !std::getenv("POLYBRICK_TEST_UPDATER"))
     setState(State::Managed, "Updates are installed by the PolyBrick launcher on Linux.");
+  // The install script leaves this note when it couldn't put the new version in place.
+  std::error_code ec;
+  const fs::path note = u8path(workDir_) / "update" / "install-failed.txt";
+  if (fs::exists(note, ec)) {
+    fs::remove(note, ec);
+    installNote_ = "The last update couldn't be installed, so you still have " + current_ +
+                   ". Try again, or get it from the releases page.";
+  }
 }
 
 Updater::~Updater() { join(); }
@@ -109,6 +117,8 @@ void Updater::setState(State s, std::string msg) {
     std::lock_guard<std::mutex> l(mu_);
     message_ = std::move(msg);
   }
+  // A failure while downloading or installing (rather than while checking) is the player's to retry.
+  if (s == State::Failed) failedUpdating_ = state_.load() == State::Downloading || state_.load() == State::Ready;
   state_.store(s);
 }
 
@@ -236,6 +246,26 @@ bool sha256File(const std::string& path, std::string& hex) {
   return true;
 }
 
+// A path inside double quotes in a .cmd script: % would start a variable.
+std::string cmdPath(std::string p) {
+  std::string out;
+  for (char c : p) {
+    if (c == '%') out += '%';
+    out += c;
+  }
+  return out;
+}
+
+// A path inside single quotes in PowerShell (itself inside a .cmd line): ' is doubled.
+std::string psPath(const std::string& p) {
+  std::string out;
+  for (char c : cmdPath(p)) {
+    if (c == '\'') out += '\'';
+    out += c;
+  }
+  return out;
+}
+
 std::string installDir() {
   wchar_t buf[32768];
   DWORD n = GetModuleFileNameW(nullptr, buf, DWORD(std::size(buf)));
@@ -353,33 +383,36 @@ bool Updater::installAndRestart() {
   const fs::path dir = u8path(workDir_) / "update";
   const fs::path staging = dir / "staging";
   const fs::path script = dir / "install-update.cmd";
+  std::error_code ec;
+  fs::create_directories(dir, ec);
   const DWORD pid = GetCurrentProcessId();
   // The zip holds a PolyBrick folder; its contents go over the install folder.
+  const std::string stg = cmdPath(u8string(staging)), cd = cmdPath(dest);
   std::ofstream s(script, std::ios::binary | std::ios::trunc);
   s << "@echo off\r\n"
     << "chcp 65001 >nul\r\n"
     << "title Updating PolyBrick\r\n"
     << ":wait\r\n"
     << "tasklist /FI \"PID eq " << pid << "\" 2>nul | find \"" << pid << "\" >nul && (timeout /t 1 /nobreak >nul & goto wait)\r\n"
-    << "if exist \"" << u8string(staging) << "\" rmdir /s /q \"" << u8string(staging) << "\"\r\n"
-    << "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '" << zip
-    << "' -DestinationPath '" << u8string(staging) << "' -Force\"\r\n"
+    << "if exist \"" << stg << "\" rmdir /s /q \"" << stg << "\"\r\n"
+    << "powershell -NoProfile -ExecutionPolicy Bypass -Command \"Expand-Archive -LiteralPath '" << psPath(zip)
+    << "' -DestinationPath '" << psPath(u8string(staging)) << "' -Force\"\r\n"
     << "if errorlevel 1 goto failed\r\n"
     // Game data is mirrored (a part file the new version dropped must go); top-level files are copied over.
-    << "robocopy \"" << u8string(staging / "PolyBrick" / "data") << "\" \"" << dest << "\\data\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    << "robocopy \"" << cmdPath(u8string(staging / "PolyBrick" / "data")) << "\" \"" << cd << "\\data\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
     << "if errorlevel 8 goto failed\r\n"
-    << "robocopy \"" << u8string(staging / "PolyBrick" / "art") << "\" \"" << dest << "\\art\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    << "robocopy \"" << cmdPath(u8string(staging / "PolyBrick" / "art")) << "\" \"" << cd << "\\art\" /MIR /NFL /NDL /NJH /NJS /NP >nul\r\n"
     << "if errorlevel 8 goto failed\r\n"
-    << "robocopy \"" << u8string(staging / "PolyBrick") << "\" \"" << dest << "\" /E /XD data art /NFL /NDL /NJH /NJS /NP >nul\r\n"
+    << "robocopy \"" << cmdPath(u8string(staging / "PolyBrick")) << "\" \"" << cd << "\" /E /XD data art /NFL /NDL /NJH /NJS /NP >nul\r\n"
     << "if errorlevel 8 goto failed\r\n"
-    << "rmdir /s /q \"" << u8string(staging) << "\"\r\n"
-    << "del \"" << zip << "\"\r\n"
-    << "start \"\" \"" << dest << "\\polybrick.exe\"\r\n"
+    << "rmdir /s /q \"" << stg << "\"\r\n"
+    << "del \"" << cmdPath(zip) << "\"\r\n"
+    << "start \"\" \"" << cd << "\\polybrick.exe\"\r\n"
     << "exit /b 0\r\n"
     << ":failed\r\n"
-    << "echo The update could not be installed. Your current version still works.\r\n"
-    << "pause\r\n"
-    << "start \"\" \"" << dest << "\\polybrick.exe\"\r\n";
+    // The window is minimised, so a message here would go unseen: leave a note for the game, and start it again.
+    << "echo failed> \"" << cmdPath(u8string(dir / "install-failed.txt")) << "\"\r\n"
+    << "start \"\" \"" << cd << "\\polybrick.exe\"\r\n";
   s.close();
   if (!s) {
     setState(State::Failed, "Can't write the update script.");

@@ -44,10 +44,14 @@ class Updater {
   bool installAndRestart();
 
   State state() const { return state_.load(); }
+  // Failed while downloading or installing the new version (not while checking for one): Download tries again.
+  bool failedUpdating() const { return state() == State::Failed && failedUpdating_.load(); }
   float progress() const { return progress_.load(); }
   std::string message() const;
   ReleaseInfo latest() const;
   const std::string& currentVersion() const { return current_; }
+  // Set when the last install didn't work (the game was started again on the old version); empty otherwise.
+  const std::string& installNote() const { return installNote_; }
   // True when the game runs under Wine (on Linux), where the launcher does updates.
   static bool underWine();
 
@@ -55,9 +59,10 @@ class Updater {
   void join();
   void setState(State s, std::string msg);
 
-  std::string current_, workDir_;
+  std::string current_, workDir_, installNote_;
   std::atomic<State> state_{State::Idle};
   std::atomic<float> progress_{0};
+  std::atomic<bool> failedUpdating_{false};
   mutable std::mutex mu_;
   std::string message_;
   ReleaseInfo latest_;
