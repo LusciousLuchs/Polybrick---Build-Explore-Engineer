@@ -211,6 +211,12 @@ bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, st
     PartMesh& pm = meshes_[i];
     pm.hasNear = loadMesh(gameRoot, d.mesh, pm.near, errors);
     pm.hasFar = loadMesh(gameRoot, d.meshFar, pm.far, errors);
+    for (const MeshLayer& l : d.layers) {
+      LayerMesh lm;
+      lm.hasNear = loadMesh(gameRoot, l.mesh, lm.near, errors);
+      lm.hasFar = l.meshFar != l.mesh && loadMesh(gameRoot, l.meshFar, lm.far, errors);
+      pm.layers.push_back(lm);
+    }
   }
   ready_ = true;
   return true;
@@ -221,6 +227,10 @@ void BrickRenderer::shutdown() {
   for (PartMesh& pm : meshes_) {
     if (pm.hasNear) UnloadMesh(pm.near);
     if (pm.hasFar) UnloadMesh(pm.far);
+    for (LayerMesh& lm : pm.layers) {
+      if (lm.hasNear) UnloadMesh(lm.near);
+      if (lm.hasFar) UnloadMesh(lm.far);
+    }
   }
   meshes_.clear();
   UnloadMesh(ground_);
@@ -364,6 +374,10 @@ void BrickRenderer::drawGround(Vector3 focus) {
 }
 
 Matrix BrickRenderer::partMatrix(PartIndex def, IVec3 pos, Orientation rot) const {
+  return partMatrixLocal(def, pos - origin_, rot);
+}
+
+Matrix BrickRenderer::partMatrixLocal(PartIndex def, IVec3 pos, Orientation rot) const {
   const PartDef& d = lib_->part(def);
   const float k = float(kTickM);
   const float cx = float(d.bounds.min.x + d.bounds.max.x) * 0.5f * k;
@@ -377,8 +391,7 @@ Matrix BrickRenderer::partMatrix(PartIndex def, IVec3 pos, Orientation rot) cons
   const float w = float(kWorldScale);
   Matrix m = MatrixMultiply(MatrixScale(w, w, w), MatrixTranslate(cx, by, cz));
   m = MatrixMultiply(m, r);
-  const IVec3 p = pos - origin_;
-  return MatrixMultiply(m, MatrixTranslate(float(p.x) * k, float(p.y) * k, float(p.z) * k));
+  return MatrixMultiply(m, MatrixTranslate(float(pos.x) * k, float(pos.y) * k, float(pos.z) * k));
 }
 
 Color BrickRenderer::colorOf(ColorIndex c, MaterialIndex m) const {
@@ -403,19 +416,42 @@ void BrickRenderer::drawMeshAt(const Mesh& m, Matrix t, Color c, float spec) {
   triangles_ += std::size_t(m.triangleCount);
 }
 
-void BrickRenderer::drawPart(const PartInstance& p, float alpha, float tint, Color tintColor) {
+void BrickRenderer::drawPart(const PartInstance& p, float alpha, float tint, Color tintColor, int state,
+                             const Matrix* frame) {
   if (p.def >= meshes_.size()) return;
+  const Matrix t = frame ? MatrixMultiply(partMatrixLocal(p.def, p.pos, p.rot), *frame) : partMatrix(p.def, p.pos, p.rot);
+  drawPartAt(p, t, alpha, tint, tintColor, state);
+}
+
+void BrickRenderer::drawPartMoved(const PartInstance& p, Matrix extra, const Matrix& frame, int state) {
+  if (p.def >= meshes_.size()) return;
+  const Matrix t = MatrixMultiply(MatrixMultiply(partMatrixLocal(p.def, p.pos, p.rot), extra), frame);
+  drawPartAt(p, t, 1.0f, 0.0f, Color{255, 255, 255, 255}, state);
+}
+
+void BrickRenderer::drawPartAt(const PartInstance& p, Matrix t, float alpha, float tint, Color tintColor, int state) {
   const PartMesh& pm = meshes_[p.def];
-  Color c = colorOf(p.color, p.material);
-  if (tint > 0) c = mix(c, tintColor, tint);
-  c.a = (unsigned char)std::lround(c.a * std::clamp(alpha, 0.0f, 1.0f));
-  const Matrix t = partMatrix(p.def, p.pos, p.rot);
+  const PartDef& d = lib_->part(p.def);
+  auto finish = [&](Color c) {
+    if (tint > 0) c = mix(c, tintColor, tint);
+    c.a = (unsigned char)std::lround(c.a * std::clamp(alpha, 0.0f, 1.0f));
+    return c;
+  };
+  const Color c = finish(colorOf(p.color, p.material));
   const float dx = t.m12 - camPos_.x, dy = t.m13 - camPos_.y, dz = t.m14 - camPos_.z;
   const bool near = dx * dx + dy * dy + dz * dz < view_.detailDistance * view_.detailDistance;
+  for (std::size_t i = 0; i < pm.layers.size() && i < d.layers.size(); ++i) {
+    const LayerMesh& lm = pm.layers[i];
+    const MeshLayer& ld = d.layers[i];
+    if (ld.when >= 0 && ld.when != state) continue;
+    const Color lc = finish(Color{ld.r, ld.g, ld.b, 255});
+    if (lm.hasFar && !near) drawMeshAt(lm.far, t, lc, kAbsSpec);
+    else if (lm.hasNear) drawMeshAt(lm.near, t, lc, kAbsSpec);
+  }
   if (pm.hasNear && (near || !pm.hasFar)) return drawMeshAt(pm.near, t, c, kAbsSpec);
   if (pm.hasFar) return drawMeshAt(pm.far, t, c, kAbsSpec);
   // No mesh: a box the size of the part.
-  const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos - origin_);
+  const TickBox b = place(d.bounds, p.rot, p.pos - origin_);
   const float k = float(kTickM);
   const IVec3 s = b.size();
   Matrix box = MatrixMultiply(MatrixScale(float(s.x) * k, float(s.y) * k, float(s.z) * k),

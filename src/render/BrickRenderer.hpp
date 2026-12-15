@@ -49,9 +49,16 @@ class BrickRenderer {
   void end();
 
   void drawGround(foundry::compat::Vector3 focus);
-  // A part in its own colour. `tint` (0..1) mixes in `tintColor`, for selection and hover.
+  // A part in its own colour, with its layers (PartDef::layers) for `state`. `tint` (0..1) mixes in `tintColor`, for
+  // selection and hover. `frame`, if given, carries the part's own lattice into the drawing space: a vessel's parts
+  // are placed in its lattice (ticks from its origin), and the frame turns and moves them to where it floats (metres,
+  // relative to the floating origin).
   void drawPart(const PartInstance& p, float alpha = 1.0f, float tint = 0.0f,
-                foundry::compat::Color tintColor = {255, 255, 255, 255});
+                foundry::compat::Color tintColor = {255, 255, 255, 255}, int state = 0,
+                const foundry::compat::Matrix* frame = nullptr);
+  // The same, moved by `extra` (metres, in the part's lattice) before the frame: an oar sweeping as you row.
+  void drawPartMoved(const PartInstance& p, foundry::compat::Matrix extra, const foundry::compat::Matrix& frame,
+                     int state = 0);
   // Everything in the scene except `hidden` (sorted ids), with `highlight` (sorted) drawn tinted.
   void drawScene(const Scene& scene, const std::vector<PartId>& hidden, const std::vector<PartId>& highlight,
                  PartId hover);
@@ -59,6 +66,8 @@ class BrickRenderer {
 
   // The model matrix that puts part type `def` at `pos` (ticks) turned by `rot`, in metres.
   foundry::compat::Matrix partMatrix(PartIndex def, IVec3 pos, Orientation rot) const;
+  // The same in a lattice of its own (no floating origin): for parts drawn through a frame.
+  foundry::compat::Matrix partMatrixLocal(PartIndex def, IVec3 pos, Orientation rot) const;
   foundry::compat::Color colorOf(ColorIndex c, MaterialIndex m) const;
 
   // Any GPU-resident mesh with the lit shader, optionally textured (texture x colour).
@@ -101,10 +110,17 @@ class BrickRenderer {
   std::size_t triangles() const { return triangles_; }
 
  private:
-  struct PartMesh {
+  struct LayerMesh {
     foundry::compat::Mesh near{}, far{};
     bool hasNear = false, hasFar = false;
   };
+  struct PartMesh {
+    foundry::compat::Mesh near{}, far{};
+    bool hasNear = false, hasFar = false;
+    std::vector<LayerMesh> layers;  // PartDef::layers
+  };
+  void drawPartAt(const PartInstance& p, foundry::compat::Matrix t, float alpha, float tint,
+                  foundry::compat::Color tintColor, int state);
   void drawMeshAt(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec);
   void setLitUniforms(const Lighting& L, bool withFog);
   void cullPlanes(const foundry::compat::Camera3D& cam, const ViewSettings& view);

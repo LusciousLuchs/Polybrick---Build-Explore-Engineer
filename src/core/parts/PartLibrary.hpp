@@ -86,13 +86,33 @@ struct PaletteDef {
   std::vector<ColorIndex> colors;
 };
 
+// An extra mesh drawn with a part in a fixed colour (a sail's cloth, iron fittings), shown always or only in one of
+// the part's states.
+struct MeshLayer {
+  std::string mesh, meshFar;              // paths relative to the game root
+  std::uint8_t r = 255, g = 255, b = 255;
+  int when = -1;                          // index into PartDef::states; -1: in every state
+};
+
+// What a part does beyond being built with, for the game that uses it: "rudder", "oar", "sail", "anchor" (boats; see
+// src/survival/Vessel.hpp). Empty for ordinary bricks.
+struct PartFunction {
+  std::string kind;
+  DVec3 a, b;                             // ticks, part-local: points that matter to the kind
+  float area = 0;                         // square metres
+  float length = 0;                       // metres
+};
+
 struct PartDef {
-  std::string id, name, category;
+  std::string id, name, category, description;
   std::vector<std::string> tags;
   TickBox bounds;                         // ticks, part-local, from the origin
   std::vector<ConnectorDef> connectors;
   std::vector<TickBox> solids;            // collision boxes, ticks, part-local
   std::string mesh, meshFar;              // paths relative to the game root
+  std::vector<MeshLayer> layers;          // more meshes in fixed colours
+  std::vector<std::string> states;        // looks it can switch between (a sail: furled, set); first is the default
+  PartFunction function;
   float massGrams = 0;
   std::vector<MaterialIndex> materials;   // allowed; first is the default
   std::vector<ColorIndex> colors;         // allowed

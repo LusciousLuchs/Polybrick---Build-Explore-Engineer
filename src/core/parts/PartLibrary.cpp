@@ -245,6 +245,7 @@ bool PartLibrary::loadParts(const std::string& path, std::string& errors, std::v
     if (partIds_.count(d.id)) fail("repeated id");
     d.name = p.str("name", d.id);
     d.category = p.str("category", "Other");
+    d.description = p.str("description");
     for (json::Value t : p.get("tags").items()) d.tags.emplace_back(t.asString());
 
     IVec3 size;
@@ -277,6 +278,44 @@ bool PartLibrary::loadParts(const std::string& path, std::string& errors, std::v
     d.mesh = p.str("mesh");
     d.meshFar = p.str("mesh_far", d.mesh);
     if (d.mesh.empty()) fail("needs a mesh");
+    for (json::Value st : p.get("states").items()) d.states.emplace_back(st.asString());
+    for (json::Value l : p.get("layers").items()) {
+      MeshLayer ml;
+      ml.mesh = l.str("mesh");
+      ml.meshFar = l.str("mesh_far", ml.mesh);
+      if (ml.mesh.empty()) fail("a layer needs a mesh");
+      std::int64_t rgb[3] = {255, 255, 255};
+      if (l.get("color").exists() && !l.get("color").ints(rgb, 3)) fail("a layer's color must be three integers");
+      ml.r = std::uint8_t(std::clamp<std::int64_t>(rgb[0], 0, 255));
+      ml.g = std::uint8_t(std::clamp<std::int64_t>(rgb[1], 0, 255));
+      ml.b = std::uint8_t(std::clamp<std::int64_t>(rgb[2], 0, 255));
+      const std::string when = l.str("when");
+      if (!when.empty()) {
+        auto it = std::find(d.states.begin(), d.states.end(), when);
+        if (it == d.states.end()) fail("a layer shows in state \"" + when + "\", which the part doesn't list in states");
+        else ml.when = int(it - d.states.begin());
+      }
+      d.layers.push_back(std::move(ml));
+    }
+    json::Value fn = p.get("function");
+    if (fn.exists()) {
+      d.function.kind = fn.str("kind");
+      if (d.function.kind.empty()) fail("a function needs a kind");
+      auto point = [&](const char* key, DVec3& out) {
+        json::Value v = fn.get(key);
+        if (!v.exists()) return;
+        double xyz[3];
+        std::size_t n = 0;
+        for (json::Value c : v.items())
+          if (n < 3) xyz[n++] = c.asNumber(0);
+        if (n != 3) fail(std::string("function.") + key + " must be three numbers");
+        else out = {xyz[0], xyz[1], xyz[2]};
+      };
+      point("a", d.function.a);
+      point("b", d.function.b);
+      d.function.area = float(fn.number("area", 0));
+      d.function.length = float(fn.number("length", 0));
+    }
     d.massGrams = float(p.number("mass_g", 0));
     if (d.massGrams <= 0) fail("mass_g must be positive");
     for (json::Value m : p.get("materials").items()) {

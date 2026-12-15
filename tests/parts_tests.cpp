@@ -32,7 +32,7 @@ static void testPack() {
   bool ok = lib.loadPack("data", errors);
   if (!ok) std::printf("%s", errors.c_str());
   CHECK(ok);
-  CHECK(lib.partCount() == 41);
+  CHECK(lib.partCount() == 47);  // 41 bricks, 6 boat parts
   CHECK(lib.colorCount() >= 16);
   CHECK(lib.materialCount() == 7);
   // Natural materials show their own colour and can't be painted; plastic can.
@@ -72,6 +72,7 @@ static void testPack() {
   for (std::size_t i = 0; i < lib.partCount(); ++i) {
     const PartDef& p = lib.part(PartIndex(i));
     CHECK(ids.insert(p.id).second);
+    if (p.category == "Boat") continue;  // testBoatParts
     const IVec3 size = p.bounds.size();
     CHECK(size.x % kTicksPerStud == 0 && size.z % kTicksPerStud == 0 && size.y % kTicksPerPlate == 0);
 
@@ -106,6 +107,60 @@ static void testPack() {
       CHECK(std::fabs(m.lo[0] + m.hi[0]) < 1e-5 && std::fabs(m.lo[2] + m.hi[2]) < 1e-5);  // centred footprint
     }
   }
+}
+
+// The boat parts (art/boat): meshes and layers load, sit inside the part's size and are centred on its footprint;
+// each has the connector it plugs in with, and the working ones say what they do.
+static void testBoatParts() {
+  PartLibrary lib;
+  std::string errors;
+  CHECK(lib.loadPack("data", errors));
+  const ConnTypeIndex anti = lib.findConnectorType("pb:anti_stud");
+  const MaterialIndex wood = lib.findMaterial("pb:wood");
+  int boat = 0;
+  for (const PartDef& p : lib.parts()) {
+    if (p.category != "Boat") continue;
+    ++boat;
+    CHECK(!p.description.empty());
+    CHECK(p.materials.size() == 1 && p.materials[0] == wood);
+    bool plugs = false;
+    for (const ConnectorDef& c : p.connectors) plugs |= c.type == anti && c.dir == Dir::NegY;
+    CHECK(plugs);
+    const IVec3 size = p.bounds.size();
+    const double tick = kToyTickMm / 1000.0;
+    std::vector<std::string> meshes{p.mesh};
+    for (const MeshLayer& l : p.layers) {
+      meshes.push_back(l.mesh);
+      CHECK(l.when < int(p.states.size()));
+    }
+    for (const std::string& path : meshes) {
+      foundry::scene::ObjMesh m;
+      std::string err;
+      const bool loaded = foundry::scene::loadObj(path, m, err);
+      CHECK(loaded);
+      if (!loaded) {
+        std::printf("  %s: %s\n", path.c_str(), err.c_str());
+        continue;
+      }
+      // Inside the part's size (a stud may stand on top), measured from the footprint's centre.
+      CHECK(m.lo[0] >= -size.x * tick / 2 - 1e-5 && m.hi[0] <= size.x * tick / 2 + 1e-5);
+      CHECK(m.lo[2] >= -size.z * tick / 2 - 1e-5 && m.hi[2] <= size.z * tick / 2 + 1e-5);
+      CHECK(m.lo[1] >= -1e-5 && m.hi[1] <= (size.y + 3) * tick);
+    }
+  }
+  CHECK(boat == 6);
+  auto fn = [&](const char* id) { return lib.part(lib.findPart(id)).function; };
+  CHECK(fn("pb:rudder").kind == "rudder" && fn("pb:rudder").area > 0);
+  CHECK(fn("pb:oar").kind == "oar" && fn("pb:oar").b.x > fn("pb:oar").a.x && fn("pb:oar").b.y < fn("pb:oar").a.y);
+  CHECK(fn("pb:sail").kind == "sail" && fn("pb:sail_large").area > fn("pb:sail").area * 2);
+  CHECK(fn("pb:anchor").kind == "anchor" && fn("pb:anchor").length >= 20);
+  CHECK(fn("pb:mast").kind.empty());
+  // A sail is furled until it's set: two states, the cloth showing in one and the roll in the other.
+  const PartDef& sail = lib.part(lib.findPart("pb:sail"));
+  CHECK((sail.states == std::vector<std::string>{"furled", "set"}));
+  int set = 0, furled = 0;
+  for (const MeshLayer& l : sail.layers) (l.when == 1 ? set : l.when == 0 ? furled : set) += l.when >= 0;
+  CHECK(set == 1 && furled == 2);
 }
 
 // Writes a small data pack with one broken thing in it and checks the error names the problem.
@@ -151,6 +206,7 @@ static void testBrokenPacks() {
 int main() {
   testDirections();
   testPack();
+  testBoatParts();
   testBrokenPacks();
   return testResult();
 }

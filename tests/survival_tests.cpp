@@ -88,11 +88,18 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
   CHECK(g_rules.stations().size() == 13);
-  // Every catalog part can be made from wood and from stone.
+  // Every catalog brick can be made from wood and from stone; boat parts from wood, by recipes of their own.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
     CHECK(g_rules.partProcess(p, wood) < g_rules.processes().size());
-    CHECK(g_rules.partProcess(p, stone) < g_rules.processes().size());
+    if (g_parts.part(p).category == "Boat") CHECK(g_rules.partProcess(p, stone) == g_rules.processes().size());
+    else CHECK(g_rules.partProcess(p, stone) < g_rules.processes().size());
+  }
+  {
+    const ProcessDef& sail = g_rules.process(g_rules.partProcess(g_parts.findPart("pb:sail"), wood));
+    CHECK(sail.isPart && g_rules.station(sail.station).id == "pb:workbench" && sail.inputs.size() == 3);
+    CHECK(sail.inputs[0].item == item("pb:fiber") && sail.inputs[0].count == 18);
+    CHECK(sail.outputs.size() == 1 && sail.outputs[0].part == g_parts.findPart("pb:sail"));
   }
   // A 2 x 4 brick is 24 cells: 4 planks of wood.
   const ProcessDef& b = g_rules.process(g_rules.partProcess(g_parts.findPart("pb:brick_2x4"), wood));

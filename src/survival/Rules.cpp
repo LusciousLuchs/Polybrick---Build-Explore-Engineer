@@ -389,11 +389,54 @@ bool Rules::loadManufacturing(const std::string& path, std::string& errors) {
     r.secondsPerCell = float(v.number("secondsPerCell", 0.25));
     manufacturing_.push_back(r);
   }
+  // Parts with recipes of their own (boat parts: a sail is cloth and cordage, not so many planks).
+  std::vector<bool> ownRecipe(parts_->parts().size(), false);
+  for (json::Value v : doc.root().get("parts").items()) {
+    const std::string id = v.str("part"), mat = v.str("material");
+    ProcessDef d;
+    Output o;
+    o.part = parts_->findPart(id);
+    o.material = parts_->findMaterial(mat);
+    d.station = findStation(v.str("station"));
+    auto fail = [&](const std::string& why) {
+      errors += path + ": the recipe for " + id + ": " + why + "\n";
+      ok = false;
+    };
+    if (o.part == kNoPart || o.material == kNone16 || d.station == kHand) {
+      fail("names an unknown part, material or station");
+      continue;
+    }
+    const PartDef& pd = parts_->part(o.part);
+    if (std::find(pd.materials.begin(), pd.materials.end(), o.material) == pd.materials.end()) {
+      fail("the part can't be made in " + mat);
+      continue;
+    }
+    for (json::Value a : v.get("inputs").items()) {
+      Amount am{findItem(a.str("item")), int(a.integer("count", 1))};
+      if (am.item == kNoItem || am.count < 1) fail("unknown input " + a.str("item"));
+      else d.inputs.push_back(am);
+    }
+    if (d.inputs.empty()) {
+      fail("needs inputs");
+      continue;
+    }
+    d.id = "make:" + pd.id + ":" + parts_->material(o.material).id;
+    d.name = pd.name;
+    d.tools = strings(v.get("tools"));
+    d.seconds = float(std::max(0.1, v.number("seconds", 10)));
+    d.isPart = true;
+    d.outputs.push_back(o);
+    ownRecipe[o.part] = true;
+    partProcesses_[(std::uint64_t(o.part) << 16) | o.material] = ProcessIndex(processes_.size());
+    processIds_[d.id] = ProcessIndex(processes_.size());
+    processes_.push_back(std::move(d));
+  }
   // One process per (part, material) the part allows and a rule covers.
   for (const ManufacturingRule& r : manufacturing_) {
     const MaterialDef& md = parts_->material(r.material);
     for (PartIndex pi = 0; pi < parts_->parts().size(); ++pi) {
       const PartDef& pd = parts_->part(pi);
+      if (ownRecipe[pi]) continue;
       if (std::find(pd.materials.begin(), pd.materials.end(), r.material) == pd.materials.end()) continue;
       const int cells = partCells(pd);
       ProcessDef d;
