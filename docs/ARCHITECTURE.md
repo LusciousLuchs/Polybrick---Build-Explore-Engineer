@@ -30,6 +30,7 @@ their release order.
 | Food spoilage: freshness by temperature, rot, food poisoning; crates, chests and storage jars; cellars; the Food spoilage setting | Built (`survival/Spoilage`, section 13) |
 | Preserving and ice: frozen ponds and sea, ice and snow that melt, iceboxes and ice houses, drying racks, salt pans, salted meat, jerky and pemmican | Built (`world/Climate`, `survival/Spoilage`, section 13) |
 | Boats: built from wood bricks in any shape and launched from a rudder; buoyancy, flooding, oars, sails, rudder, anchor, waves, wind and currents; walking, building and workstations aboard | Built (`survival/Vessel`, `survival/SurvivalVessels`, `art/boat`, section 13) |
+| Sun shadows: the sun (and a bright moon) shades the ground, trees, rocks, animals, boats and builds round you, in survival and the editor; Off, Short or Long | Built (`render/BrickRenderer`, Foundry's shadow map, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
@@ -918,7 +919,8 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
 **Built (0.5.0): the survival world**, aimed at PCs from the last five to ten years and integrated graphics:
 
 - **Culling.** `BrickRenderer::begin` works out the camera's view volume. Terrain chunks, merged nature, nearby
-  features, workstations, animals, hit effects and placed parts are drawn only when their box or sphere is inside it.
+  features, workstations, animals, hit effects and placed parts are drawn only when their box or sphere is inside it,
+  or (with sun shadows, 0.18) when their shadow can fall inside it: then only into the shadow map.
   Animals off screen keep living, moving and hunting (`pb_life`); they just aren't drawn.
 - **Terrain: one draw per chunk.** The mesher merges flat tops into rectangles and side walls into strips, and puts each
   material's colour on the vertices. The `polybrick_terrain` shader (precompiled in Foundry) tiles a stud on faces that
@@ -969,6 +971,27 @@ gravity, destruction, hazards, physics settings, needs, world size and difficult
     times slower).
   - Walking at seed 7 (the Windows build), the frame's update went from 18 ms to 1 ms on average, and the worst
     single update to about 7 ms. `--bench` now splits the update into its steps and gives the worst one.
+- **Sun shadows (0.18.0)** (`BrickRenderer::aimShadows`, `Thing`; Foundry's shadow map):
+  - Foundry draws a 2048² depth map from the sun each frame. `BrickRenderer::begin` aims it at a sphere a little ahead
+    of the camera and below the eye (in the editor's orbit view, round what you orbit), 25 m or 50 m across by the
+    **Sun shadows** setting (Settings > Graphics: Off, Short, Long). It moves in whole texels of the map, so shadows
+    hold still as you walk. They fade (Foundry's `SetShadowStrength`) as the light gets low or dim, and are off
+    at night with no moon, or a thin one.
+  - What casts: everything drawn inside a `BrickRenderer::Thing`, the scope each terrain chunk, merged nature chunk,
+    nearby tree and rock, workstation, animal, boat, projectile and placed part is drawn in. A Thing near the
+    shadowed area casts as it's drawn (Foundry's `SetShadowCasting`, which keeps each draw's own model matrix, so GPU
+    meshes cast too). One out of view whose shadow can still reach the view (its shadow runs down the light about its
+    height, longer as the sun sinks) is drawn into the shadow map only (`SetShadowOnly`): a tree behind you still
+    shades the path ahead. Water, the sky, ghosts and what's in your hand don't cast.
+  - What receives: the `polybrick_litvc` shader (now used for single meshes as well as merged batches, so bricks,
+    animals and models all take shadows) and `polybrick_terrain`. They dim the sun's light and its glint, not the sky's
+    or the fill light's, by four filtered taps of the map (a soft 3 × 3 texel edge), offset along the normal by a
+    texel and a half against acne, and fade out at the edge of the shadowed area. The sea floor takes the shadows of
+    boats through the water; the water's surface takes none.
+  - Foundry side: custom shaders declare `sampler2DShadow shadowMap`, `mat4 shadowMatrix` and `vec4 shadowParams`
+    and get them filled in, on Vulkan, Direct3D 12, Direct3D 11 and OpenGL.
+  - Cost (seed 3's grassland, software rendering): 605 draws without shadows, 632 with Long; on a graphics card the
+    shadow pass is a millisecond or two. Off is there for slow chips.
 - **Graphics quality presets** (Settings > Display): Low, Medium, High, Ultra set the terrain distance, where the
   detailed models start, and the **3D resolution**: the world can be drawn at 50–100 % of the window and stretched,
   with the interface still sharp. The game suggests a lower preset if it runs under 24 fps for most of half a minute.

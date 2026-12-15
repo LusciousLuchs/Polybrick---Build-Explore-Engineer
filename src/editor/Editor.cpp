@@ -695,6 +695,17 @@ void Editor::draw() {
   view.viewDistance = settings_.viewDistance;
   view.studGrid = settings_.showStudGrid;
   const Camera3D cam = camera();
+  // Sun shadows: round what you orbit, as far as you can see of it; walking, ahead of you as in survival.
+  if (settings_.sunShadows > 0) {
+    if (orbit_) {
+      const float dx = cam.position.x - cam.target.x, dy = cam.position.y - cam.target.y, dz = cam.position.z - cam.target.z;
+      const float dist = std::sqrt(dx * dx + dy * dy + dz * dz);
+      view.shadowRadius = std::clamp(dist * (settings_.sunShadows == 2 ? 1.4f : 0.9f), 8.0f, 60.0f);
+      view.shadowAtTarget = true;
+    } else {
+      view.shadowRadius = settings_.sunShadows == 2 ? 50.0f : 25.0f;
+    }
+  }
   r_.begin(cam, view);
   r_.drawGround(orbit_ ? target_ : Vector3{float(walk_.pos.x), 0, float(walk_.pos.z)});
   const PartId hoverPart = (hoverValid_ && held_.empty() && hover_.part != kGround) ? hover_.part : 0;

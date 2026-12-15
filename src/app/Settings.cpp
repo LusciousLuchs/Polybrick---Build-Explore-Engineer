@@ -31,6 +31,7 @@ void clampSettings(Settings& s) {
   s.crosshairColour = std::clamp(s.crosshairColour, 0, kCrosshairColourCount - 1);
   s.hurtFlash = std::clamp(s.hurtFlash, 0.0f, 1.0f);
   s.brightness = std::clamp(s.brightness, 0.5f, 2.0f);
+  s.sunShadows = std::clamp(s.sunShadows, 0, 2);
   s.animalDistance = std::clamp(s.animalDistance, 40.0f, 250.0f);
   {
     bool known = false;
@@ -92,6 +93,7 @@ bool loadSettings(const std::string& path, Settings& out, std::string& error) {
   b("showFps", out.showFps);
   b("showPosition", out.showPosition);
   f("brightness", out.brightness);
+  i("sunShadows", out.sunShadows);
   f("animalDistance", out.animalDistance);
   // Controls: {"foot.jump": ["Space", ""], ...}, only the ones changed from the defaults.
   {
@@ -153,6 +155,7 @@ bool saveSettings(const std::string& path, const Settings& s, std::string& error
   kv("showFps", s.showFps);
   kv("showPosition", s.showPosition);
   kv("brightness", double(s.brightness));
+  kv("sunShadows", s.sunShadows);
   kv("animalDistance", double(s.animalDistance));
   w.newline().key("controls").beginObject();
   for (const BindingText& b : changedBindings(s.controls)) {

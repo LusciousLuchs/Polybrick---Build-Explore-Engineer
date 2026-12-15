@@ -16,12 +16,22 @@ uniform vec3 lightDir; uniform vec3 lightCol; uniform vec3 fillDir; uniform vec3
 uniform vec3 ambSky; uniform vec3 ambGround; uniform vec3 fogColor; uniform vec3 fogParam;
 uniform int nLamps; uniform vec4 lampPos[16]; uniform vec4 lampCol[16]; uniform vec4 lampDir[16];
 out vec4 finalColor;
+uniform mat4 shadowMatrix; uniform vec4 shadowParams; uniform sampler2DShadow shadowMap;
+float sunShadow(vec3 p, vec3 n){ if(shadowParams.x<0.5) return 1.0;
+ vec3 c=(shadowMatrix*vec4(p+n*shadowParams.z*1.5,1.0)).xyz;
+ float edge=max(abs(c.x-0.5),abs(c.y-0.5))*2.0;
+ if(edge>=1.0||c.z>=1.0) return 1.0;
+ vec2 o=vec2(0.5*shadowParams.y,-0.5*shadowParams.y);   // four filtered taps: a smooth 3x3 texel footprint
+ float s=textureLod(shadowMap,vec3(c.xy+o.xx,c.z),0.0)+textureLod(shadowMap,vec3(c.xy+o.xy,c.z),0.0)
+        +textureLod(shadowMap,vec3(c.xy+o.yx,c.z),0.0)+textureLod(shadowMap,vec3(c.xy+o.yy,c.z),0.0);
+ return mix(1.0,mix(s*0.25,1.0,smoothstep(0.8,1.0,edge)),shadowParams.w); }
 void main(){ vec4 tex=texture(texture0,fragTexCoord); vec3 n=normalize(fragNormal);
  vec3 base=tex.rgb*colDiffuse.rgb*fragColor.rgb;
  vec3 V=normalize(viewPos-fragPos);
  if(dot(n,V)<0.0) n=-n;
  vec3 L=normalize(lightDir); vec3 F=normalize(fillDir);
- float d=max(dot(n,L),0.0), fill=max(dot(n,F),0.0);
+ float sh=sunShadow(fragPos,normalize(fragNormal));
+ float d=max(dot(n,L),0.0)*sh, fill=max(dot(n,F),0.0);
  float hemi=0.5+0.5*n.y; vec3 amb=mix(ambGround,ambSky,hemi);
  vec3 c=base*(amb*0.70+lightCol*d*0.58+fillCol*fill*0.16);
  vec3 H=normalize(L+V);
@@ -55,6 +65,15 @@ uniform vec3 lightDir; uniform vec3 lightCol; uniform vec3 fillDir; uniform vec3
 uniform vec3 ambSky; uniform vec3 ambGround; uniform vec3 fogColor; uniform vec3 fogParam;
 uniform int nLamps; uniform vec4 lampPos[16]; uniform vec4 lampCol[16]; uniform vec4 lampDir[16];
 out vec4 finalColor;
+uniform mat4 shadowMatrix; uniform vec4 shadowParams; uniform sampler2DShadow shadowMap;
+float sunShadow(vec3 p, vec3 n){ if(shadowParams.x<0.5) return 1.0;
+ vec3 c=(shadowMatrix*vec4(p+n*shadowParams.z*1.5,1.0)).xyz;
+ float edge=max(abs(c.x-0.5),abs(c.y-0.5))*2.0;
+ if(edge>=1.0||c.z>=1.0) return 1.0;
+ vec2 o=vec2(0.5*shadowParams.y,-0.5*shadowParams.y);   // four filtered taps: a smooth 3x3 texel footprint
+ float s=textureLod(shadowMap,vec3(c.xy+o.xx,c.z),0.0)+textureLod(shadowMap,vec3(c.xy+o.xy,c.z),0.0)
+        +textureLod(shadowMap,vec3(c.xy+o.yx,c.z),0.0)+textureLod(shadowMap,vec3(c.xy+o.yy,c.z),0.0);
+ return mix(1.0,mix(s*0.25,1.0,smoothstep(0.8,1.0,edge)),shadowParams.w); }
 void main(){ vec3 n=normalize(fragNormal);
  vec2 uv=fragTexCoord; vec2 t=fract(uv); float side=n.y>0.5?0.0:1.0;
  vec2 g=vec2(0.5,1.0);
@@ -63,7 +82,8 @@ void main(){ vec3 n=normalize(fragNormal);
  vec3 V=normalize(viewPos-fragPos);
  if(dot(n,V)<0.0) n=-n;
  vec3 L=normalize(lightDir); vec3 F=normalize(fillDir);
- float d=max(dot(n,L),0.0), fill=max(dot(n,F),0.0);
+ float sh=sunShadow(fragPos,normalize(fragNormal));
+ float d=max(dot(n,L),0.0)*sh, fill=max(dot(n,F),0.0);
  float hemi=0.5+0.5*n.y; vec3 amb=mix(ambGround,ambSky,hemi);
  vec3 c=base*(amb*0.70+lightCol*d*0.58+fillCol*fill*0.16);
  vec3 H=normalize(L+V);

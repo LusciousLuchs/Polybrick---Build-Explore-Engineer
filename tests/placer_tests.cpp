@@ -139,19 +139,21 @@ static void testSettings() {
   s.playerName = "Builder";
   s.autosaveMinutes = 5;
   s.graphicsApi = "d3d11";
+  CHECK(s.sunShadows == 2);  // long sun shadows by default
+  s.sunShadows = 1;
   CHECK(saveSettings(path, s, err));
   Settings r;
   CHECK(loadSettings(path, r, err));
   CHECK(r.fov == 70 && r.invertY && r.bloodEffects == "off" && r.playerName == "Builder" && r.autosaveMinutes == 5 &&
-        r.graphicsApi == "d3d11");
+        r.graphicsApi == "d3d11" && r.sunShadows == 1);
   // Out-of-range values are pulled back into range.
   {
     FILE* f = std::fopen(path.c_str(), "wb");
-    std::fputs("{\"fov\": 900, \"bloodEffects\": \"lots\", \"windowWidth\": 10, \"graphicsApi\": \"glide\"}", f);
+    std::fputs("{\"fov\": 900, \"bloodEffects\": \"lots\", \"windowWidth\": 10, \"graphicsApi\": \"glide\", \"sunShadows\": 7}", f);
     std::fclose(f);
   }
   CHECK(loadSettings(path, r, err));
-  CHECK(r.fov == 100 && r.bloodEffects == "stylized" && r.windowWidth == 800 && r.graphicsApi == "auto");
+  CHECK(r.fov == 100 && r.bloodEffects == "stylized" && r.windowWidth == 800 && r.graphicsApi == "auto" && r.sunShadows == 2);
   // A damaged file: defaults and an error.
   {
     FILE* f = std::fopen(path.c_str(), "wb");

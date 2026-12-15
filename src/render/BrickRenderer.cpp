@@ -6,7 +6,6 @@
 #include <cstring>
 #include <filesystem>
 
-#include "LitShader.hpp"
 #include "PbShaders.hpp"
 #include "core/util/Utf8Path.hpp"
 #include "scene/Obj.hpp"
@@ -165,7 +164,8 @@ void BrickRenderer::LitShader::setLighting(const ViewSettings& view, const Light
 
 bool BrickRenderer::init(const PartLibrary& lib, const std::string& gameRoot, std::string& errors) {
   lib_ = &lib;
-  lit_ = LoadShaderFromMemory(kLitVS, kLitFS);
+  // Single meshes use `litvc` too (a mesh with no vertex colours is white): it takes the sun's shadows.
+  lit_ = LoadShaderFromMemory(kPb_litvc_vs, kPb_litvc_fs);
   if (!IsShaderReady(lit_)) {
     errors += "the lit shader failed to load\n";
     return false;
@@ -255,6 +255,86 @@ void BrickRenderer::begin(const Camera3D& cam, const ViewSettings& view, const L
   batch_.setLighting(view, L, cam.position);
   terrain_.setLighting(view, L, cam.position);
   cullPlanes(cam, view);
+  aimShadows(cam, view, L);
+}
+
+void BrickRenderer::aimShadows(const Camera3D& cam, const ViewSettings& view, const Lighting& L) {
+  cast_ = Cast::None;
+  // Only a light high and bright enough to throw a shadow worth seeing: the sun, or a moon well up and near full.
+  // They fade in and out with it rather than switching at sunrise and sunset.
+  const float bright = std::max({L.sunCol.x, L.sunCol.y, L.sunCol.z});
+  const float sl = std::sqrt(L.sunDir.x * L.sunDir.x + L.sunDir.y * L.sunDir.y + L.sunDir.z * L.sunDir.z);
+  auto ramp = [](float a, float b, float x) {
+    const float t = std::clamp((x - a) / (b - a), 0.0f, 1.0f);
+    return t * t * (3 - 2 * t);
+  };
+  const float strength = sl > 0 ? ramp(0.03f, 0.15f, L.sunDir.y / sl) * ramp(0.08f, 0.22f, bright) : 0.0f;
+  shadowOn_ = view.shadowRadius > 0 && strength > 0.01f;
+  EnableShadows(shadowOn_);
+  if (!shadowOn_) return;
+  SetShadowStrength(strength);
+  shadowR_ = view.shadowRadius;
+  shadowD_ = {-L.sunDir.x / sl, -L.sunDir.y / sl, -L.sunDir.z / sl};  // the way the light travels
+  if (view.shadowAtTarget) {
+    shadowC_ = cam.target;
+  } else {
+    // Mostly ahead of the camera, where you look, and a little below the eye, where the ground is.
+    float fx = cam.target.x - cam.position.x, fz = cam.target.z - cam.position.z;
+    const float fl = std::sqrt(fx * fx + fz * fz);
+    if (fl > 1e-4f) { fx /= fl; fz /= fl; } else { fx = fz = 0; }
+    shadowC_ = {cam.position.x + fx * shadowR_ * 0.45f, cam.position.y - shadowR_ * 0.15f,
+                cam.position.z + fz * shadowR_ * 0.45f};
+  }
+  SetSunLight(shadowD_, WHITE, 1.0f);
+  SetShadowBounds(shadowC_, shadowR_);
+}
+
+bool BrickRenderer::castsShadow(Vector3 c, float r) const {
+  if (!shadowOn_) return false;
+  // Foundry's shadow map spans the sphere across the light and from 3 radii on the sun's side of it to its far side.
+  const Vector3 v{c.x - shadowC_.x, c.y - shadowC_.y, c.z - shadowC_.z};
+  const float along = v.x * shadowD_.x + v.y * shadowD_.y + v.z * shadowD_.z;
+  if (along < -3.0f * shadowR_ - r || along > shadowR_ + r) return false;
+  const float px = v.x - shadowD_.x * along, py = v.y - shadowD_.y * along, pz = v.z - shadowD_.z * along;
+  return px * px + py * py + pz * pz < (shadowR_ + r) * (shadowR_ + r);
+}
+
+bool BrickRenderer::shadowReachesView(Vector3 c, float r) const {
+  // Its shadow runs down the light from it until it meets the ground, about its height below: longer as the sun sinks.
+  const float down = std::max(0.15f, -shadowD_.y);
+  const float half = std::min(3.0f * shadowR_, 2.0f * r / down) * 0.5f;
+  return inView({c.x + shadowD_.x * half, c.y + shadowD_.y * half, c.z + shadowD_.z * half}, r + half);
+}
+
+BrickRenderer::Thing::Thing(BrickRenderer& r, Vector3 lo, Vector3 hi) : r_(r), prev_(r.cast_) {
+  const Vector3 c{(lo.x + hi.x) * 0.5f, (lo.y + hi.y) * 0.5f, (lo.z + hi.z) * 0.5f};
+  const float h = 0.5f * std::sqrt((hi.x - lo.x) * (hi.x - lo.x) + (hi.y - lo.y) * (hi.y - lo.y) + (hi.z - lo.z) * (hi.z - lo.z));
+  const bool seen = r.inView(lo, hi);
+  decide(seen, r.castsShadow(c, h) && (seen || r.shadowReachesView(c, h)));
+}
+
+BrickRenderer::Thing::Thing(BrickRenderer& r, Vector3 c, float radius) : r_(r), prev_(r.cast_) {
+  const bool seen = r.inView(c, radius);
+  decide(seen, r.castsShadow(c, radius) && (seen || r.shadowReachesView(c, radius)));
+}
+
+void BrickRenderer::Thing::decide(bool seen, bool casts) {
+  seen_ = seen;
+  draw_ = seen || casts;
+  r_.cast_ = !casts ? Cast::None : seen ? Cast::Also : Cast::Only;
+}
+
+void BrickRenderer::submit(const Mesh& m, const Material& mat, Matrix t) {
+  const bool cast = shadowOn_ && cast_ != Cast::None;
+  if (cast) {
+    SetShadowCasting(true);
+    if (cast_ == Cast::Only) SetShadowOnly(true);
+  }
+  DrawMesh(m, mat, t);
+  if (cast) {
+    SetShadowCasting(false);
+    SetShadowOnly(false);
+  }
 }
 
 void BrickRenderer::drawSky(const Mesh& m, Matrix t, Color c, const Lighting& L) {
@@ -337,7 +417,7 @@ void BrickRenderer::drawWith(LitShader& s, const Mesh& m, Matrix t, Color c, flo
   SetShaderValue(s.shader, s.locSpec, &spec, SHADER_UNIFORM_FLOAT);
   s.mat.maps[MATERIAL_MAP_DIFFUSE].color = c;
   s.mat.maps[MATERIAL_MAP_DIFFUSE].texture = tex ? *tex : defaultTex_;
-  DrawMesh(m, s.mat, t);
+  submit(m, s.mat, t);
   ++drawCalls_;
   triangles_ += std::size_t(m.triangleCount);
 }
@@ -411,7 +491,7 @@ Color BrickRenderer::colorOf(ColorIndex c, MaterialIndex m) const {
 void BrickRenderer::drawMeshAt(const Mesh& m, Matrix t, Color c, float spec) {
   SetShaderValue(lit_, locSpec_, &spec, SHADER_UNIFORM_FLOAT);
   mat_.maps[MATERIAL_MAP_DIFFUSE].color = c;
-  DrawMesh(m, mat_, t);
+  submit(m, mat_, t);
   ++drawCalls_;
   triangles_ += std::size_t(m.triangleCount);
 }
@@ -470,14 +550,13 @@ void BrickRenderer::drawScene(const Scene& scene, const std::vector<PartId>& hid
     for (const PartInstance& p : scene.parts()) {
       const bool clear = p.material < lib_->materialCount() && lib_->material(p.material).opacity < 0.999f;
       if (clear != (pass == 1) || has(hidden, p.id)) continue;
-      // Off screen: not drawn.
-      if (p.def < lib_->partCount()) {
-        const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos - origin_);
-        const float k = float(kTickM);
-        if (!inView({float(b.min.x) * k, float(b.min.y) * k, float(b.min.z) * k},
-                    {float(b.max.x) * k, float(b.max.y) * k, float(b.max.z) * k}))
-          continue;
-      }
+      // Off screen: not drawn, unless its shadow falls in view.
+      if (p.def >= lib_->partCount()) continue;
+      const TickBox b = place(lib_->part(p.def).bounds, p.rot, p.pos - origin_);
+      const float k = float(kTickM);
+      const Thing th(*this, {float(b.min.x) * k, float(b.min.y) * k, float(b.min.z) * k},
+                     {float(b.max.x) * k, float(b.max.y) * k, float(b.max.z) * k});
+      if (!th) continue;
       if (has(highlight, p.id)) drawPart(p, 1.0f, 0.45f, select);
       else if (p.id == hover) drawPart(p, 1.0f, 0.18f, hoverC);
       else drawPart(p);

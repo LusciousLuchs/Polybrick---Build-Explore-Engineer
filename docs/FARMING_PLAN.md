@@ -470,7 +470,7 @@ something sooner.
 | 0.15.1 Continents (built) | Continents a few hundred km across with seas between; biomes in regions a kilometre or two across, with no small patches; climates that change over tens of kilometres; worlds 100,000 km across |
 | 0.16 Rivers and seaways (built) | Continents with Earth-like shapes, every one reached by open sea from every other; rivers from inland to the sea, tributaries, lakes, deltas with marshes; water with swell, reflections, foam and river currents (0.16.1) |
 | 0.17 Boats (built) | Boats built from wood bricks in any shape and launched from a rudder: buoyancy, flooding, waves, wind and currents; oars, sails, a rudder and an anchor; walking and building aboard; workbenches, furnaces and campfires aboard |
-| 0.18 Sun shadows | The shadow work queued since 0.10 (Foundry shader changes) |
+| 0.18 Sun shadows (built) | Shadows from the sun and a bright moon on the ground, trees, rocks, animals, boats and builds, in survival and the editor; things out of view still shade what you see; Off, Short and Long |
 | 0.19 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
 | 0.20 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |

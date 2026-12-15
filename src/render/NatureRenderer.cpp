@@ -242,7 +242,8 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
       const float fd = std::sqrt(dx * dx + dz * dz);
       if (def.height * f.scale < 1.0f && fd > ranges.small) continue;
       const float h = def.height * f.scale, rad = std::max(def.radius * 3.0f, h * 0.6f) * f.scale + 0.5f;
-      if (!r.inView({p.x, p.y + h * 0.5f, p.z}, rad + h * 0.5f)) continue;
+      const BrickRenderer::Thing th(r, {p.x, p.y + h * 0.5f, p.z}, rad + h * 0.5f);
+      if (!th) continue;
       drawModels(r, features_[f.def], featureMatrix(f, o), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
     }
     return;
@@ -267,7 +268,9 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
     buildMs_ += nowMs() - t0;
   }
   // Merged meshes are made relative to the chunk's corner, and drawn moved there.
-  if (!b.has || !r.inView({b.lo.x + at.x, b.lo.y, b.lo.z + at.z}, {b.hi.x + at.x, b.hi.y, b.hi.z + at.z})) return;
+  if (!b.has) return;
+  const BrickRenderer::Thing th(r, {b.lo.x + at.x, b.lo.y, b.lo.z + at.z}, {b.hi.x + at.x, b.hi.y, b.hi.z + at.z});
+  if (!th) return;
   r.drawBatch(b.mesh, MatrixTranslate(at.x, at.y, at.z), 0.12f);
 }
 
@@ -288,7 +291,8 @@ void NatureRenderer::endFrame() {
 void NatureRenderer::drawStation(BrickRenderer& r, survival::StationIndex def, Vector3 base, int rot, bool lit,
                                  float alpha, float tint, Color tintColor) {
   if (!ready_ || def >= stations_.size()) return;
-  if (!r.inView({base.x, base.y + 1, base.z}, 3)) return;
+  const BrickRenderer::Thing th(r, {base.x, base.y + 1, base.z}, 3);
+  if (!th) return;
   const Matrix t = MatrixMultiply(MatrixRotateY(float(rot & 3) * 1.5707963f), MatrixTranslate(base.x, base.y, base.z));
   drawModels(r, stations_[def], t, 0, alpha, tint, tintColor);
   if (lit) drawModels(r, stationsLit_[def], t, 0, alpha, tint, tintColor);
@@ -297,7 +301,8 @@ void NatureRenderer::drawStation(BrickRenderer& r, survival::StationIndex def, V
 void NatureRenderer::drawStationAt(BrickRenderer& r, survival::StationIndex def, Matrix t, bool lit, float alpha, float tint,
                                    Color tintColor) {
   if (!ready_ || def >= stations_.size()) return;
-  if (!r.inView({t.m12, t.m13 + 1, t.m14}, 3)) return;
+  const BrickRenderer::Thing th(r, {t.m12, t.m13 + 1, t.m14}, 3);
+  if (!th) return;
   drawModels(r, stations_[def], t, 0, alpha, tint, tintColor);
   if (lit) drawModels(r, stationsLit_[def], t, 0, alpha, tint, tintColor);
 }

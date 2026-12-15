@@ -1151,6 +1151,7 @@ void SurvivalGame::drawWorld() {
   view.viewDistance = settings_.terrainDistance;
   view.detailDistance = settings_.detailDistance;
   view.studGrid = false;
+  view.shadowRadius = settings_.sunShadows == 2 ? 50.0f : settings_.sunShadows == 1 ? 25.0f : 0.0f;
   const Lighting L = lighting();
   r_.begin(cam, view, L);
   const DVec3 f = forward();
@@ -1321,7 +1322,8 @@ void SurvivalGame::drawVessels() {
   const DVec3 wind = world_->wind();
   for (const auto& vp : world_->vessels()) {
     const survival::Vessel& v = *vp;
-    if (!r_.inView(r_.rel(v.middle()), float(v.radius()))) continue;
+    const BrickRenderer::Thing th(r_, r_.rel(v.middle()), float(v.radius()));
+    if (!th) continue;
     const Matrix frame = vesselFrame(v);
     const survival::Helm& h = v.helm;
     // A square sail swings round to the wind: square across when it's astern, braced round as it comes abeam.
@@ -1543,7 +1545,8 @@ void SurvivalGame::drawCreatures(Vector3 cam, Vector3 /*fwd*/) {
     // Off screen: still alive and moving (pb_life keeps them), just not drawn.
     const life::SpeciesDef& sd = eco->species().def(c.species);
     const float size = std::max({sd.width, sd.height, sd.length}) * c.scale;
-    if (!r_.inView({at.x, at.y + size * 0.4f, at.z}, size * 0.75f + 0.5f)) continue;
+    const BrickRenderer::Thing th(r_, {at.x, at.y + size * 0.4f, at.z}, size * 0.75f + 0.5f);
+    if (!th) continue;
     float tint = 0;
     Color tc = WHITE;
     if (c.hurt > 0) {
@@ -1573,7 +1576,8 @@ void SurvivalGame::drawProjectiles() {
   if (!held3d_.ready()) return;
   for (const survival::Projectile& p : world_->projectiles()) {
     const Vector3 at = r_.rel(p.pos);
-    if (!r_.inView(at, 1.0f)) continue;
+    const BrickRenderer::Thing th(r_, at, 1.0f);
+    if (!th) continue;
     const survival::ItemDef& d = rules_.item(p.ammo);
     const std::string model = held3d_.modelFor(d);
     const Vector3 dir = v3n({float(p.vel.x), float(p.vel.y), float(p.vel.z)});

@@ -277,10 +277,12 @@ void TerrainRenderer::draw(BrickRenderer& r, DVec3 cam, Vector3, float distance)
     const double mx = (double(cx) + 0.5) * kChunkM - cam.x, mz = (double(cz) + 0.5) * kChunkM - cam.z;
     const double d2 = mx * mx + mz * mz;
     if (d2 > (distance + kChunkM) * (distance + kChunkM)) continue;
-    // Only chunks the camera can see (their box, from the lowest to the highest face).
+    // Only chunks the camera can see (their box, from the lowest to the highest face), or whose hills shade what it sees.
     const float x0 = float(double(cx) * kChunkM - o.x), z0 = float(double(cz) * kChunkM - o.z);
-    if (!r.inView({x0, c.minY, z0}, {x0 + float(kChunkM), c.maxY, z0 + float(kChunkM)})) continue;
+    const BrickRenderer::Thing th(r, {x0, c.minY, z0}, {x0 + float(kChunkM), c.maxY, z0 + float(kChunkM)});
+    if (!th) continue;
     r.drawTerrain(c.mesh, tiles_, 0.05f, MatrixTranslate(x0, 0, z0));
+    if (!th.seen()) continue;
     lastTriangles_ += std::size_t(c.mesh.triangleCount);
     ++lastDrawn_;
   }

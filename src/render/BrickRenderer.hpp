@@ -7,6 +7,10 @@
 //
 // Culling: begin() works out the camera's view volume; callers ask inView() before drawing anything sizeable, so
 // what's behind you, off to the side or past the view distance costs nothing on the GPU.
+//
+// Sun shadows: begin() aims Foundry's shadow map at the ground round the camera (ViewSettings::shadowRadius). Things
+// drawn inside a Thing cast into it when they're near enough, even out of view (a tree behind you still shades the
+// path ahead); `litvc` and `terrain` receive them.
 #pragma once
 
 #include <string>
@@ -36,6 +40,10 @@ struct ViewSettings {
   float detailDistance = 25.0f;  // metres
   float viewDistance = 400.0f;   // metres
   bool studGrid = true;
+  // Sun shadows reach this far round their focus (metres; 0 = none). The focus is a little ahead of the camera, or
+  // with shadowAtTarget the point it looks at (the editor's orbiting view).
+  float shadowRadius = 0.0f;
+  bool shadowAtTarget = false;
 };
 
 class BrickRenderer {
@@ -98,6 +106,35 @@ class BrickRenderer {
   // Is any of this box (or sphere), in metres, inside the camera's view and within the view distance?
   bool inView(foundry::compat::Vector3 lo, foundry::compat::Vector3 hi) const;
   bool inView(foundry::compat::Vector3 centre, float radius) const;
+  // Does this sphere (metres) throw a sun shadow into the shadowed area round the camera? False with shadows off.
+  bool castsShadow(foundry::compat::Vector3 centre, float radius) const;
+  // Could the shadow of this sphere (a thing about as tall as it is wide) reach the camera's view? For things out of
+  // view: most behind the camera throw their shadows behind it too, and aren't worth drawing into the map.
+  bool shadowReachesView(foundry::compat::Vector3 centre, float radius) const;
+  bool shadowsOn() const { return shadowOn_; }
+
+  // How the draws of the thing being drawn cast sun shadows: not at all, as well as being drawn, or only into the
+  // shadow map (out of view).
+  enum class Cast : unsigned char { None, Also, Only };
+  // A thing about to be drawn (a chunk, a tree, an animal, a boat): whether to draw it at all, because it's in view or
+  // it shades the ground round the camera, and how its draws cast until this goes out of scope. Use it in place of
+  // inView() for anything solid:  const BrickRenderer::Thing th(r, lo, hi); if (!th) continue;
+  class Thing {
+   public:
+    Thing(BrickRenderer& r, foundry::compat::Vector3 lo, foundry::compat::Vector3 hi);
+    Thing(BrickRenderer& r, foundry::compat::Vector3 centre, float radius);
+    ~Thing() { r_.cast_ = prev_; }
+    Thing(const Thing&) = delete;
+    Thing& operator=(const Thing&) = delete;
+    explicit operator bool() const { return draw_; }
+    bool seen() const { return seen_; }  // in view (not just its shadow)
+
+   private:
+    void decide(bool seen, bool casts);
+    BrickRenderer& r_;
+    Cast prev_;
+    bool draw_ = false, seen_ = false;
+  };
   const ViewSettings& view() const { return view_; }
   foundry::compat::Vector3 cameraPosition() const { return camPos_; }
 
@@ -122,6 +159,9 @@ class BrickRenderer {
   void drawPartAt(const PartInstance& p, foundry::compat::Matrix t, float alpha, float tint,
                   foundry::compat::Color tintColor, int state);
   void drawMeshAt(const foundry::compat::Mesh& m, foundry::compat::Matrix t, foundry::compat::Color c, float spec);
+  // DrawMesh, casting a shadow as the current Thing says.
+  void submit(const foundry::compat::Mesh& m, const foundry::compat::Material& mat, foundry::compat::Matrix t);
+  void aimShadows(const foundry::compat::Camera3D& cam, const ViewSettings& view, const Lighting& L);
   void setLitUniforms(const Lighting& L, bool withFog);
   void cullPlanes(const foundry::compat::Camera3D& cam, const ViewSettings& view);
   Lighting lighting_;
@@ -151,6 +191,11 @@ class BrickRenderer {
   foundry::compat::Texture2D defaultTex_{};
   LitShader batch_, terrain_;
   float planes_[6][4] = {};  // the view volume: a x + b y + c z + d >= 0 inside
+  // The shadowed area: a sphere, and the way the light travels.
+  bool shadowOn_ = false;
+  foundry::compat::Vector3 shadowC_{}, shadowD_{0, -1, 0};
+  float shadowR_ = 0;
+  Cast cast_ = Cast::None;
   foundry::compat::Vector3 camPos_{};
   IVec3 origin_{};
   ViewSettings view_;

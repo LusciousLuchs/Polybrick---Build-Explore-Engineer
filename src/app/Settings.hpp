@@ -52,6 +52,7 @@ struct Settings {
 
   float terrainDistance = 201.6f; // metres: survival render distance (21 chunks of 9.6 m)
   float brightness = 1.0f;        // 0.5..2: survival ambient light (shadows and nights)
+  int sunShadows = 2;             // shadows cast by the sun (and a bright moon): 0 off, 1 short (25 m), 2 long (50 m)
   float animalDistance = 160.0f;  // metres: animals further than this aren't drawn (they still live)
   float renderScale = 1.0f;       // 0.5..1: the 3D view is drawn at this fraction of the window's size, then stretched
                                   // (a big saving on older graphics chips; the interface stays sharp)

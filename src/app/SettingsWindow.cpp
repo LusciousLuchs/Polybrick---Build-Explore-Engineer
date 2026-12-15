@@ -340,6 +340,12 @@ bool pageGraphics(Settings& s) {
   }
   ch |= ImGui::SliderFloat("Detail distance", &s.detailDistance, 5.0f, 200.0f, "%.0f m");
   tip("Nearer than this, trees, rocks and parts are drawn with every stud.");
+  {
+    const char* labels[3] = {"Off", "Short (25 m)", "Long (50 m)"};
+    ch |= comboIndex("Sun shadows", s.sunShadows, labels, 3);
+    tip("Shadows from the sun (and a bright moon) round you: trees, rocks, animals, boats and what you build.\n"
+        "Long reaches further; Short is sharper and quicker; Off saves the most on a slow graphics chip.");
+  }
 
   ImGui::SeparatorText("World");
   ch |= ImGui::SliderFloat("Animal distance", &s.animalDistance, 40.0f, 250.0f, "%.0f m");
@@ -450,6 +456,7 @@ void resetPage(Settings& s, SettingsPage p) {
       s.detailDistance = d.detailDistance;
       s.animalDistance = d.animalDistance;
       s.brightness = d.brightness;
+      s.sunShadows = d.sunShadows;
       s.viewDistance = d.viewDistance;
       s.showStudGrid = d.showStudGrid;
       break;
