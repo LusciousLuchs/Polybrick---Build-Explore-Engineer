@@ -187,8 +187,18 @@ class SurvivalWorld {
   Result harvest(std::uint64_t featureId);
 
   // ---- Terrain ----
-  Result canDig(world::CellPos c, float* seconds = nullptr) const;
-  Result dig(world::CellPos c);
+  // Digging. With a tool (a shovel, a pick, an axe on ice) one dig breaks a patch up to kDigSpan x kDigSpan across the
+  // face you aim at, one cell deep: the aimed cell and those round it that the same tool digs, that are open on that
+  // side and that nothing stands on. By hand, or with `one` (sneaking), just the aimed cell. The time, the tiredness
+  // and the wear on the tool grow with the square root of the cells: a full 5x5 costs five single digs.
+  static constexpr int kDigSpan = 5;
+  std::vector<world::CellPos> digCells(world::CellPos c, Dir face, bool one = false) const;
+  Result canDig(world::CellPos c, Dir face, bool one, float* seconds = nullptr,
+                std::vector<world::CellPos>* cells = nullptr) const;
+  Result dig(world::CellPos c, Dir face, bool one = false);
+  // Just the one cell.
+  Result canDig(world::CellPos c, float* seconds = nullptr) const { return canDig(c, Dir::PosY, true, seconds); }
+  Result dig(world::CellPos c) { return dig(c, Dir::PosY, true); }
   Result canPlaceTerrain(world::CellPos c, int slot) const;
   Result placeTerrain(world::CellPos c, int slot);
   bool waterAt(DVec3 posM) const;
@@ -422,6 +432,14 @@ class SurvivalWorld {
   bool boxHitsStationOn(std::uint32_t vessel, const TickBox& ticks, std::uint32_t except = 0) const;
   void updateVessels(float dt);
   bool cellBlocked(world::CellPos c, bool checkPlayer, std::string* why) const;
+  // What stands in or on cells lo..hi (inclusive), gathered once so many cells can be checked against it.
+  struct Blockers {
+    std::vector<TickBox> parts;
+    std::vector<world::Feature> features;
+  };
+  void gatherBlockers(world::CellPos lo, world::CellPos hi, Blockers& out) const;
+  bool blockedBy(const Blockers& b, world::CellPos c, std::string* why) const;  // a part, a station or a feature
+  float digSeconds(world::Mat m, std::string* why = nullptr) const;  // one cell with the best tool, before tiredness
   bool boxHitsStation(const TickBox& ticks, std::uint32_t except = 0) const;
   TickBox stationTicks(const Station& s) const;
   bool inReach(DVec3 posM) const;

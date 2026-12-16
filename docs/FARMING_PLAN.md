@@ -471,6 +471,8 @@ something sooner.
 | 0.16 Rivers and seaways (built) | Continents with Earth-like shapes, every one reached by open sea from every other; rivers from inland to the sea, tributaries, lakes, deltas with marshes; water with swell, reflections, foam and river currents (0.16.1) |
 | 0.17 Boats (built) | Boats built from wood bricks in any shape and launched from a rudder: buoyancy, flooding, waves, wind and currents; oars, sails, a rudder and an anchor; walking and building aboard; workbenches, furnaces and campfires aboard |
 | 0.18 Sun shadows (built) | Shadows from the sun and a bright moon on the ground, trees, rocks, animals, boats and builds, in survival and the editor; things out of view still shade what you see; Off, Short and Long |
+| 0.18.1 Leaves and grass (built) | Leafy trees and bushes, grass blades and reeds from Blender, shaded dark inside and light at the tips; aiming no longer walks the terrain far ahead |
+| 0.18.2 Area digging (built) | Shovels, picks and axes on ice break a patch up to 5 × 5 studs across the face you dig, outlined before you dig; sneak for one stud |
 | 0.19 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
 | 0.20 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |

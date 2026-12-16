@@ -222,6 +222,7 @@ class SurvivalGame {
   float work_ = 0, workNeeded_ = 0;
   std::string workKey_;
   std::string targetText_, targetWhy_, targetHint_;
+  std::vector<world::CellPos> digArea_;  // the cells a dig at the aimed cell would break (outlined)
   unsigned targetColour_ = 0xEBFFFFFFu;  // ImU32 of the aim text
 
   // Building mode

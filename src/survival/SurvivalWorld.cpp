@@ -585,30 +585,9 @@ bool SurvivalWorld::waterAt(DVec3 p) const {
 }
 
 bool SurvivalWorld::cellBlocked(CellPos c, bool checkPlayer, std::string* why) const {
-  const TickBox box = cellTicks(c);
-  // Something resting on top counts too: a part on its studs, or a station on it.
-  const TickBox above{{box.min.x, box.max.y, box.min.z}, {box.max.x, box.max.y + 1, box.max.z}};
-  for (const PartInstance& p : scene_.parts()) {
-    const TickBox b = scene_.worldBounds(p);
-    if (overlaps(b, box) || overlaps(b, above)) {
-      if (why) *why = "A part is built there";
-      return true;
-    }
-  }
-  if (boxHitsStation(box) || boxHitsStation(above)) {
-    if (why) *why = "A workstation stands there";
-    return true;
-  }
-  // Standing features on this cell (or rooted on it).
-  std::vector<Feature> fs;
-  standingFeatures(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells), fs);
-  for (const Feature& f : fs) {
-    const CellPos fc = cellAt({f.x, f.y - 0.01, f.z});
-    if (fc.x == c.x && fc.z == c.z && (fc.y == c.y || (fc.y + 1 == c.y && features_.def(f.def).radius > 0))) {
-      if (why) *why = features_.def(f.def).name + " is in the way";
-      return true;
-    }
-  }
+  Blockers b;
+  gatherBlockers(c, c, b);
+  if (blockedBy(b, c, why)) return true;
   if (checkPlayer) {
     const DVec3 lo{player_.pos.x - kPlayerWidth / 2, player_.pos.y, player_.pos.z - kPlayerWidth / 2};
     const DVec3 hi{player_.pos.x + kPlayerWidth / 2, player_.pos.y + kPlayerHeight, player_.pos.z + kPlayerWidth / 2};
@@ -621,55 +600,174 @@ bool SurvivalWorld::cellBlocked(CellPos c, bool checkPlayer, std::string* why) c
   return false;
 }
 
-Result SurvivalWorld::canDig(CellPos c, float* seconds) const {
+void SurvivalWorld::gatherBlockers(CellPos lo, CellPos hi, Blockers& out) const {
+  // The cells and the layer on top of them: something resting on a cell's studs counts too.
+  const TickBox a = cellTicks(lo), b = cellTicks(hi);
+  const TickBox box{a.min, {b.max.x, b.max.y + 1, b.max.z}};
+  for (const PartInstance& p : scene_.parts())
+    if (const TickBox pb = scene_.worldBounds(p); overlaps(pb, box)) out.parts.push_back(pb);
+  for (std::int64_t cx = floorDiv(lo.x, world::kChunkCells); cx <= floorDiv(hi.x, world::kChunkCells); ++cx)
+    for (std::int64_t cz = floorDiv(lo.z, world::kChunkCells); cz <= floorDiv(hi.z, world::kChunkCells); ++cz)
+      standingFeatures(cx, cz, out.features);
+}
+
+bool SurvivalWorld::blockedBy(const Blockers& b, CellPos c, std::string* why) const {
+  const TickBox box = cellTicks(c);
+  const TickBox above{{box.min.x, box.max.y, box.min.z}, {box.max.x, box.max.y + 1, box.max.z}};
+  for (const TickBox& pb : b.parts)
+    if (overlaps(pb, box) || overlaps(pb, above)) {
+      if (why) *why = "A part is built there";
+      return true;
+    }
+  if (boxHitsStation(box) || boxHitsStation(above)) {
+    if (why) *why = "A workstation stands there";
+    return true;
+  }
+  // Standing features on this cell (or rooted on it).
+  for (const Feature& f : b.features) {
+    const CellPos fc = cellAt({f.x, f.y - 0.01, f.z});
+    if (fc.x == c.x && fc.z == c.z && (fc.y == c.y || (fc.y + 1 == c.y && features_.def(f.def).radius > 0))) {
+      if (why) *why = features_.def(f.def).name + " is in the way";
+      return true;
+    }
+  }
+  return false;
+}
+
+float SurvivalWorld::digSeconds(Mat m, std::string* why) const {
+  const world::MatInfo& mi = world::matInfo(m);
+  const int slot = digToolSlot(m);
+  if (std::string(mi.tool) == "pick") {
+    if (slot < 0) {
+      if (why) *why = std::string(mi.name) + (m == Mat::Ice ? " needs a pick or an axe" : " needs a pick");
+      return -1;
+    }
+    const ToolInfo& t = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool;
+    if (t.tier < (mi.hardness > 3.2f ? 1 : 0)) {
+      if (why) *why = std::string(mi.name) + " needs a copper pick or better";
+      return -1;
+    }
+    return mi.hardness * 0.8f / t.speed;
+  }
+  if (slot >= 0) return mi.hardness * 0.4f / rules_.item(player_.inv.slots[std::size_t(slot)].item).tool.speed;
+  return mi.hardness;
+}
+
+namespace {
+constexpr std::int64_t kDeepestDig = -2000;
+}
+
+std::vector<CellPos> SurvivalWorld::digCells(CellPos c, Dir face, bool one) const {
+  std::vector<CellPos> out;
+  const Mat aimed = terrain_.cell(c.x, c.y, c.z);
+  if (aimed == Mat::Air) return out;
+  out.push_back(c);
+  const int slot = digToolSlot(aimed);
+  if (one || slot < 0) return out;
+  // The patch lies across the face: two axes in its plane, and the normal pointing out of it.
+  const IVec3 n = dirVector(face);
+  const IVec3 u = n.x != 0 ? IVec3{0, 1, 0} : IVec3{1, 0, 0};
+  const IVec3 v = n.z != 0 ? IVec3{0, 1, 0} : IVec3{0, 0, 1};
+  const int h = kDigSpan / 2;
+  std::vector<CellPos> more;
+  CellPos lo = c, hi = c;
+  for (int a = -h; a <= h; ++a)
+    for (int b = -h; b <= h; ++b) {
+      if (a == 0 && b == 0) continue;
+      const CellPos p{c.x + a * u.x + b * v.x, c.y + a * u.y + b * v.y, c.z + a * u.z + b * v.z};
+      if (p.y < kDeepestDig) continue;
+      const Mat m = terrain_.cell(p.x, p.y, p.z);
+      // Solid, open on the side you dig from, and the same tool's work (a shovel leaves the rock in a bank of earth).
+      if (m == Mat::Air || terrain_.cell(p.x + n.x, p.y + n.y, p.z + n.z) != Mat::Air) continue;
+      if (digToolSlot(m) != slot || digSeconds(m) < 0) continue;
+      more.push_back(p);
+      lo = {std::min(lo.x, p.x), std::min(lo.y, p.y), std::min(lo.z, p.z)};
+      hi = {std::max(hi.x, p.x), std::max(hi.y, p.y), std::max(hi.z, p.z)};
+    }
+  if (more.empty()) return out;
+  // Nothing built, placed or growing on it.
+  Blockers blockers;
+  gatherBlockers(lo, hi, blockers);
+  for (const CellPos& p : more)
+    if (!blockedBy(blockers, p, nullptr)) out.push_back(p);
+  return out;
+}
+
+Result SurvivalWorld::canDig(CellPos c, Dir face, bool one, float* seconds, std::vector<CellPos>* cells) const {
+  if (cells) cells->clear();
   if (player_.dead) return Result::no("");
   const Mat m = terrain_.cell(c.x, c.y, c.z);
   if (m == Mat::Air) return Result::no("Nothing to dig");
   if (!inReach(cellCenterM(c))) return Result::no("Too far away");
-  if (c.y < -2000) return Result::no("Too deep");
+  if (c.y < kDeepestDig) return Result::no("Too deep");
   std::string why;
   // Only what's on top blocks digging; the player standing on it is fine.
-  if (cellBlocked(c, false, &why) && why != "You're standing there") return Result::no(why);
-  const world::MatInfo& mi = world::matInfo(m);
-  float s = mi.hardness;
-  if (std::string(mi.tool) == "pick") {
-    const int slot = digToolSlot(m);
-    if (slot < 0) return Result::no(std::string(mi.name) + (m == Mat::Ice ? " needs a pick or an axe" : " needs a pick"));
-    const ToolInfo& t = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool;
-    const int tier = mi.hardness > 3.2f ? 1 : 0;
-    if (t.tier < tier) return Result::no(std::string(mi.name) + " needs a copper pick or better");
-    s = mi.hardness * 0.8f / t.speed;
-  } else if (const int slot = player_.inv.bestTool("shovel"); slot >= 0) {
-    s = mi.hardness * 0.4f / rules_.item(player_.inv.slots[std::size_t(slot)].item).tool.speed;
+  if (cellBlocked(c, false, &why)) return Result::no(why);
+  float s = digSeconds(m, &why);
+  if (s < 0) return Result::no(why);
+  std::vector<CellPos> area = digCells(c, face, one);
+  if (area.size() > 1) {
+    // Each cell's time, but a patch goes quicker than the cells one at a time: the square root of the count.
+    float sum = 0;
+    for (const CellPos& p : area) sum += digSeconds(terrain_.cell(p.x, p.y, p.z));
+    s = sum / std::sqrt(float(area.size()));
   }
   if (player_.needs.stamina < 5) s *= 1.5f;
   s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
-  return Result::yes(std::string(mi.name) + " (" + fmtSeconds(s) + ")");
+  std::string msg = world::matInfo(m).name;
+  if (area.size() > 1) msg += ": " + std::to_string(area.size()) + " studs";
+  if (cells) *cells = std::move(area);
+  return Result::yes(msg + " (" + fmtSeconds(s) + ")");
 }
 
-Result SurvivalWorld::dig(CellPos c) {
-  Result r = canDig(c);
+Result SurvivalWorld::dig(CellPos c, Dir face, bool one) {
+  std::vector<CellPos> area;
+  Result r = canDig(c, face, one, nullptr, &area);
   if (!r.ok) return r;
-  const Mat m = terrain_.cell(c.x, c.y, c.z);
   r.message.clear();
-  const int toolSlot = digToolSlot(m);
+  const float scale = std::sqrt(float(area.size()));
+  const int toolSlot = digToolSlot(terrain_.cell(c.x, c.y, c.z));
   const std::string toolKind = toolSlot >= 0 ? rules_.item(player_.inv.slots[std::size_t(toolSlot)].item).tool.kind : "";
-  if (toolSlot >= 0 && player_.inv.wear(toolSlot, wearAmount())) r.message = "Your " + toolKind + " broke! ";
-  // Snow lying on the top of the ground comes away with it.
-  const bool snowTop = m != Mat::Snow && m != Mat::Ice && c.y + 1 > 0 && terrain_.surfaceY(c.x, c.z) == c.y + 1 &&
-                       world::snowy(c.x, c.z, terrain_.column(c.x, c.z), snowYear());
-  const bool holeInIce = c.y == world::kIceY && m == Mat::Ice && terrain_.frozenOver(c.x, c.z);
-  terrain_.setCell(c.x, c.y, c.z, Mat::Air);
-  habitat_.forgetChunk(world::chunkKey(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells)));
-  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f);
-  if (const ItemIndex it = rules_.digItem(m); it != kNoItem) {
-    if (player_.inv.add(it, 1) > 0) player_.handOutput.items[it] += 1;
-    r.message += "+ 1 " + rules_.item(it).name;
+  if (toolSlot >= 0 && player_.inv.wear(toolSlot, wearAmount() * scale)) r.message = "Your " + toolKind + " broke! ";
+  // Snow lying on the top of the ground comes away with it. Look before anything is dug, so a column dug from the top
+  // down gives its snow once.
+  std::vector<char> snowTop(area.size(), 0);
+  bool holeInIce = false;
+  for (std::size_t i = 0; i < area.size(); ++i) {
+    const CellPos& p = area[i];
+    const Mat m = terrain_.cell(p.x, p.y, p.z);
+    snowTop[i] = m != Mat::Snow && m != Mat::Ice && p.y + 1 > 0 && terrain_.surfaceY(p.x, p.z) == p.y + 1 &&
+                 world::snowy(p.x, p.z, terrain_.column(p.x, p.z), snowYear());
+    holeInIce = holeInIce || (p.y == world::kIceY && m == Mat::Ice && terrain_.frozenOver(p.x, p.z));
   }
-  if (const ItemIndex snow = rules_.findItem("pb:snow"); snowTop && snow != kNoItem) {
-    if (player_.inv.add(snow, 1) > 0) player_.handOutput.items[snow] += 1;
-    r.message += ", 1 " + rules_.item(snow).name;
+  std::vector<std::pair<ItemIndex, int>> got;  // in the order they first came
+  const auto gain = [&](ItemIndex it) {
+    if (it == kNoItem) return;
+    for (auto& [item, n] : got)
+      if (item == it) {
+        ++n;
+        return;
+      }
+    got.push_back({it, 1});
+  };
+  const ItemIndex snow = rules_.findItem("pb:snow");
+  std::vector<std::uint64_t> chunks;
+  for (std::size_t i = 0; i < area.size(); ++i) {
+    const CellPos& p = area[i];
+    const Mat m = terrain_.cell(p.x, p.y, p.z);
+    terrain_.setCell(p.x, p.y, p.z, Mat::Air);
+    gain(rules_.digItem(m));
+    if (snowTop[i]) gain(snow);
+    const std::uint64_t k = world::chunkKey(floorDiv(p.x, world::kChunkCells), floorDiv(p.z, world::kChunkCells));
+    if (std::find(chunks.begin(), chunks.end(), k) == chunks.end()) chunks.push_back(k);
+  }
+  for (const std::uint64_t k : chunks) habitat_.forgetChunk(k);
+  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 3.0f * scale);
+  for (std::size_t i = 0; i < got.size(); ++i) {
+    const auto [it, n] = got[i];
+    if (const int over = player_.inv.add(it, n); over > 0) player_.handOutput.items[it] += over;
+    r.message += (i == 0 ? "+ " : ", ") + std::to_string(n) + " " + rules_.item(it).name;
   }
   if (holeInIce) r.message += ". A hole in the ice: water to drink and fill pots (it freezes over again tomorrow)";
   return r;

@@ -31,6 +31,7 @@ their release order.
 | Preserving and ice: frozen ponds and sea, ice and snow that melt, iceboxes and ice houses, drying racks, salt pans, salted meat, jerky and pemmican | Built (`world/Climate`, `survival/Spoilage`, section 13) |
 | Boats: built from wood bricks in any shape and launched from a rudder; buoyancy, flooding, oars, sails, rudder, anchor, waves, wind and currents; walking, building and workstations aboard | Built (`survival/Vessel`, `survival/SurvivalVessels`, `art/boat`, section 13) |
 | Sun shadows: the sun (and a bright moon) shades the ground, trees, rocks, animals, boats and builds round you, in survival and the editor; Off, Short or Long | Built (`render/BrickRenderer`, Foundry's shadow map, section 15) |
+| Area digging: a shovel, a pick or an axe on ice breaks a patch up to 5 × 5 studs across the aimed face; sneak for one stud | Built (`SurvivalWorld::digCells`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
@@ -800,6 +801,21 @@ rudder (6 planks, 2 cordage), an oar in its oarlock (2 planks, a stick), a mast 
   showing inside a dry boat; a swamped one has no lid.
 - **Saving:** world.json lists each vessel (its pose, motion, sails, anchor and how flooded it is); its parts are in
   `vessels/v<id>.pbb`. Stations aboard save which vessel they're on.
+
+**Digging (built; area digging 0.18.2; `SurvivalWorld::digCells`, `canDig`, `dig`).** A cell is one stud across and
+one plate high. Its material says which tool digs it well (`MatInfo::tool`: a shovel for earth, sand, gravel, clay,
+mud and snow, a pick for stone and ice, an axe also cutting ice) and how long it takes by hand (`hardness`); a pick
+needs copper for basalt, and a shovel digs at 0.4 × hardness / speed, a pick at 0.8 ×.
+- **Patches:** with a tool, one dig breaks up to `kDigSpan` × `kDigSpan` (5 × 5) cells across the aimed face, one cell
+  deep: on a top or bottom face 5 × 5 studs, on a side 5 studs across by 5 plates. A cell joins the patch if it's
+  solid, open on the side you dig from (cells under other ground are left), dug by the same tool (a shovel leaves the
+  rock in a bank of earth), breakable by it (its tier), and has nothing built, placed or growing on it
+  (`gatherBlockers` / `blockedBy`, gathered once for the patch). By hand, or sneaking, it's the one aimed cell.
+- **Cost:** a patch of n cells takes the sum of their times / √n, and tires you (3 stamina a cell alone) and wears the
+  tool by √n digs' worth: a full 5 × 5 costs five single digs. What it breaks comes as one stack per kind
+  ("+ 25 Dirt, 25 Snow"); snow lying on top of each column comes too.
+- **Client:** the patch is outlined round the aimed cell, the target line gives its size, and the hint offers Sneak for
+  a single stud. `canDig(c, seconds)` and `dig(c)` still dig the one cell.
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

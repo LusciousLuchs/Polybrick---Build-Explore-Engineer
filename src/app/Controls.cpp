@@ -49,7 +49,7 @@ std::vector<ActionInfo> makeTable() {
                         key(k::LeftShift));
     r.held = r.staysOn = true;
     ActionInfo& n = add(Act::Sneak, "foot.sneak", G::OnFoot, "Moving", "Sneak",
-                        "Slower and quieter: animals hear you from half as far. Flying, it takes you down.", key(k::LeftCtrl), L('C'));
+                        "Slower and quieter: animals hear you from half as far. Digging, a tool takes a single stud. Flying, it takes you down.", key(k::LeftCtrl), L('C'));
     n.held = n.staysOn = true;
     add(Act::Fly, "foot.fly", G::OnFoot, "Moving", "Fly on/off", "Creative only. Jump rises, Sneak sinks, Sprint goes fast.", L('F'))
         .staysOn = true;

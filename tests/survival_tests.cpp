@@ -2549,6 +2549,106 @@ static void testVesselsInWorld() {
   CHECK(!std::filesystem::exists(dir + "/vessels/v" + std::to_string(vid) + ".pbb"));
 }
 
+// A tool digs a patch up to 5x5 across the face: the cells the same tool digs, open on that side.
+static void testAreaDig() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  Player& pl = w.player();
+  world::Terrain& t = w.terrain();
+  using world::Mat;
+  for (ItemStack& s : pl.inv.slots) s = {};
+  // A block of dirt 9x9 studs and 4 plates thick, raised clear of the ground and whatever grows on it.
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+  const std::int64_t cx = px + 6, cz = pz, top = std::int64_t(std::floor(pl.pos.y / kPlateM)) + 12;
+  const auto reset = [&] {
+    for (std::int64_t x = cx - 6; x <= cx + 6; ++x)
+      for (std::int64_t z = cz - 6; z <= cz + 6; ++z)
+        for (std::int64_t y = top - 6; y <= top + 3; ++y)
+          t.setCell(x, y, z, std::abs(x - cx) <= 4 && std::abs(z - cz) <= 4 && y <= top && y >= top - 3 ? Mat::Dirt : Mat::Air);
+  };
+  const auto count = [&](CellPos c, Dir face, bool one = false) { return int(w.digCells(c, face, one).size()); };
+  reset();
+  const CellPos mid{cx, top, cz};
+
+  // By hand, one cell.
+  CHECK(count(mid, Dir::PosY) == 1);
+  float hand = 0;
+  CHECK(w.canDig(mid, Dir::PosY, false, &hand).ok && hand > 0);
+
+  // A shovel: the full 5x5 on top, centred on the aimed cell, which comes first.
+  pl.inv.add(item("pb:wooden_shovel"), 1);
+  const int shovel = pl.inv.bestTool("shovel");
+  CHECK(shovel >= 0);
+  std::vector<CellPos> cells = w.digCells(mid, Dir::PosY);
+  CHECK(cells.size() == 25 && cells.front() == mid);
+  bool square = true;
+  for (const CellPos& c : cells) square = square && c.y == top && std::abs(c.x - cx) <= 2 && std::abs(c.z - cz) <= 2;
+  CHECK(square);
+  // Sneaking, just the one; the old calls dig one too.
+  CHECK(count(mid, Dir::PosY, true) == 1);
+  // Five single digs' time for twenty-five cells.
+  float one = 0, area = 0;
+  std::vector<CellPos> shown;
+  CHECK(w.canDig(mid, Dir::PosY, true, &one).ok);
+  const Result can = w.canDig(mid, Dir::PosY, false, &area, &shown);
+  CHECK(can.ok && shown.size() == 25 && can.message.find("25 studs") != std::string::npos);
+  CHECK(std::abs(area - 5 * one) < 1e-3f && one < hand);
+  // A single dig at the corner, then the patch: five times the tiredness and the wear.
+  const ItemIndex dirt = g_rules.digItem(Mat::Dirt);
+  pl.needs.stamina = 100;
+  float dur = pl.inv.slots[std::size_t(shovel)].durability;
+  CHECK(w.dig({cx + 4, top, cz + 4}, Dir::PosY, true).ok);
+  const float wearOne = dur - pl.inv.slots[std::size_t(shovel)].durability;
+  CHECK(wearOne > 0 && std::abs(pl.needs.stamina - 97) < 1e-3f && pl.inv.count(dirt) == 1);
+  pl.needs.stamina = 100;
+  dur = pl.inv.slots[std::size_t(shovel)].durability;
+  Result r = w.dig(mid, Dir::PosY);
+  std::printf("  dug a patch: %s\n", r.message.c_str());
+  CHECK(r.ok && r.message.find("+ 25 ") != std::string::npos);
+  CHECK(pl.inv.count(dirt) == 26);
+  CHECK(std::abs(pl.needs.stamina - 85) < 1e-3f);
+  CHECK(std::abs((dur - pl.inv.slots[std::size_t(shovel)].durability) - 5 * wearOne) < 1e-3f);
+  bool gone = true;
+  for (const CellPos& c : cells) gone = gone && t.cell(c.x, c.y, c.z) == Mat::Air;
+  CHECK(gone && t.cell(cx + 3, top, cz) == Mat::Dirt);
+  // The layer below: only where it's open on top.
+  CHECK(count({cx - 2, top - 1, cz - 2}, Dir::PosY) == 9);
+
+  // At the corner of the block the patch is cut short.
+  reset();
+  CHECK(count({cx + 4, top, cz + 4}, Dir::PosY) == 9);
+  // A cell with something on top of it is buried: left alone.
+  t.setCell(cx + 2, top + 1, cz, Mat::Dirt);
+  CHECK(count(mid, Dir::PosY) == 24);
+
+  // Mixed ground: each tool takes only its own work, and only what it can break.
+  reset();
+  t.setCell(cx, top, cz, Mat::Stone);
+  t.setCell(cx - 1, top, cz, Mat::Stone);
+  t.setCell(cx + 1, top, cz, Mat::Basalt);
+  CHECK(count({cx, top, cz + 1}, Dir::PosY) == 22);  // the shovel leaves the rock
+  pl.inv.add(item("pb:stone_pick"), 1);
+  CHECK(count(mid, Dir::PosY) == 2);  // the stone, not the basalt or the earth
+  const int pick = pl.inv.bestTool("pick");
+  pl.inv.slots[std::size_t(pick)] = {};
+  pl.inv.add(item("pb:copper_pick"), 1);
+  CHECK(count(mid, Dir::PosY) == 3);
+  r = w.dig(mid, Dir::PosY);
+  CHECK(r.ok && t.cell(cx + 1, top, cz) == Mat::Air && t.cell(cx, top, cz + 1) == Mat::Dirt);
+
+  // Into the side of the block: five across and as many plates as there are, here four.
+  reset();
+  cells = w.digCells({cx + 4, top - 1, cz}, Dir::PosX);
+  CHECK(cells.size() == 20);
+  bool wall = true;
+  for (const CellPos& c : cells) wall = wall && c.x == cx + 4 && c.y >= top - 3 && c.y <= top && std::abs(c.z - cz) <= 2;
+  CHECK(wall);
+  CHECK(w.dig({cx + 4, top - 1, cz}, Dir::PosX).ok && t.cell(cx + 4, top, cz + 2) == Mat::Air && t.cell(cx + 3, top, cz) == Mat::Dirt);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -2577,6 +2677,7 @@ int main() {
   testSpoilage();
   testIceAndPreserving();
   testVesselsInWorld();
+  testAreaDig();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

@@ -263,6 +263,7 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:plank", 12);
   give("pb:campfire", 1);
   give("pb:workbench", 1);
+  give("pb:copper_shovel", 1);
   const pb::MaterialIndex wood = lib.findMaterial("pb:wood");
   for (const char* part : {"pb:brick_2x4", "pb:brick_2x2", "pb:plate_2x4", "pb:brick_1x4"})
     if (lib.findPart(part) != pb::kNoPart) inv.addPart(lib.findPart(part), wood, 12);

@@ -510,6 +510,7 @@ void SurvivalGame::updateActions(float dt) {
   targetText_.clear();
   targetWhy_.clear();
   targetHint_.clear();
+  digArea_.clear();
   targetColour_ = IM_COL32(255, 255, 255, 235);
 
   // Hotbar.
@@ -552,8 +553,15 @@ void SurvivalGame::updateActions(float dt) {
     case TargetKind::Terrain: {
       const world::Mat m = world_->terrain().cell(target_.cell.x, target_.cell.y, target_.cell.z);
       targetText_ = world::matInfo(m).name;
-      can = world_->canDig(target_.cell, &seconds);
-      key = "t" + std::to_string(target_.cell.x) + "," + std::to_string(target_.cell.y) + "," + std::to_string(target_.cell.z);
+      // A tool breaks a patch across the face; sneaking, just the one stud.
+      const bool one = walk_.sneaking;
+      can = world_->canDig(target_.cell, target_.face, one, &seconds, &digArea_);
+      if (digArea_.size() > 1) {
+        targetText_ += "  (" + std::to_string(digArea_.size()) + " studs)";
+        targetHint_ = actionKeys(settings_.controls, Act::Sneak) + ": dig a single stud";
+      }
+      key = "t" + std::to_string(target_.cell.x) + "," + std::to_string(target_.cell.y) + "," + std::to_string(target_.cell.z) +
+            "/" + std::to_string(int(target_.face)) + (one ? "s" : "");
       break;
     }
     case TargetKind::Part: {
@@ -718,7 +726,9 @@ void SurvivalGame::updateActions(float dt) {
         featureCache_.erase(world::chunkKey(std::int64_t(std::floor(target_.feature.x / kChunkM)),
                                             std::int64_t(std::floor(target_.feature.z / kChunkM))));
       } else if (target_.kind == TargetKind::Terrain) {
-        r = world_->dig(target_.cell);
+        r = world_->dig(target_.cell, target_.face, walk_.sneaking);
+        for (const CellPos& c : digArea_)
+          featureCache_.erase(world::chunkKey(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells)));
         featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
       } else if (target_.kind == TargetKind::Part) {
         r = world_->dismantle(target_.part);
@@ -1214,10 +1224,14 @@ void SurvivalGame::drawWorld() {
 
   // What's aimed at.
   if (target_.kind == TargetKind::Terrain && !buildMode_) {
-    const CellPos& c = target_.cell;
-    r_.drawBoxOutline({{c.x * kTicksPerStud, c.y * kTicksPerPlate, c.z * kTicksPerStud},
-                       {(c.x + 1) * kTicksPerStud, (c.y + 1) * kTicksPerPlate, (c.z + 1) * kTicksPerStud}},
-                      Color{20, 20, 20, 255});
+    // The aimed cell, and the rest of the patch a dig would take with it.
+    const auto outline = [&](const CellPos& c, Color col) {
+      r_.drawBoxOutline({{c.x * kTicksPerStud, c.y * kTicksPerPlate, c.z * kTicksPerStud},
+                         {(c.x + 1) * kTicksPerStud, (c.y + 1) * kTicksPerPlate, (c.z + 1) * kTicksPerStud}},
+                        col);
+    };
+    for (std::size_t i = 1; i < digArea_.size(); ++i) outline(digArea_[i], Color{60, 60, 60, 200});
+    outline(target_.cell, Color{20, 20, 20, 255});
   }
   if (target_.kind == TargetKind::Feature && !buildMode_) {
     const world::FeatureDef& d = features_.def(target_.feature.def);
@@ -2799,7 +2813,10 @@ void SurvivalGame::drawHelp() {
   // The animals, from the species file: enemies, neutrals, and what tames which.
   static std::string footer;
   footer = "Start: pick up fallen branches, loose stones and grass (fibre). Twist fibre into cordage, make a stone axe and "
-           "pick, then a workbench. Keep fed, watered and warm.\n\nFood: what you eat matters as much as how much. "
+           "pick, then a workbench. Keep fed, watered and warm.\n\nDigging: a shovel (earth, sand, clay, snow) or a "
+           "pick (stone, ice) breaks a patch up to 5 x 5 studs across the face you aim at, as outlined; it takes "
+           "what that tool digs and leaves what's under other ground, built on or growing. A patch takes as long, "
+           "and tires you and wears the tool as much, as five single digs. Sneak to dig a single stud.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
            "well fed: you heal and recover faster. Let one run low and it costs you (weak, no energy, no healing, or the "
