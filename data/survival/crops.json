@@ -17,12 +17,12 @@
       "water": "medium",
       "yields": [
         {
-          "item": "pb:wheat",
-          "min": 3,
-          "max": 5
+          "item": "pb:wheat_sheaf",
+          "min": 2,
+          "max": 3
         },
         {
-          "item": "pb:straw",
+          "item": "pb:wheat",
           "min": 1,
           "max": 2
         }
@@ -55,12 +55,12 @@
       "water": "low",
       "yields": [
         {
-          "item": "pb:barley",
-          "min": 3,
-          "max": 5
+          "item": "pb:barley_sheaf",
+          "min": 2,
+          "max": 3
         },
         {
-          "item": "pb:straw",
+          "item": "pb:barley",
           "min": 1,
           "max": 2
         }
@@ -92,14 +92,14 @@
       "water": "low",
       "yields": [
         {
-          "item": "pb:rye",
-          "min": 3,
-          "max": 4
+          "item": "pb:rye_sheaf",
+          "min": 2,
+          "max": 3
         },
         {
-          "item": "pb:straw",
+          "item": "pb:rye",
           "min": 1,
-          "max": 3
+          "max": 2
         }
       ],
       "fertilityTake": 20,

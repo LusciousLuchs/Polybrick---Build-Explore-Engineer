@@ -150,10 +150,10 @@ These already exist:
 | Method | Where | Makes | Notes |
 |---|---|---|---|
 | Salting (built, 0.14) | By hand, with a knife | 2 raw meat + 1 salt → 2 salted meat | Keeps about 60 days. Eating it makes you thirsty. Later: soaked, it goes in stews |
-| Salt (built, 0.14) | A **salt pan** in the sun (a pot of seawater → 2 salt in 5 minutes); boiling a pot dry at a campfire (1 salt) | Salt | Later: salt flats in deserts and badlands, scraped by hand |
+| Salt (built, 0.14; salt flats 0.19.1) | A **salt pan** in the sun (a pot of seawater → 2 salt in 5 minutes); boiling a pot dry at a campfire (1 salt); **salt flats** in deserts and badlands, gathered by hand (1–3 salt, back in 12 days) | Salt | |
 | Drying (built, 0.14) | **Drying rack**, outdoors | Raw meat → jerky; berries → dried berries; mushrooms → dried mushrooms | 0.2–2× speed by warmth and dry air; nothing dries at night or under a roof. Jerky keeps 90 days, dried fruit 120 |
 | Pemmican (built, 0.14) | Workbench (pounded, with a hammer) | 2 jerky + 2 dried berries + 2 nuts → 3 pemmican | Protein, fat and produce in one; keeps about 240 days. Later: tallow can stand in for nuts |
-| Sauerkraut | Pottery jar | Cabbage + salt → sauerkraut in 3 days | Keeps about 90 days |
+| Sauerkraut (built, 0.19.1) | Crock | 2 cabbages + salt → 3 sauerkraut (4 minutes, with a knife) | Keeps about 90 days |
 | Smoking (later) | Smokehouse | Smoked meat and fish | Works in any weather; keeps about 60 days |
 | Dairy | Section 6 | Butter, fresh cheese, aged cheese | Cheese is how milk keeps |
 | Drying grain and legumes | Threshing floor, granary | Grain, beans, peanuts, soybeans | Keep for a year or more if dry |
@@ -183,11 +183,11 @@ These already exist:
 - **Fertility.** Each plot has fertility from 0 to 100.
   - A harvest takes 15–30.
   - Legumes give 20 back.
-  - Manure, compost or bone meal add 30.
+  - Compost adds 25 (built, 0.19.1); later manure and bone meal.
   - Rotating crops, and leaving a field fallow, works the way it does on a real farm.
 - **Harvest.**
   - A crop is ripe for 4 days, then overripe, at half the yield.
-  - Pick ripe crops by hand. A **sickle** cuts 3 × 3 plots of grain at once, and later a **scythe** cuts 5 × 5.
+  - Pick ripe crops by hand. A **sickle** cuts 3 × 3 plots of grain at once (built, 0.19.1), and later a **scythe** cuts 5 × 5.
   - Every harvest gives some seed back.
 
 | Crop | Kind | Sow | Days | Grows at | Frost | Water | Groups | Seed from |
@@ -204,12 +204,12 @@ These already exist:
 | Soybeans | Legume | Late spring | 10 | 15–32 °C | Tender | Medium | Protein, fat | Villagers |
 | Peanuts | Legume | Late spring | 14 | 18–35 °C | Tender | Low | Protein, fat | Villagers; best in sandy ground |
 
-- **From field to table:**
+- **From field to table (built, 0.19.1):**
   - Threshing with a flail on a threshing floor gives grain and straw.
   - A quern grinds grain into flour (later a millstone, then wind and water mills: section 12 energy).
   - A clay bread oven bakes bread, which is better than flatbread.
   - Maize makes cornmeal and cornbread. Potatoes are boiled or baked. Beans are dried and stewed. Peanuts are roasted.
-  - Straw becomes hay, bedding, thatch and ice-house lining.
+  - Straw becomes hay (built) and compost (built); later bedding, thatch and ice-house lining.
 - **Greenhouses** (later, once glass exists) keep plants above 10 °C so they grow in winter.
 - **Implementation:**
   - Plots are world state, like harvested features: position, crop, planting day, growth, water, fertility, and when
@@ -474,7 +474,7 @@ something sooner.
 | 0.18.1 Leaves and grass (built) | Leafy trees and bushes, grass blades and reeds from Blender, shaded dark inside and light at the tips; aiming no longer walks the terrain far ahead |
 | 0.18.2 Area digging (built) | Shovels, picks and axes on ice break a patch up to 5 × 5 studs across the face you dig, outlined before you dig; sneak for one stud |
 | 0.19 Farming (built) | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops in four stages; watering, fertility, frost, overwintering grains; crops that go over and rot |
-| 0.19.1 From field to table | Compost heaps; sickle; threshing floor and flail; quern and flour; bread oven and bread; sauerkraut; salt flats; straw for hay and thatch |
+| 0.19.1 From field to table (built) | Compost heaps and compost on plots; sickles that reap a 3 × 3 of grain plots; sheaves, the threshing floor and flail; quern, flour and cornmeal; the bread oven and four breads; crock and sauerkraut; salt flats; straw to hay for the animals (thatch waits for building parts) |
 | 0.20 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
 | 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |

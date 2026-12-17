@@ -100,6 +100,25 @@ def hoe():
                               B(-34, 34, -745, -715, 40, 100, studs=True)]
 
 
+def sickle():
+    # A sickle: a short handle with a ferrule, a neck rising from it, and a blade that hooks out over the side (+x) in a
+    # half circle and comes back down to a point, from overlapping blocks along the arc.
+    blade = []
+    cx, cy, r, n = 58, 150, 58, 11
+    for i in range(n):
+        a = math.pi - math.pi * 1.1 * i / (n - 1)            # from the top of the neck, over the top, down past level
+        x, y = cx + r * math.cos(a), cy + r * math.sin(a)
+        w = 12 if i < n - 3 else 12 - 3 * (i - (n - 4))       # tapering to the point
+        blade.append(B(x - w, x + w, y - w, y + w, -4, 4))
+    return grip(-50, 60) + [B(-18, 18, 60, 74, -9, 9, studs=True), B(-8, 8, 74, 152, -4, 4)] + blade
+
+
+def flail():
+    # A threshing flail: a long handstaff, a short cord, and a heavy swingle hanging off it.
+    return grip(-520, 300) + [B(-14, 14, -536, -520, -14, 14), B(-5, 15, 300, 365, -5, 5, "string"),
+                              B(0, 40, 360, 720, -20, 20, studs=True)]
+
+
 def spear():
     return grip(-900, 1000, 26) + [B(-18, 18, 975, 1010, -18, 18, "grip", True), B(-22, 22, 1010, 1120, -6, 6),
                                    B(-12, 12, 1120, 1160, -5, 5), B(-5, 5, 1160, 1180, -4, 4)]
@@ -191,7 +210,7 @@ def item():
 
 
 MODELS_DEF = {"knife": knife, "sword": sword, "axe": axe, "war_axe": war_axe, "pick": pick, "hammer": hammer,
-              "shovel": shovel, "hoe": hoe, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
+              "shovel": shovel, "hoe": hoe, "sickle": sickle, "flail": flail, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
               "javelin": javelin, "atlatl": atlatl, "slingshot": slingshot, "shield": shield,
               "arrow": arrow, "dart": dart, "stone": stone, "item": item}
 

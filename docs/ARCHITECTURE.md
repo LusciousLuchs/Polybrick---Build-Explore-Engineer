@@ -34,6 +34,7 @@ their release order.
 | Area digging: a shovel, a pick or an axe on ice breaks a patch up to 5 × 5 studs across the aimed face; sneak for one stud | Built (`SurvivalWorld::digCells`, section 13) |
 | Farming: hoes turn 2 × 2 plots; seeds from eleven wild plants; wheat, barley, rye, maize, carrots, potatoes, onions, cabbages, beans, soybeans and peanuts in four stages; water, fertility, frost, overwintering grains; crops that go over and rot | Built (`survival/Farming`, `data/survival/crops.json`, `art/nature/crops.py`, section 13) |
 | Skills: Mining, Farming, Husbandry, Crafting and Survival rise by doing, to level 10, and quicken or enrich what they cover; a Skills panel in the pack | Built (`survival/Farming`, section 13) |
+| From field to table: sickles reap a 3 × 3 of grain plots; sheaves threshed with a flail on a threshing floor; a quern for flour and cornmeal; a bread oven for four breads; a crock for sauerkraut; compost heaps and compost that feeds a plot; hay; salt flats | Built (`survival/Farming`, `data/survival/{items,processes,stations}.json`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
@@ -848,6 +849,32 @@ needs copper for basalt, and a shovel digs at 0.4 × hardness / speed, a pick at
 - **Client.** The hoe outlines the plot it would turn (green) and the target line says why not; the aimed plot or crop
   shows its state ("Wheat, ripe, dry 1 day, poor earth"); Use with seeds in hand sows, with a pot of water waters;
   the hoe has a held pose; the F1 help has a Farming paragraph.
+
+**From field to table (built, 0.19.1; `SurvivalWorld::reap/sickleNeighbours/fertilize`, `data/survival/processes.json`).**
+- **Sheaves.** Wheat, barley and rye yield sheaves (2–3) and a little loose grain to sow (1–2); maize stays cobs. A
+  sheaf threshed on a threshing floor (a 5 × 5 stone slab) with a flail (tool kind "flail", two sticks and a cord)
+  gives 2 grain and 1 straw. A quern (two stones, made at the stoneworking bench) grinds 3 grain to 2 flour, or maize
+  to cornmeal; a bread oven (clay on stone, `fuel`, with a lit glow model like the furnace) bakes 3 flour and a pot of
+  water into 2 loaves (bread, barley bread, rye bread that keeps 10 days, cornbread), each worth far more than a
+  flatbread. A crock (shaped from clay, fired at a campfire) ferments 2 cabbages and a salt, with a knife, into 3
+  sauerkraut (90-day shelf, a greens food). These are ordinary stations and processes: nothing in the rules knows them
+  by name.
+- **Sickles.** Tool kind "sickle" (flint by hand; copper, bronze, iron cast or forged; also a weak cutting weapon).
+  With one in the pack `canReap` is quicker than with a knife (speed × 1.6), and `reap` on a grain plot also reaps the
+  eight plots round it (`sickleNeighbours`: the 3 × 3 of plot keys, those with ripe or dead grain at about the same
+  height), wearing the sickle a use per plot and stopping if it breaks; `reapPlot` does one plot's yields, fertility and
+  skill, and the message tallies everything ("+ 7 Sheaf of wheat, 4 Wheat (3 plots)"). `canReap`'s message counts them
+  ("Reap the wheat and 8 more").
+- **Compost.** A compost heap (sticks, cord and leaves, by hand) turns straw and leaves, leaves and grass, or rot into
+  compost. `canFertilize`/`fertilize(cell, slot)` use one compost on a plot for `kCompostFertility` (25) fertility, to
+  100, and a Farming point; the client's Use with compost in hand does it, with a "feed the earth" hint.
+- **Straw and salt.** Straw bundles into hay (4 straw and a cord → 2), a tame food of the grazers that eat wild grain
+  (`species.json`). Salt flats (`salt_flat` in `features.json`, mineral, deserts and badlands) are gathered by hand for
+  1–3 salt and regrow in 12 days.
+- **Models.** `art/nature/build_nature.py`: `station_compost_heap` (heap, frame, straw), `station_threshing_floor`
+  (floor, grain), `station_quern` (stone, handle), `station_bread_oven` (dome, stone, glow), `station_crock` (clay, lid)
+  and `salt_flat`; `art/weapons/build_weapons.py`: `sickle` and `flail` (held with poses of their own). The `--demo` kit
+  places the five stations with the oven baking.
 
 **Skills (built, 0.19.0; `Skill`, `SurvivalWorld::gainSkill/skillLevel`).** Five skills rise by doing, each to level
 10 (`skillLevel` = √(xp / 20), so each level costs more): Mining (every stud dug), Farming (tilling 3, sowing 1,

@@ -116,7 +116,7 @@
       "group": [3, 7], "size": [0.5, 2.0, 2.8], "scale": [0.92, 1.08], "young": 0.25,
       "health": 70, "speed": {"walk": 1.6, "run": 10.5, "turn": 4}, "step": 0.55,
       "senses": {"sight": 32, "hearing": 20},
-      "kind": "neutral", "tame": {"foods": ["pb:wild_grain", "pb:wild_greens"], "feeds": [4, 6]},
+      "kind": "neutral", "tame": {"foods": ["pb:wild_grain", "pb:hay", "pb:wild_greens"], "feeds": [4, 6]},
       "temperament": "skittish", "schedule": "day", "diet": "grazer",
       "traits": ["herd", "sentinel", "kick"],
       "attack": {"damage": 14, "reach": 0.6, "cooldown": 2.0, "windup": 0.4, "type": "blunt", "style": "kick", "knock": 6, "toss": 3},

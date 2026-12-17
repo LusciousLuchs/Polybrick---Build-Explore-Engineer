@@ -272,6 +272,14 @@
       "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 4,
                   "drops": [{"item": "pb:stick", "min": 2, "max": 3}, {"item": "pb:log", "min": 0, "max": 1}]}
     },
+    {
+      "id": "salt_flat", "name": "Salt flat",
+      "models": [{"mesh": "art/nature/models/salt_flat.obj", "color": [236, 234, 226]}],
+      "scaleMin": 0.8, "scaleMax": 1.4, "radius": 0, "height": 0.15, "mineral": true,
+      "density": {"desert": 0.25, "badlands": 0.3, "tropical_coast": 0.08, "savannah": 0.03},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 2.5, "regrowDays": 12,
+                  "drops": [{"item": "pb:salt", "min": 1, "max": 3}]}
+    },
     {"id": "crop_wheat_0", "name": "Wheat (seedlings)", "crop": true, "foliage": "withers",
       "models": [{"mesh": "art/nature/models/crop_sprouts.obj", "color": [124, 192, 84], "leaves": true}],
       "scaleMin": 1.0, "scaleMax": 1.0, "radius": 0, "height": 0.1,

@@ -8,7 +8,8 @@
 //   --look YAW,PITCH    point the survival camera (degrees)   --time T  time of day, 0..1 (0.5 is noon)
 //   --at X,Z            (survival) stand on the ground here, in metres
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
-//   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox and a drying rack
+//   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox, a drying
+//                                                                    rack, and the field-to-table stations with a bread oven at work
 //   --farm DAYS         (survival) level a field east of you, till a plot of every crop at four stages and water it
 //                       for DAYS days (16 ripens them all), then stand at its edge; needs warm weather
 //   --station           open the last placed workstation's window   --open STATION   the last one of these (pb:icebox)
@@ -323,7 +324,7 @@ void demoFarm(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, 
     }
   }
   // Stand at the west edge of the field, on the middle crop's row, looking along it (yaw 90 looks east).
-  pl.pos = {(x0 - 1.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (z0 + 1 + 4 * (crops / 2)) * pb::world::kCellM};
+  pl.pos = {(x0 - 1.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (z0 + 1) * pb::world::kCellM};  // the wheat row
   pl.spawn = home;
   pl.needs = Needs{};
   pl.inv = keep;
@@ -459,6 +460,30 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   if (const std::uint32_t box = placeAt("pb:icebox", 1.8, 3.4))
     fill(box, {Food{"pb:raw_meat", 4, 0.95f}, Food{"pb:berries", 10, 0.9f}, Food{"pb:ice", 8, 0.85f},
                Food{"pb:salted_meat", 3, 1}, Food{"pb:cooked_meat", 2, 0.8f}, Food{"pb:ice", 4, 0.6f}});
+  // From field to table (0.19.1): a bread oven at work, a threshing floor, a quern, a crock and a compost heap in a
+  // row further on, and in the pack a sickle, a flail, sheaves, compost and a loaf to try them with.
+  for (const char* id : {"pb:bread_oven", "pb:threshing_floor", "pb:quern", "pb:crock", "pb:compost_heap"}) give(id, 1);
+  if (const std::uint32_t oven = placeAt("pb:bread_oven", 10.5, -2.2)) {
+    give("pb:log", 2);
+    for (int i = 0; i < pb::survival::Inventory::kSlots; ++i)
+      if (!inv.slots[std::size_t(i)].empty() && rules.item(inv.slots[std::size_t(i)].item).id == "pb:log") {
+        w.addFuel(oven, i, 2);
+        break;
+      }
+    w.setLit(oven, true);
+    give("pb:wheat_flour", 3);
+    give("pb:pot_of_water", 1);
+    queueAt(oven, "bake_bread", 1);
+  }
+  placeAt("pb:threshing_floor", 10.6, 0.6);
+  placeAt("pb:quern", 10.2, 2.8);
+  placeAt("pb:crock", 10.2, 4.0);
+  placeAt("pb:compost_heap", 10.6, -4.6);
+  give("pb:flint_sickle", 1);
+  give("pb:flail", 1);
+  give("pb:wheat_sheaf", 6);
+  give("pb:compost", 3);
+  give("pb:bread", 2);
   give("pb:ice", 3);
   give("pb:salt", 4);
   give("pb:jerky", 6);

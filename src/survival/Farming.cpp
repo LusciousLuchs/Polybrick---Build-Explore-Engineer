@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstdio>
+#include <map>
 
 #include "world/Climate.hpp"
 #include "world/Noise.hpp"
@@ -363,7 +364,57 @@ Result SurvivalWorld::water(CellPos c, int slot) {
   return r;
 }
 
+Result SurvivalWorld::canFertilize(CellPos c, int slot) const {
+  if (player_.dead || slot < 0 || slot >= Inventory::kSlots) return Result::no("");
+  const ItemStack& s = player_.inv.slots[std::size_t(slot)];
+  if (s.empty() || rules_.item(s.item).id != "pb:compost") return Result::no("Needs compost");
+  const Plot* p = plotAt(c);
+  if (!p) return Result::no("Nothing there to feed");
+  if (!inReach({(p->cell.x + 1) * kCellM, (p->cell.y + 1) * kPlateM, (p->cell.z + 1) * kCellM})) return Result::no("Too far away");
+  if (p->fertility >= 99.5f) return Result::no("The earth is as rich as it gets");
+  return Result::yes("Feed the earth");
+}
+
+Result SurvivalWorld::fertilize(CellPos c, int slot) {
+  Result r = canFertilize(c, slot);
+  if (!r.ok) return r;
+  ItemStack& s = player_.inv.slots[std::size_t(slot)];
+  if (--s.count <= 0) s = {};
+  Plot& p = plots_[plotKey(c.x, c.z)];
+  p.fertility = std::min(100.0f, p.fertility + kCompostFertility);
+  r.message = "Fed the earth: " + std::string(p.fertility >= 60 ? "fertile" : p.fertility >= 30 ? "middling" : "still poor") +
+              " (" + std::to_string(int(std::lround(p.fertility))) + " of 100)";
+  const std::string up = gainSkill(Skill::Farming, 1);
+  if (!up.empty()) r.message += ". " + up;
+  return r;
+}
+
 // ---- Reaping ----------------------------------------------------------------------------------------------------------
+
+namespace {
+// The plots a sickle takes with the one aimed at: the eight round it, with ripe or dead grain, at about its height.
+bool sickleTakes(const Plot& aimed, const Plot& other, const std::vector<CropDef>& crops) {
+  if (&aimed == &other || other.bare() || (!other.ripe() && !other.dead)) return false;
+  if (crops[other.crop].kind != "grain") return false;
+  return std::llabs(other.cell.x - aimed.cell.x) <= SurvivalWorld::kPlotSpan && std::llabs(other.cell.z - aimed.cell.z) <= SurvivalWorld::kPlotSpan &&
+         std::llabs(other.cell.y - aimed.cell.y) <= 3;
+}
+}  // namespace
+
+int SurvivalWorld::sickleNeighbours(const Plot& p, std::vector<std::uint64_t>* keys) const {
+  if (p.bare() || rules_.crop(p.crop).kind != "grain" || player_.inv.bestTool("sickle") < 0) return 0;
+  int n = 0;
+  for (int dx = -1; dx <= 1; ++dx)
+    for (int dz = -1; dz <= 1; ++dz) {
+      if (dx == 0 && dz == 0) continue;
+      const std::uint64_t key = plotKey(p.cell.x + dx * kPlotSpan, p.cell.z + dz * kPlotSpan);
+      const auto it = plots_.find(key);
+      if (it == plots_.end() || !sickleTakes(p, it->second, rules_.crops())) continue;
+      ++n;
+      if (keys) keys->push_back(key);
+    }
+  return n;
+}
 
 Result SurvivalWorld::canReap(std::uint64_t id, float* seconds) const {
   if (player_.dead) return Result::no("");
@@ -377,28 +428,32 @@ Result SurvivalWorld::canReap(std::uint64_t id, float* seconds) const {
     return Result::no(crop.name + ": " + std::to_string(left) + (left == 1 ? " day" : " days") + " to go");
   }
   float s = kReapSeconds;
-  if (const int knife = player_.inv.bestTool("knife"); knife >= 0)
+  if (const int sickle = player_.inv.bestTool("sickle"); sickle >= 0)
+    s /= rules_.item(player_.inv.slots[std::size_t(sickle)].item).tool.speed * 1.6f;
+  else if (const int knife = player_.inv.bestTool("knife"); knife >= 0)
     s /= rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed * 1.25f;
   if (player_.needs.stamina < 5) s *= 1.5f;
   s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
-  return Result::yes((p->dead ? "Clear the dead " + lowerName(crop.name) : "Reap the " + lowerName(crop.name)) + " (" + fmtSecs(s) + ")");
+  std::string what = p->dead ? "Clear the dead " + lowerName(crop.name) : "Reap the " + lowerName(crop.name);
+  if (const int more = sickleNeighbours(*p, nullptr); more > 0) what += " and " + std::to_string(more) + " more";
+  return Result::yes(what + " (" + fmtSecs(s) + ")");
 }
 
-Result SurvivalWorld::reap(std::uint64_t id) {
-  Result r = canReap(id, nullptr);
-  if (!r.ok) return r;
-  Plot& p = plots_[id ^ kCropIdMark];
+// Reaps one plot: its yields go to the pack (or the hand tray), tallied in `got`; the plot is left bare.
+void SurvivalWorld::reapPlot(std::uint64_t key, std::map<ItemIndex, int>& got, bool& over, std::string& levelUp) {
+  Plot& p = plots_[key];
   const CropDef& crop = rules_.crop(p.crop);
-  player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 4.0f);
-  std::string got;
+  const std::uint64_t id = cropFeatureId(key);
   if (p.dead) {
-    r.message = "Cleared the dead " + lowerName(crop.name);
-    gainSkill(Skill::Farming, 1);
+    levelUp = gainSkill(Skill::Farming, 1);
   } else {
     const float f = skillFraction(Skill::Farming);
     float scale = 1.0f + kFarmingYield * f;
-    if (p.ripeDays > kOverripeDays) scale *= 0.5f;
+    if (p.ripeDays > kOverripeDays) {
+      scale *= 0.5f;
+      over = true;
+    }
     if (p.fertility < 30) scale *= 0.5f;
     for (std::size_t i = 0; i < crop.yields.size(); ++i) {
       const CropYield& y = crop.yields[i];
@@ -410,22 +465,53 @@ Result SurvivalWorld::reap(std::uint64_t id) {
       int count = int(std::floor(n));
       if (pb::noise::unit(pb::noise::mix64(h)) < double(n - float(count))) ++count;
       if (count <= 0) continue;
-      if (const int over = player_.inv.add(item, count); over > 0) player_.handOutput.items[item] += over;
-      if (!got.empty()) got += ", ";
-      got += std::to_string(count) + " " + rules_.item(item).name;
+      if (const int overflow = player_.inv.add(item, count); overflow > 0) player_.handOutput.items[item] += overflow;
+      got[item] += count;
     }
     ++rolls_;
     p.fertility = std::clamp(p.fertility - float(crop.fertilityTake) * (1.0f - kFarmingYield * f) + float(crop.fertilityGive), 0.0f, 100.0f);
-    r.message = got.empty() ? "Nothing worth keeping" : "+ " + got;
-    if (p.ripeDays > kOverripeDays) r.message += " (it had gone over)";
     const std::string up = gainSkill(Skill::Farming, 5);
-    if (!up.empty()) r.message += ". " + up;
+    if (!up.empty()) levelUp = up;
   }
   p.crop = kNoCrop;
   p.growth = 0;
   p.ripeDays = p.dryDays = 0;
   p.dead = false;
   habitat_.forgetChunk(world::chunkKey(floorDiv(p.cell.x, world::kChunkCells), floorDiv(p.cell.z, world::kChunkCells)));
+}
+
+Result SurvivalWorld::reap(std::uint64_t id) {
+  Result r = canReap(id, nullptr);
+  if (!r.ok) return r;
+  const std::uint64_t key = id ^ kCropIdMark;
+  const Plot& aimed = plots_[key];
+  const CropDef& crop = rules_.crop(aimed.crop);
+  const bool wasDead = aimed.dead;
+  std::vector<std::uint64_t> keys{key};
+  sickleNeighbours(aimed, &keys);
+  const int sickle = player_.inv.bestTool("sickle");
+  std::map<ItemIndex, int> got;
+  bool over = false, broke = false;
+  std::string levelUp;
+  int plotsReaped = 0;
+  for (const std::uint64_t k : keys) {
+    if (plotsReaped > 0 && broke) break;  // the sickle went: the rest stands
+    reapPlot(k, got, over, levelUp);
+    ++plotsReaped;
+    player_.needs.stamina = std::max(0.0f, player_.needs.stamina - (plotsReaped == 1 ? 4.0f : 2.0f));
+    if (sickle >= 0 && keys.size() > 1 && player_.inv.wear(sickle, wearAmount())) broke = true;
+  }
+  std::string s;
+  for (const auto& [item, count] : got) {
+    if (!s.empty()) s += ", ";
+    s += std::to_string(count) + " " + rules_.item(item).name;
+  }
+  if (got.empty()) r.message = wasDead && plotsReaped == 1 ? "Cleared the dead " + lowerName(crop.name) : "Nothing worth keeping";
+  else r.message = "+ " + s;
+  if (plotsReaped > 1) r.message += " (" + std::to_string(plotsReaped) + " plots)";
+  if (over) r.message += " (some had gone over)";
+  if (broke) r.message += ". Your sickle broke!";
+  if (!levelUp.empty()) r.message += ". " + levelUp;
   return r;
 }
 

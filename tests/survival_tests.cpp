@@ -87,7 +87,7 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
-  CHECK(g_rules.stations().size() == 13);
+  CHECK(g_rules.stations().size() == 18);
   // Every catalog brick can be made from wood and from stone; boat parts from wood, by recipes of their own.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
@@ -2668,8 +2668,10 @@ static void testFarming() {
   const int before = pl.inv.count(wheat), straw = pl.inv.count(item("pb:straw"));
   const float fert = plot->fertility;
   CHECK(w.harvest(cropId).ok);
-  CHECK(pl.inv.count(wheat) >= before + 3 && pl.inv.count(wheat) <= before + 5);
-  CHECK(pl.inv.count(item("pb:straw")) >= straw + 1);
+  // Grain comes in as sheaves (to thresh for grain and straw) and a little loose grain to sow.
+  CHECK(pl.inv.count(wheat) >= before + 1 && pl.inv.count(wheat) <= before + 2);
+  CHECK(pl.inv.count(item("pb:wheat_sheaf")) >= 2 && pl.inv.count(item("pb:wheat_sheaf")) <= 3);
+  CHECK(pl.inv.count(item("pb:straw")) == straw);
   CHECK(plot->bare() && plot->fertility < fert && plot->fertility > fert - 26);
   CHECK(!w.findFeature(cropId, cf));
   CHECK(w.skillXp(Skill::Farming) >= 9);
@@ -2713,6 +2715,189 @@ static void testFarming() {
   CHECK(w.plotAt(aim) == nullptr && w.plots().empty());
   CHECK(t.cell(corner.x, top, corner.z) == Mat::Air && t.cell(corner.x + 1, top, corner.z + 1) == Mat::Dirt);
   CHECK(w.skillXp(Skill::Mining) > 0);
+}
+
+// From field to table (0.19.1): a sickle reaps the grain on the plots beside the one aimed at; compost feeds a plot;
+// sheaves are threshed with a flail, grain ground at a quern, flour baked in a lit bread oven, cabbage fermented in a
+// crock; straw composts and bundles into hay; salt flats give salt by hand.
+static void testFieldToTable() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  Player& pl = w.player();
+  world::Terrain& t = w.terrain();
+  using world::Mat;
+  for (ItemStack& s : pl.inv.slots) s = {};
+  // A level patch of dirt in high summer, big enough for a 3 x 3 of plots.
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+  const std::int64_t cx = px + 7, cz = pz, top = std::int64_t(std::floor(pl.pos.y / kPlateM)) + 12;
+  for (std::int64_t x = cx - 7; x <= cx + 7; ++x)
+    for (std::int64_t z = cz - 7; z <= cz + 7; ++z)
+      for (std::int64_t y = top - 4; y <= top + 3; ++y)
+        t.setCell(x, y, z, std::abs(x - cx) <= 6 && std::abs(z - cz) <= 6 && y <= top && y >= top - 3 ? Mat::Dirt : Mat::Air);
+  w.setTime(w.daySeconds() * (info.seasonDays * 1.5 + 0.4));
+  const std::int64_t x0 = floorDiv(cx, 2) * 2 - 2, z0 = floorDiv(cz, 2) * 2 - 2;  // the 3 x 3 of plots' corner
+  pl.pos = {(x0 - 1.5) * world::kCellM, (top + 1) * kPlateM, (z0 + 3) * world::kCellM};
+  const ItemIndex wheat = item("pb:wheat"), sheaf = item("pb:wheat_sheaf"), pot = item("pb:pot_of_water");
+  pl.inv.add(item("pb:wooden_hoe"), 1);
+  pl.inv.add(wheat, 9);
+  int tilled = 0, sown = 0;
+  for (int i = 0; i < 3; ++i)
+    for (int k = 0; k < 3; ++k) {
+      const CellPos c{x0 + 2 * i, top, z0 + 2 * k};
+      pl.pos = {(c.x - 1.5) * world::kCellM, (top + 1) * kPlateM, (c.z + 1) * world::kCellM};
+      tilled += w.till(c).ok;
+      sown += w.sow(c, slotOf(w, wheat)).ok;
+    }
+  CHECK(tilled == 9 && sown == 9);
+  pl.pos = {(x0 + 3) * world::kCellM, (top + 1) * kPlateM, (z0 + 3) * world::kCellM};  // in the middle, in reach of all
+  const auto plotAt = [&](int i, int k) { return w.plotAt({x0 + 2 * i, top, z0 + 2 * k}); };
+  // Water them all every day until every one is ripe.
+  int days = 0;
+  auto allRipe = [&] {
+    for (int i = 0; i < 3; ++i)
+      for (int k = 0; k < 3; ++k)
+        if (!plotAt(i, k)->ripe()) return false;
+    return true;
+  };
+  for (; days < 20 && !allRipe(); ++days) {
+    for (int i = 0; i < 3; ++i)
+      for (int k = 0; k < 3; ++k) {
+        pl.inv.add(pot, 1);
+        w.water({x0 + 2 * i, top, z0 + 2 * k}, slotOf(w, pot));
+      }
+    for (ItemStack& s : pl.inv.slots)
+      if (!s.empty() && (s.item == item("pb:fired_pot") || s.item == pot)) s = {};
+    runFor(w, float(w.daySeconds()) + 1);
+    pl.needs = Needs{};
+  }
+  std::printf("  field: nine plots of wheat ripe after %d days\n", days);
+  CHECK(allRipe());
+  // With a knife the middle plot alone is reaped; with a sickle, all nine, each wearing the sickle a use.
+  const std::uint64_t midId = SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(x0 + 2, z0 + 2));
+  pl.inv.add(item("pb:flint_knife"), 1);
+  Result can = w.canHarvest(midId);
+  CHECK(can.ok && can.message.find("Reap the wheat (") == 0);
+  pl.inv.add(item("pb:flint_sickle"), 1);
+  const int sickle = slotOf(w, item("pb:flint_sickle"));
+  const float uses = pl.inv.slots[std::size_t(sickle)].durability;
+  float secs = 0;
+  can = w.canHarvest(midId, &secs);
+  CHECK(can.ok && can.message.find("Reap the wheat and 8 more") == 0 && secs < 2);
+  Result r = w.harvest(midId);
+  CHECK(r.ok && r.message.find("(9 plots)") != std::string::npos);
+  int bare = 0;
+  for (int i = 0; i < 3; ++i)
+    for (int k = 0; k < 3; ++k) bare += plotAt(i, k)->bare();
+  CHECK(bare == 9);
+  CHECK(pl.inv.count(sheaf) >= 18 && pl.inv.count(sheaf) <= 27);
+  CHECK(pl.inv.count(wheat) >= 9 && pl.inv.count(wheat) <= 18);
+  CHECK(pl.inv.slots[std::size_t(sickle)].durability <= uses - 8);
+  CHECK(w.skillXp(Skill::Farming) >= 9 * 3 + 9 + 9 * 5);
+
+  // Compost feeds a worn plot, up to the cap; only compost, only on a plot.
+  const Plot* mid = plotAt(1, 1);
+  const float fert = mid->fertility;
+  CHECK(fert < 60);
+  const ItemIndex compost = item("pb:compost");
+  CHECK(!w.canFertilize({x0 + 2, top, z0 + 2}, sickle).ok);
+  pl.inv.add(compost, 3);
+  const CellPos midCell{x0 + 2, top, z0 + 2};
+  CHECK(!w.canFertilize({cx + 6, top, cz + 6}, slotOf(w, compost)).ok);
+  CHECK(w.fertilize(midCell, slotOf(w, compost)).ok);
+  CHECK(std::abs(mid->fertility - (fert + SurvivalWorld::kCompostFertility)) < 0.01f && pl.inv.count(compost) == 2);
+  CHECK(w.fertilize(midCell, slotOf(w, compost)).ok && w.fertilize(midCell, slotOf(w, compost)).ok);
+  CHECK(mid->fertility == 100 && pl.inv.count(compost) == 0);
+  pl.inv.add(compost, 1);
+  r = w.canFertilize(midCell, slotOf(w, compost));
+  CHECK(!r.ok && r.message == "The earth is as rich as it gets");
+
+  // Threshing: a flail on a threshing floor parts a sheaf into grain and straw.
+  pl.inv.add(item("pb:threshing_floor"), 1);
+  const std::uint32_t floor = placeNearby(w, slotOf(w, item("pb:threshing_floor")));
+  CHECK(floor != 0);
+  if (!floor) return;
+  const int sheaves = pl.inv.count(sheaf), grain = pl.inv.count(wheat);
+  r = w.queue(floor, proc("thresh_wheat"), 2);
+  CHECK(!r.ok && r.message.find("flail") != std::string::npos);
+  pl.inv.add(item("pb:flail"), 1);
+  const int flail = slotOf(w, item("pb:flail"));
+  const float flailUses = pl.inv.slots[std::size_t(flail)].durability;
+  CHECK(w.queue(floor, proc("thresh_wheat"), 2).ok);
+  runFor(w, 2 * 4 / w.stationSpeed(*w.station(floor)) + 2);
+  CHECK(w.takeOutput(floor).ok);
+  CHECK(pl.inv.count(sheaf) == sheaves - 2 && pl.inv.count(wheat) == grain + 4 && pl.inv.count(item("pb:straw")) == 2);
+  CHECK(pl.inv.slots[std::size_t(flail)].durability < flailUses);
+
+  // Grinding at a quern, then baking in a lit bread oven.
+  pl.inv.add(item("pb:quern"), 1);
+  const std::uint32_t quern = placeNearby(w, slotOf(w, item("pb:quern")));
+  CHECK(quern != 0);
+  if (!quern) return;
+  CHECK(w.queue(quern, proc("grind_wheat"), 2).ok);
+  runFor(w, 2 * 8 / w.stationSpeed(*w.station(quern)) + 2);
+  CHECK(w.takeOutput(quern).ok);
+  const ItemIndex flour = item("pb:wheat_flour");
+  CHECK(pl.inv.count(flour) == 4 && pl.inv.count(wheat) == grain + 4 - 6);
+  pl.inv.add(item("pb:bread_oven"), 1);
+  const std::uint32_t oven = placeNearby(w, slotOf(w, item("pb:bread_oven")));
+  CHECK(oven != 0);
+  if (!oven) return;
+  pl.inv.add(pot, 1);
+  std::string why;
+  CHECK(!w.stationWorking(*w.station(oven), &why) && why == "Needs fuel");  // an oven bakes only while it's lit
+  pl.inv.add(item("pb:log"), 2);
+  CHECK(w.addFuel(oven, slotOf(w, item("pb:log")), 2).ok && w.setLit(oven, true).ok);
+  CHECK(w.stationWorking(*w.station(oven), &why));
+  CHECK(w.queue(oven, proc("bake_bread"), 1).ok);
+  runFor(w, 20 / w.stationSpeed(*w.station(oven)) + 2);
+  CHECK(w.takeOutput(oven).ok);
+  const ItemIndex bread = item("pb:bread");
+  CHECK(pl.inv.count(bread) == 2 && pl.inv.count(flour) == 1 && pl.inv.count(item("pb:fired_pot")) == 1);
+  CHECK(g_rules.item(bread).isFood && g_rules.item(bread).food.hunger > g_rules.item(item("pb:flatbread")).food.hunger);
+  pl.needs.hunger = 50;
+  CHECK(w.consume(slotOf(w, bread)).ok && pl.needs.hunger > 70);
+
+  // Sauerkraut in a crock (a knife to shred the cabbage), straw composted at a heap, hay for the animals.
+  pl.inv.add(item("pb:crock"), 1);
+  const std::uint32_t crock = placeNearby(w, slotOf(w, item("pb:crock")));
+  CHECK(crock != 0);
+  if (!crock) return;
+  pl.inv.add(item("pb:cabbage"), 2);
+  pl.inv.add(item("pb:salt"), 1);
+  CHECK(w.queue(crock, proc("ferment_sauerkraut"), 1).ok);
+  runFor(w, 240 / w.stationSpeed(*w.station(crock)) + 2);
+  CHECK(w.takeOutput(crock).ok);
+  const ItemIndex kraut = item("pb:sauerkraut");
+  CHECK(pl.inv.count(kraut) == 3 && g_rules.item(kraut).shelf >= 60 && g_rules.item(kraut).food.nourishes());
+  pl.inv.add(item("pb:compost_heap"), 1);
+  const std::uint32_t heap = placeNearby(w, slotOf(w, item("pb:compost_heap")));
+  CHECK(heap != 0);
+  if (!heap) return;
+  pl.inv.add(item("pb:straw"), 5);
+  pl.inv.add(item("pb:leaves"), 1);
+  CHECK(w.queue(heap, proc("compost_straw"), 1).ok);
+  runFor(w, 90 / w.stationSpeed(*w.station(heap)) + 2);
+  CHECK(w.takeOutput(heap).ok);
+  CHECK(pl.inv.count(compost) == 3 && pl.inv.count(item("pb:straw")) == 4);
+  pl.inv.add(item("pb:cordage"), 1);
+  CHECK(w.queue(0, proc("bundle_hay"), 1).ok);
+  runFor(w, 5);
+  CHECK(pl.inv.count(item("pb:hay")) == 2 && pl.inv.count(item("pb:straw")) == 0);
+  bool grazer = false;
+  for (const auto& d : g_species.defs()) grazer = grazer || d.eats("pb:hay");
+  CHECK(grazer);
+
+  // Salt flats: a mineral feature of dry country, gathered by hand for salt.
+  const int sf = g_features.find("salt_flat");
+  CHECK(sf >= 0);
+  if (sf >= 0) {
+    const world::FeatureDef& d = g_features.def(sf);
+    CHECK(d.mineral && d.tool == "hand" && d.drops.size() == 1 && d.drops[0].item == "pb:salt" && d.regrowDays > 0);
+    CHECK(std::any_of(d.density.begin(), d.density.end(), [](float v) { return v > 0; }));
+  }
 }
 
 static void testAreaDig() {
@@ -2844,6 +3029,7 @@ int main() {
   testVesselsInWorld();
   testAreaDig();
   testFarming();
+  testFieldToTable();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

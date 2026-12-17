@@ -260,6 +260,7 @@ class SurvivalWorld {
   static constexpr int kRotDays = 10;           // ... this long and it's dead
   static constexpr float kTillSeconds = 3.0f;   // one plot with a tier-0 hoe
   static constexpr float kReapSeconds = 2.5f;
+  static constexpr float kCompostFertility = 25;  // what one compost adds to a plot's fertility
   const std::unordered_map<std::uint64_t, Plot>& plots() const { return plots_; }
   static bool tillable(world::Mat m);           // earth or grass a hoe turns (or has turned)
   // The plot a cell belongs to: its tilled cells, or the layer above them (where the crop stands). Null if none.
@@ -279,7 +280,12 @@ class SurvivalWorld {
   // Water the plot from a pot of water in a pack slot (the pot comes back).
   Result canWater(world::CellPos c, int slot) const;
   Result water(world::CellPos c, int slot);
+  // Feed the plot from compost in a pack slot: its fertility rises by kCompostFertility, up to 100.
+  Result canFertilize(world::CellPos c, int slot) const;
+  Result fertilize(world::CellPos c, int slot);
   // Reaping is harvest() on the crop's feature: ripe crops yield, unripe ones say how long, dead ones are cleared.
+  // With a sickle in the pack, reaping grain takes the ripe or dead grain on the plots beside it too (a 3 x 3 of
+  // plots), a use of the sickle each.
   // What the HUD says about a plot: "Wheat, 4 of 12 days, watered, fertile".
   std::string plotText(const Plot& p) const;
   int cropStage(const Plot& p) const;           // 0..3 (the feature stages)
@@ -558,6 +564,9 @@ class SurvivalWorld {
   void dropPlot(std::uint64_t key);                      // tilled no more (dug out, buried)
   Result canReap(std::uint64_t featureId, float* seconds) const;
   Result reap(std::uint64_t featureId);
+  void reapPlot(std::uint64_t key, std::map<ItemIndex, int>& got, bool& over, std::string& levelUp);
+  // How many plots beside this one a sickle in the pack would take with it (their keys appended to `keys`).
+  int sickleNeighbours(const Plot& p, std::vector<std::uint64_t>* keys) const;
   double time_ = 0;
   std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls
   std::unique_ptr<life::Ecosystem> life_;

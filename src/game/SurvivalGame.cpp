@@ -553,6 +553,8 @@ void SurvivalGame::updateActions(float dt) {
         const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
         if (!h.empty() && rules_.item(h.item).id == "pb:pot_of_water" && !plot->nearWater)
           targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": water it";
+        else if (!h.empty() && rules_.item(h.item).id == "pb:compost" && plot->fertility < 99.5f)
+          targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": feed the earth";
         else if (!plot->dead && !plot->ripe() && plot->water <= 0 && !plot->nearWater)
           targetHint_ = "Dry: water it with a pot of water";
       }
@@ -591,7 +593,8 @@ void SurvivalGame::updateActions(float dt) {
         const survival::CropIndex ci = h.empty() ? survival::kNoCrop : rules_.cropForSeed(h.item);
         if (ci != survival::kNoCrop && plot->bare()) targetHint_ = use + ": sow " + lowerFirst(rules_.crop(ci).name);
         else if (!h.empty() && rules_.item(h.item).id == "pb:pot_of_water" && !plot->nearWater) targetHint_ = use + ": water it";
-        else if (plot->bare()) targetHint_ = "Hold seeds and press " + use + " to sow; a pot of water wets it";
+        else if (!h.empty() && rules_.item(h.item).id == "pb:compost" && plot->fertility < 99.5f) targetHint_ = use + ": feed the earth";
+        else if (plot->bare()) targetHint_ = "Hold seeds and press " + use + " to sow; a pot of water wets it; compost feeds it";
       }
       break;
     }
@@ -886,10 +889,13 @@ void SurvivalGame::updateActions(float dt) {
       } else {
         r = Result::no("Aim at the ground");
       }
-    } else if (CellPos pc; handDef && (rules_.cropForSeed(hand.item) != survival::kNoCrop || handDef->id == "pb:pot_of_water") &&
+    } else if (CellPos pc; handDef &&
+                           (rules_.cropForSeed(hand.item) != survival::kNoCrop || handDef->id == "pb:pot_of_water" || handDef->id == "pb:compost") &&
                            plotCell(pc)) {
-      // Seeds sow the plot you aim at; a pot of water waters it.
-      r = handDef->id == "pb:pot_of_water" ? world_->water(pc, pl.hotbar) : world_->sow(pc, pl.hotbar);
+      // Seeds sow the plot you aim at; a pot of water waters it; compost feeds it.
+      r = handDef->id == "pb:pot_of_water" ? world_->water(pc, pl.hotbar)
+          : handDef->id == "pb:compost"    ? world_->fertilize(pc, pl.hotbar)
+                                           : world_->sow(pc, pl.hotbar);
       featureCache_.erase(world::chunkKey(floorDiv(pc.x, world::kChunkCells), floorDiv(pc.z, world::kChunkCells)));
     } else if (const std::uint32_t eater = !handDef || !handDef->isFood || !world_->life()
                                                ? 0
@@ -1767,6 +1773,8 @@ void SurvivalGame::drawHeld() {
   else if (kind == "sword") { down = 0.36f; ahead = 0.45f; tilt = 0.95f; lean = 0.35f; turn = 1.1f; }
   else if (kind == "spear") { right = 0.26f; down = 0.28f; ahead = -0.1f; tilt = 1.32f; lean = 0.1f; turn = 0; }
   else if (kind == "shovel" || kind == "hoe") { right = 0.3f; down = 0.18f; ahead = 0.40f; tilt = -0.5f; lean = 0.15f; turn = 0.3f; }
+  else if (kind == "sickle") { right = 0.26f; down = 0.26f; ahead = 0.42f; tilt = 0.9f; lean = 0.2f; turn = 0.35f; scale = 1; }
+  else if (kind == "flail") { down = 0.36f; ahead = 0.42f; tilt = 0.95f; lean = 0.3f; turn = 0.9f; }  // the swingle up and ahead, like a club
   else if (model == "arrow") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 1.3f; lean = 0.1f; turn = 0; scale = 1; }
   else if (model == "stone" || model == "item") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 0.2f; lean = 0; scale = 1; }
   Vector3 y = v3n(v3a(v3a(v3s(u, std::cos(tilt)), v3s(f, std::sin(tilt))), v3s(r, -lean)));
@@ -2890,7 +2898,12 @@ void SurvivalGame::drawHelp() {
            "stays wet); three days dry and the crop dies. Each crop has its days to ripen and the warmth it needs: too cold and "
            "it waits, a hard frost kills tender crops (wheat and rye sown in autumn sleep through winter). Reap a ripe crop "
            "with Work; left standing too long it goes over, then rots. Each harvest takes from the earth; beans, soybeans and "
-           "peanuts give some back, and a fallow plot recovers. Skills (in your pack) rise by doing: digging, farming, "
+           "peanuts give some back, a fallow plot recovers, and compost (straw, leaves or rot in a compost heap) used on "
+           "a plot feeds it. A sickle (flint, or cast or forged) reaps quicker and takes the ripe grain on the plots beside "
+           "the one you aim at. Wheat, barley and rye come in as sheaves: thresh them with a flail on a threshing floor for "
+           "grain and straw, grind grain or maize at a quern, and bake flour with a pot of water in a bread oven. Cabbage "
+           "and salt ferment to sauerkraut in a crock; salt flats in deserts and badlands give salt by hand; straw bundles "
+           "into hay for your animals. Skills (in your pack) rise by doing: digging, farming, "
            "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "

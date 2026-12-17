@@ -747,6 +747,51 @@ def station_salt_pan():                     # 5 x 5, 3 plates
     return [("", clay, True), ("brine", brine, True)]
 
 
+# From field to table (0.19.1): a compost heap, a threshing floor, a quern, a bread oven and a crock.
+def station_compost_heap():                 # 4 x 4, 5 plates
+    frame = set()
+    for x in (-2, 1):
+        for z in (-2, 1):
+            frame |= column(x, z, 0, 5)       # corner stakes
+    for y in (1, 3):                          # two rails round the sides
+        frame |= {c for c in box(-2, y, -2, 4, 1, 4) if c[0] in (-2, 1) or c[2] in (-2, 1)}
+    heap = (box(-2, 0, -2, 4, 3, 4) | box(-1, 3, -1, 2, 1, 2)) - frame
+    straw = {(-1, 4, -1), (0, 4, 0), (0, 3, -1)}   # straw not yet rotted down, on top
+    return [("", heap - straw, True), ("frame", frame, True), ("straw", straw, True)]
+
+
+def station_threshing_floor():              # 5 x 5, 2 plates
+    floor = box(-2, 0, -2, 5, 1, 5)
+    grain = {(-1, 1, 0), (0, 1, 0), (0, 1, 1), (1, 1, -1), (-1, 1, 1)}   # grain beaten out, lying on the floor
+    return [("", floor, True), ("grain", grain, True)]
+
+
+def station_quern():                        # 2 x 2, 4 plates
+    stone = box(-1, 0, -1, 2, 3, 2)
+    handle = {(0, 3, 0)}
+    return [("", stone, True), ("handle", handle, True)]
+
+
+def station_bread_oven():                   # 4 x 4, 9 plates
+    stone = box(-2, 0, -2, 4, 3, 4)                                  # the base
+    mouth = box(-1, 3, -2, 2, 3, 2)                                  # the opening at the front
+    dome = (box(-2, 3, -2, 4, 4, 4) | box(-1, 7, -1, 2, 2, 2)) - mouth
+    glow = {(-1, 3, -1), (0, 3, -1)}                                 # embers on the oven floor, seen through the mouth
+    return [("", dome, True), ("stone", stone, True), ("glow", glow, False)]
+
+
+def station_crock():                        # 2 x 2, 5 plates
+    clay = box(-1, 0, -1, 2, 4, 2)
+    lid = box(-1, 4, -1, 2, 1, 2)
+    return [("", clay, True), ("lid", lid, True)]
+
+
+# A salt flat: a crust of salt on dry ground, scattered in deserts and badlands.
+def salt_flat():
+    crust = disc(0, 0, 3, 0, 1) | {(1, 1, 0), (-1, 1, -1), (0, 1, 2), (-2, 1, 1)}
+    return [("", crust, True)]
+
+
 MODELS_DEF = {
     "tree_broadleaf": tree_broadleaf, "tree_conifer": tree_conifer, "tree_jungle": tree_jungle,
     "tree_palm": tree_palm, "tree_acacia": tree_acacia, "deadwood": deadwood,
@@ -757,6 +802,9 @@ MODELS_DEF = {
     "station_anvil": station_anvil, "station_crate": station_crate, "station_chest": station_chest,
     "station_jar": station_jar, "station_icebox": station_icebox, "station_icehouse": station_icehouse,
     "station_drying_rack": station_drying_rack, "station_salt_pan": station_salt_pan,
+    "station_compost_heap": station_compost_heap, "station_threshing_floor": station_threshing_floor,
+    "station_quern": station_quern, "station_bread_oven": station_bread_oven, "station_crock": station_crock,
+    "salt_flat": salt_flat,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -783,7 +831,10 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "bands": "#be7846", "station_jar": "#b8603e", "seal": "#b07a2e",
            "station_icebox": "#c4aa80", "frost": "#d6e8f4", "station_icehouse": "#806246", "stone": "#8c8a86",
            "thatch": "#c4aa68", "station_drying_rack": "#96704a", "strips": "#964034", "station_salt_pan": "#b2704f",
-           "brine": "#e2e6e8", "heads": "#6e4a2e"}
+           "brine": "#e2e6e8", "heads": "#6e4a2e",
+           "station_compost_heap": "#54402a", "straw": "#ceb66e", "station_threshing_floor": "#a09e96",
+           "grain": "#d6ba70", "station_quern": "#8a8884", "handle": "#966e46", "station_bread_oven": "#b07654",
+           "station_crock": "#965c42", "salt_flat": "#ece9e0"}
 
 # Crops (farming): their stages and produce, from crops.py beside this script.
 import sys
