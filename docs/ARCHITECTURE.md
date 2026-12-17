@@ -38,7 +38,7 @@ their release order.
 | Orchards: strawberries, blueberries, grapes and six fruit trees as perennial crops that grow, then bear in season year after year; chill, late frost and frost-tender citrus; picking leaves the plant; grubbing up | Built (`survival/Farming`, `data/survival/crops.json`, section 13) |
 | From field to table: sickles reap a 3 × 3 of grain plots; sheaves threshed with a flail on a threshing floor; a quern for flour and cornmeal; a bread oven for four breads; a crock for sauerkraut; compost heaps and compost that feeds a plot; hay; salt flats | Built (`survival/Farming`, `data/survival/{items,processes,stations}.json`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
-| Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
+| Wildlife: 21 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects; birds that fly, swim and roost, nests and eggs | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
 
@@ -557,8 +557,9 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 - **Species are data** (`data/life/species.json`): size, health, speeds, senses, temperament (skittish, wary,
   defensive, territorial, predator, hostile), schedule (day, night, twilight, always), diet, traits (herd, pack,
   sentinel, freeze, zig-zag, pounce, charge, rear, stalk, burrow, ambush, venom, ...), what each fears and hunts,
-  drops, and density per biome. Thirteen species: rabbit, fox, deer, boar, wolf, bear, zebra, horse (0.10.3),
-  giraffe, elephant, lion, giant scorpion, giant spider.
+  drops, and density per biome. Twenty-one species: rabbit, fox, deer, boar, wolf, bear, zebra, horse (0.10.3),
+  giraffe, elephant, lion, giant scorpion, giant spider, and the eight birds of 0.21.0: pigeon, seagull, wild chicken,
+  wild turkey, peacock, swan, goose, duck.
 - **Behaviour** is a mode machine per animal (graze, browse, rest, sleep, alert, freeze, flee, warn, stalk, chase,
   charge, attack, ambush, ...). Each animal decides four times a second (once a second when far), and moves every frame.
   Herds follow a leader, packs hunt together, mothers guard young, prey tires when chased.
@@ -608,7 +609,28 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
   a windup and a blow: a lion rears and rakes a paw down and across, a kicker drops its head and lashes out behind with
   both hind legs, a gorer dips its tusks and throws its head up, a biter draws back and snaps. Past 45 m one stand-in
   mesh per colour is drawn. `HitEffects` plays the effects below. Scripted runs can hold animals side on at a point of
-  their attack (`--pose 0.55`, `--pose 1`) or lying down (`--pose rest`) to check the poses.
+  their attack (`--pose 0.55`, `--pose 1`), lying down (`--pose rest`), in the air (`--pose fly`) or afloat
+  (`--pose swim`) to check the poses.
+- **Birds (0.21.0; `SpeciesDef::fly/cruise/lays`, `Creature::flying/perched/swimming`, `Mode::Fly/Perch`):** a species
+  with `speed.fly` flies. `takeOff` lifts it, `steerAir` turns it towards a point and sets its height (climbing to
+  `cruise` metres over the ground on a long leg, sinking as it nears, never below a clearance over the ground, climbing
+  if the way ahead is blocked) and its speed (slowing on the approach), with a glide weight for the renderer; `flyTo`
+  lands it within a metre of its goal (`land`: on a perch it settles for 20–60 s, `Mode::Perch`). `landSpot` picks a
+  clear spot (water for swimmers), `fleeFlight` one 25–45 m away from a threat, or a perch from
+  `Habitat::findPerch` (`WorldHabitat`: the crown of the nearest tall tree, or a rooftop column of built parts).
+  Flocks: followers take off after a flying leader and hold a V slot behind it (`Mode::Fly`). At night `perch`
+  species fly to a perch and roost till morning; a bird in the air with nothing to fly for comes down. Swimmers
+  (`swim`) may stand on water at `Habitat::waterY` (`canStand`), prefer it when wandering, and `swimming` is set each
+  frame; a dead flier falls (`update`). `steal`: a gull chases the food in your hand (`Observer::heldFood`), snatches
+  it within 1.8 m (`takeThefts` → `SurvivalWorld` removes one from the hand and tells you) and flees with a 35 s
+  cooldown; a wander flight is broken off for food in sight. `hiss` species have the `Buffet` attack style (wings out
+  and beating, a blunt blow with knock). `disturb(at, radius)` (called when a nest is harvested) angers `guard_nest`
+  adults nearby. `crow` (leader, once per dawn), `fan` (leader's call within 14 m), `migrate` (no spawning in
+  winter), `honk` (a tame goose's notice when an enemy comes for you), `dabble` (tail-up feeding pose on the water).
+  Tame birds with `lays` lay an egg a day (`Creature::eggs`, `laid`; saved), collected with `SurvivalWorld::collectEggs`
+  from the pet window. The renderer (`Role::Wing`, `PoseState::fly/swim/fan`) sweeps the wings out (yaw at the
+  shoulder) and beats them (roll) in the air, flutters them in a flee on foot, tucks the legs up in flight, sinks the
+  body to the waterline when afloat, fans the leader's tail, and waddles (`gait: waddle` rolls the body).
 
 The design this grows into:
 

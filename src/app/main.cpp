@@ -23,7 +23,7 @@
 //   --bench N           time the last N frames and print where the time went
 //   --animals ID[@M][!],.. put animals in front of you (survival; ! = tame)
 //   --pose A            hold the animals still, side on, at point A of their attack (0..1 windup, 1..2 after);
-//                       --pose rest: lying down
+//                       --pose rest: lying down; --pose fly: birds on the wing; --pose swim: birds afloat
 //   --god               scripted runs: you can't be hurt
 //   --slot N            hold hotbar slot N (survival, 1..9)    --hand ITEM  put that item from the pack in your hand
 //   --wear ITEM         put on armour or a shield (repeat)     --block      hold the shield up
@@ -106,7 +106,7 @@ void fatal(const std::string& msg) {
 // Scripted runs (--animals pb:deer,pb:wolf@3!): puts animals in a row in front of you, 7 to 12 metres off (or as far as
 // given after @); a ! at the end makes that one yours (tame).
 void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary& species, const std::string& list, float yaw,
-                  bool sideOn = false, bool resting = false) {
+                  bool sideOn = false, const std::string& still = "") {
   pb::life::Ecosystem* eco = w.life();
   if (!eco) return;
   w.safeRadius = 0;  // they're put right in front of you to be looked at: no safe area
@@ -145,7 +145,17 @@ void placeAnimals(pb::survival::SurvivalWorld& w, const pb::life::SpeciesLibrary
     if (pb::life::Creature* c = eco->findMut(id); c && sideOn) {  // facing left across the view, to see its shape
       c->yaw = yaw - 3.14159265f / 2;
       c->scale = 1;
-      if (resting) c->mode = pb::life::Mode::Rest;
+      if (still == "rest") c->mode = pb::life::Mode::Rest;
+      if (still == "fly") {  // held in the air, mid-stroke
+        c->mode = pb::life::Mode::Fly;
+        c->flying = true;
+        c->pos.y += 2.0;
+        c->flap = 1.2f;
+      }
+      if (still == "swim") {
+        c->swimming = true;
+        c->mode = pb::life::Mode::Idle;
+      }
     }
   }
 }
@@ -527,7 +537,7 @@ int main(int argc, char** argv) {
   std::vector<std::string> wearItems;
   bool scriptBlock = false, god = false;
   float pose = -1;
-  bool poseRest = false;
+  std::string poseStill;  // rest, fly or swim
   int slot = -1;
   std::vector<std::pair<std::string, int>> eaten;
   int hasStand = 0;
@@ -573,8 +583,8 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--god")) god = true;
     else if (!std::strcmp(argv[i], "--pose")) {
       const char* a = next();
-      poseRest = !std::strcmp(a, "rest");
-      pose = poseRest ? 9.0f : float(std::atof(a));  // past the follow-through: no attack showing
+      if (!std::strcmp(a, "rest") || !std::strcmp(a, "fly") || !std::strcmp(a, "swim")) poseStill = a;
+      pose = !poseStill.empty() ? 9.0f : float(std::atof(a));  // past the follow-through: no attack showing
     }
     else if (!std::strcmp(argv[i], "--diet")) hasDiet = std::sscanf(next(), "%f,%f,%f,%f", &diet[0], &diet[1], &diet[2], &diet[3]) == 4;
     else if (!std::strcmp(argv[i], "--eat")) {
@@ -781,7 +791,7 @@ int main(int argc, char** argv) {
     if (scripted) game->setNoInput(true);
     if (hasLook) game->setLook(look[0] * 3.14159265f / 180, look[1] * 3.14159265f / 180);
     if (!animals.empty() && haveSpecies)
-      placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0, pose >= 0, poseRest);
+      placeAnimals(game->world(), species, animals, hasLook ? look[0] * 3.14159265f / 180 : 0, pose >= 0, poseStill);
     if (pose >= 0) {
       game->world().freezeLife = true;
       game->setPoseOverride(pose);

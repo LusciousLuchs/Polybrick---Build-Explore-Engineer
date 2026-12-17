@@ -71,6 +71,27 @@
                             {"item": "pb:stick", "min": 0, "max": 1}]}
     },
     {
+      "id": "nest", "name": "Bird's nest",
+      "models": [{"mesh": "art/nature/models/nest.obj", "color": [138, 106, 68]},
+                 {"mesh": "art/nature/models/nest_eggs.obj", "color": [239, 231, 210], "seasons": ["spring", "summer"]}],
+      "scaleMin": 0.9, "scaleMax": 1.15, "radius": 0, "height": 0.25,
+      "density": {"temperate_forest": 0.08, "grasslands": 0.06, "jungle": 0.1, "tropical_coast": 0.1, "mountains": 0.08,
+                  "badlands": 0.05, "savannah": 0.04},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 1.5, "regrowDays": 5,
+                  "drops": [{"item": "pb:egg", "min": 1, "max": 3, "seasons": ["spring", "summer"]},
+                            {"item": "pb:feather", "min": 0, "max": 2}]}
+    },
+    {
+      "id": "nest_waterfowl", "name": "Waterfowl nest",
+      "models": [{"mesh": "art/nature/models/nest_reeds.obj", "color": [184, 166, 112]},
+                 {"mesh": "art/nature/models/nest_reeds_eggs.obj", "color": [230, 226, 206], "seasons": ["spring", "summer"]}],
+      "scaleMin": 0.9, "scaleMax": 1.2, "radius": 0, "height": 0.35, "onWater": true,
+      "density": {"swamp": 0.6, "grasslands": 0.25, "tundra": 0.25, "temperate_forest": 0.2, "taiga": 0.15, "tropical_coast": 0.15},
+      "harvest": {"tool": "hand", "tier": 0, "seconds": 2, "regrowDays": 5,
+                  "drops": [{"item": "pb:egg", "min": 2, "max": 4, "seasons": ["spring", "summer"]},
+                            {"item": "pb:down", "min": 0, "max": 2}, {"item": "pb:feather", "min": 0, "max": 2}]}
+    },
+    {
       "id": "shrub", "name": "Shrub", "foliage": "withers",
       "models": [{"mesh": "art/nature/models/bush_leaves.obj", "color": [104, 156, 76], "leaves": true}],
       "scaleMin": 0.7, "scaleMax": 1.1, "radius": 0.4, "height": 0.8,

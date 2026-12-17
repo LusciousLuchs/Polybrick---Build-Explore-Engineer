@@ -1,0 +1,345 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "turkey",
+ "scale": 0.45,
+ "gait": "walk",
+ "size": [
+  1.08,
+  0.918,
+  1.485
+ ],
+ "body": [
+  0.54,
+  0.81
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.432,
+    0.0675
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_body_body.obj",
+     "color": [
+      92,
+      64,
+      52
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.594,
+    0.405
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_neck_neck.obj",
+     "color": [
+      74,
+      58,
+      52
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    0.81,
+    0.405
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_head_head.obj",
+     "color": [
+      154,
+      176,
+      200
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_head_eyes.obj",
+     "color": [
+      20,
+      20,
+      20
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_head_beak.obj",
+     "color": [
+      216,
+      192,
+      128
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_head_red.obj",
+     "color": [
+      208,
+      48,
+      48
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.459,
+    -0.3375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_tail_tail.obj",
+     "color": [
+      74,
+      58,
+      48
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_tail_light.obj",
+     "color": [
+      216,
+      200,
+      168
+     ]
+    }
+   ]
+  },
+  {
+   "name": "fan",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.459,
+    -0.3375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_fan_tail.obj",
+     "color": [
+      74,
+      58,
+      48
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_fan_light.obj",
+     "color": [
+      216,
+      200,
+      168
+     ]
+    }
+   ],
+   "leaderOnly": true
+  },
+  {
+   "name": "wing_l",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    -0.27,
+    0.486,
+    0.2025
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_wing_l_wing.obj",
+     "color": [
+      106,
+      74,
+      56
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_wing_l_light.obj",
+     "color": [
+      216,
+      200,
+      168
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "wing_r",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    0.27,
+    0.486,
+    0.2025
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_wing_r_wing.obj",
+     "color": [
+      106,
+      74,
+      56
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/turkey_wing_r_light.obj",
+     "color": [
+      216,
+      200,
+      168
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "leg_l",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.2025,
+    0.324,
+    0.0
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_leg_l_legs.obj",
+     "color": [
+      200,
+      138,
+      128
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_r",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.2025,
+    0.324,
+    0.0
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/turkey_leg_r_legs.obj",
+     "color": [
+      200,
+      138,
+      128
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/turkey_body.obj",
+   "color": [
+    92,
+    64,
+    52
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_neck.obj",
+   "color": [
+    74,
+    58,
+    52
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_head.obj",
+   "color": [
+    154,
+    176,
+    200
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_eyes.obj",
+   "color": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_beak.obj",
+   "color": [
+    216,
+    192,
+    128
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_red.obj",
+   "color": [
+    208,
+    48,
+    48
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_tail.obj",
+   "color": [
+    74,
+    58,
+    48
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_light.obj",
+   "color": [
+    216,
+    200,
+    168
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_wing.obj",
+   "color": [
+    106,
+    74,
+    56
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/turkey_legs.obj",
+   "color": [
+    200,
+    138,
+    128
+   ]
+  }
+ ]
+}

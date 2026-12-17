@@ -10,9 +10,13 @@ PolyBrick's wild animals, brick-built in Blender by a script, in moving parts.
 - `creatures.blend` has every animal with its parts parented on their joints: select a part and rotate it to pose.
 - `models/<animal>_<part>_<group>.obj` is one mesh per part and colour group, in the animal's own space (metres, Y up,
   facing +Z, feet at y = 0, centred on its footprint). `models/<animal>.rig.json` lists the parts, their pivots,
-  parents, roles (`body`, `neck`, `head`, `leg`, `tail`, `trunk`, `ear`, `claw`, `stinger`, `decor`), leg phases
-  and colours; the game reads it (`data/life/species.json` points at it) and animates the parts procedurally.
-  Parts marked `leaderOnly` (a stag's antlers, a lion's mane) are drawn only on the leader of a group.
+  parents, roles (`body`, `neck`, `head`, `leg`, `tail`, `trunk`, `ear`, `claw`, `stinger`, `wing`, `decor`), leg
+  phases and colours; the game reads it (`data/life/species.json` points at it) and animates the parts procedurally.
+  Parts marked `leaderOnly` (a stag's antlers, a lion's mane, a tom's fanned tail, a peacock's train) are drawn only
+  on the leader of a group.
+- Birds (pigeon, seagull, chicken, turkey, peacock, swan, goose, duck) stand on two legs (`two_legs`) and have a
+  `wing` part each side (`wings`), jointed at the shoulder: folded along the body on the ground, swept out and beaten
+  in the air. The fanned tails are flat half-ellipses (`fan`). A `waddle` gait rolls the body from side to side.
 - `models_far/<animal>_<group>.obj` is the whole animal per colour group without studs, for far away.
 - `models/fx_*.obj` are the hit-effect pieces: a 1x1 round plate, a 1x1 square plate and a flat 2x2 round splat.
 - `glb/<animal>.glb` is the posable animal for viewers. `renders/creatures.png` is the lineup.

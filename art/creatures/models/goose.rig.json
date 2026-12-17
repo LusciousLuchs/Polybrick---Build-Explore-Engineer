@@ -1,0 +1,260 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "goose",
+ "scale": 0.4,
+ "gait": "waddle",
+ "size": [
+  0.72,
+  0.768,
+  1.2
+ ],
+ "body": [
+  0.48,
+  0.72
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.336,
+    -0.12
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_body_grey.obj",
+     "color": [
+      154,
+      144,
+      128
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/goose_body_white.obj",
+     "color": [
+      232,
+      228,
+      216
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.432,
+    0.18
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_neck_grey.obj",
+     "color": [
+      154,
+      144,
+      128
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    0.672,
+    0.3
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_head_grey.obj",
+     "color": [
+      154,
+      144,
+      128
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/goose_head_eyes.obj",
+     "color": [
+      20,
+      20,
+      20
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/goose_head_beak.obj",
+     "color": [
+      224,
+      128,
+      42
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.36,
+    -0.48
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_tail_white.obj",
+     "color": [
+      232,
+      228,
+      216
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wing_l",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    -0.24,
+    0.384,
+    0.12
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_wing_l_wing.obj",
+     "color": [
+      122,
+      112,
+      96
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "wing_r",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    0.24,
+    0.384,
+    0.12
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_wing_r_wing.obj",
+     "color": [
+      122,
+      112,
+      96
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "leg_l",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.18,
+    0.24,
+    -0.18
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_leg_l_legs.obj",
+     "color": [
+      224,
+      128,
+      42
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_r",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.18,
+    0.24,
+    -0.18
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/goose_leg_r_legs.obj",
+     "color": [
+      224,
+      128,
+      42
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/goose_grey.obj",
+   "color": [
+    154,
+    144,
+    128
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/goose_white.obj",
+   "color": [
+    232,
+    228,
+    216
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/goose_eyes.obj",
+   "color": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/goose_beak.obj",
+   "color": [
+    224,
+    128,
+    42
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/goose_wing.obj",
+   "color": [
+    122,
+    112,
+    96
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/goose_legs.obj",
+   "color": [
+    224,
+    128,
+    42
+   ]
+  }
+ ]
+}

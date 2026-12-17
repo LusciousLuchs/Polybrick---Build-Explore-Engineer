@@ -61,21 +61,26 @@ static bool findNear(SurvivalWorld& w, const char* defId, world::Feature& out, i
 }
 
 // Places the station in `slot` somewhere flat near the player; returns its id (0 if nowhere fit).
+// Places the workstation in the given slot on the nearest spot that takes it, walking the player over to it (the
+// ground where a test's wanderings end up need not be flat).
 static std::uint32_t placeNearby(SurvivalWorld& w, int slot) {
   if (slot < 0) return 0;
-  const std::int64_t px = std::int64_t(std::floor(w.player().pos.x / world::kCellM));
-  const std::int64_t pz = std::int64_t(std::floor(w.player().pos.z / world::kCellM));
-  for (int r = 3; r < 12; ++r)
+  const DVec3 start = w.player().pos;
+  const std::int64_t px = std::int64_t(std::floor(start.x / world::kCellM));
+  const std::int64_t pz = std::int64_t(std::floor(start.z / world::kCellM));
+  for (int r = 3; r < 40; ++r)
     for (std::int64_t dx = -r; dx <= r; ++dx)
       for (std::int64_t dz = -r; dz <= r; ++dz) {
         if (std::max(std::llabs(dx), std::llabs(dz)) != r) continue;
         const std::int64_t x = px + dx, z = pz + dz;
         const CellPos c{x, w.terrain().surfaceY(x, z), z};
+        if (r > 8) standNear(w, (x + 0.5) * world::kCellM, (z + 0.5) * world::kCellM);  // too far to reach from here
         if (w.canPlaceStation(slot, c, 0).ok) {
           const std::size_t before = w.stations().size();
           if (w.placeStation(slot, c, 0).ok && w.stations().size() == before + 1) return w.stations().back().id;
         }
       }
+  w.player().pos = start;
   return 0;
 }
 
@@ -809,6 +814,8 @@ static void testWildlife() {
   tickFine(w, 2.0f);
   CHECK(w.life()->creatures().size() > 3);
   for (const auto& c : w.life()->creatures()) {
+    const life::SpeciesDef& sd = g_species.def(c.species);
+    if (sd.flies() || sd.has(life::kSwim)) continue;  // birds take to the air and the water (checked in life_tests)
     const std::int64_t x = std::int64_t(std::floor(c.pos.x / world::kCellM)), z = std::int64_t(std::floor(c.pos.z / world::kCellM));
     CHECK(std::abs(c.pos.y - w.terrain().surfaceY(x, z) * kPlateM) < 0.7);
     CHECK(!w.terrain().water(x, w.terrain().surfaceY(x, z), z));
@@ -3292,6 +3299,64 @@ static void testBrewing() {
   CHECK(pl.tipsy == 0);
 }
 
+// Birds (0.21): what they leave, what they lay, the nests, and a tame hen's eggs collected from her.
+static void testBirds() {
+  CHECK(g_species.size() == 21);
+  for (const char* id : {"pb:feather", "pb:down", "pb:poultry", "pb:roast_poultry", "pb:egg", "pb:fried_egg"})
+    CHECK(g_rules.findItem(id) != kNoItem);
+  CHECK(g_rules.item(item("pb:roast_poultry")).food.hunger > g_rules.item(item("pb:poultry")).food.hunger);
+  CHECK(g_rules.item(item("pb:fried_egg")).food.hunger > g_rules.item(item("pb:egg")).food.hunger);
+  CHECK(g_rules.item(item("pb:poultry")).food.health < 0 && g_rules.item(item("pb:roast_poultry")).food.health > 0);
+  for (const char* id : {"roast_poultry", "fry_eggs", "fletch_flint_arrows_feathers", "fletch_bone_arrows_feathers"})
+    CHECK(g_rules.findProcess(id) < g_rules.processes().size());
+  CHECK(g_rules.process(proc("fletch_flint_arrows_feathers")).outputs[0].count > g_rules.process(proc("fletch_flint_arrows")).outputs[0].count);
+  // Nests, with eggs in the laying seasons.
+  for (const char* id : {"nest", "nest_waterfowl"}) {
+    const world::FeatureDef* d = nullptr;
+    for (const world::FeatureDef& f : g_features.defs())
+      if (f.id == id) d = &f;
+    CHECK(d != nullptr);
+    if (!d) continue;
+    CHECK(d->models.size() == 2 && d->models[1].seasons != 0 && d->models[1].seasons != 15);
+    bool eggs = false;
+    for (const auto& dr : d->drops) eggs = eggs || (dr.item == "pb:egg" && dr.max >= 2);
+    CHECK(eggs);
+    CHECK(d->regrowDays > 0);
+  }
+  // Every bird is a species with a model and what it leaves is an item.
+  int birds = 0;
+  for (const life::SpeciesDef& d : g_species.defs()) {
+    if (!d.flies()) continue;
+    ++birds;
+    CHECK(!d.model.empty());
+    if (!d.lays.empty()) CHECK(g_rules.findItem(d.lays) != kNoItem);
+    for (const std::string& f : d.tameFoods) CHECK(g_rules.findItem(f) != kNoItem);
+  }
+  CHECK(birds == 8);
+  // A tame hen's eggs go into your pack from her card.
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  const std::uint32_t hen = placeAnimal(w, "pb:wild_chicken", 2);
+  CHECK(!w.collectEggs(hen).ok);
+  w.life()->makeTame(hen, w.time());
+  CHECK(!w.collectEggs(hen).ok);
+  w.life()->findMut(hen)->eggs = 3;
+  const int before = w.player().inv.count(item("pb:egg"));
+  const Result r = w.collectEggs(hen);
+  CHECK(r.ok);
+  CHECK(r.message.find("3 Eggs") != std::string::npos);
+  CHECK(w.player().inv.count(item("pb:egg")) == before + 3);
+  CHECK(!w.collectEggs(hen).ok);
+  // The world's habitat: water lies at sea level, and a tree is a perch.
+  DVec3 perch;
+  const bool found = w.habitat().findPerch(w.player().pos, 60, perch);
+  if (found) CHECK(perch.y > w.player().pos.y + 1.5);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -3325,6 +3390,7 @@ int main() {
   testFieldToTable();
   testOrchards();
   testBrewing();
+  testBirds();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

@@ -383,7 +383,10 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     o.present = !player_.dead;
     o.sprinting = act.sprinting;
     o.sneaking = act.sneaking;
-    if (const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)]; !hand.empty()) o.held = rules_.item(hand.item).id;
+    if (const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)]; !hand.empty()) {
+      o.held = rules_.item(hand.item).id;
+      o.heldFood = rules_.item(hand.item).isFood;
+    }
     const DifficultyRules& dr = difficultyRules(info_.difficulty);
     life_->healthScale = dr.creatureHealth;
     life_->enemySpawnScale = dr.enemySpawns;
@@ -411,6 +414,16 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
       hits_.push_back(h);
     }
     for (life::Notice& n : life_->takeNotices()) notices_.push_back(std::move(n));
+    // A seagull made off with the food in your hand.
+    for (std::uint32_t id : life_->takeThefts()) {
+      ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+      if (hand.empty() || player_.dead) continue;
+      const std::string what = lowerName(rules_.item(hand.item).name);
+      if (--hand.count <= 0) hand = {};
+      std::string who = "A bird";
+      if (const life::Creature* c = life_->find(id)) who = "The " + lowerName(life_->species().def(c->species).name);
+      notices_.push_back({id, who + " snatches the " + what + " out of your hand!", true});
+    }
     // Nobody is collecting them (a test, or a server with no one watching): keep the newest.
     if (hits_.size() > 256) hits_.erase(hits_.begin(), hits_.end() - 128);
     if (notices_.size() > 32) notices_.erase(notices_.begin(), notices_.end() - 16);
@@ -613,6 +626,7 @@ Result SurvivalWorld::harvest(std::uint64_t id) {
   harvested_[id] = time_;
   habitat_.forgetChunk(world::chunkKey(floorDiv(std::int64_t(std::floor(f.x / kCellM)), world::kChunkCells),
                                        floorDiv(std::int64_t(std::floor(f.z / kCellM)), world::kChunkCells)));
+  if (life_ && d.id.rfind("nest", 0) == 0) life_->disturb({f.x, f.y, f.z}, 16);  // the geese and swans about it come for you
   r.message += got.empty() ? "Nothing useful" : "+ " + got;
   if (const std::string up = gainSkill(Skill::Survival, got.empty() ? 0.5f : 2.0f); !up.empty()) r.message += ". " + up;
   return r;
@@ -1608,6 +1622,47 @@ bool SurvivalWorld::WorldHabitat::blocked(DVec3 lo, DVec3 hi) const {
   return false;
 }
 
+bool SurvivalWorld::WorldHabitat::findPerch(DVec3 near, double radius, DVec3& at) const {
+  // The top of the nearest tall tree, or the roof of a build if one stands nearer.
+  const double chunkM = world::kChunkCells * kCellM;
+  double best = radius;
+  bool found = false;
+  for (std::int64_t cx = std::int64_t(std::floor((near.x - radius) / chunkM)); cx <= std::int64_t(std::floor((near.x + radius) / chunkM)); ++cx)
+    for (std::int64_t cz = std::int64_t(std::floor((near.z - radius) / chunkM)); cz <= std::int64_t(std::floor((near.z + radius) / chunkM)); ++cz)
+      for (const Feature& f : features(cx, cz)) {
+        const FeatureDef& d = w_.features_.def(f.def);
+        if (d.id.rfind("tree_", 0) != 0 && d.id.rfind("apple_", 0) != 0 && d.id != "peach_tree" && d.id != "orange_tree") continue;
+        if (d.height * f.scale < 2.5f) continue;
+        const double dd = std::hypot(f.x - near.x, f.z - near.z);
+        if (dd < best) {
+          best = dd;
+          at = {f.x, f.y + double(d.height) * f.scale * 0.88, f.z};
+          found = true;
+        }
+      }
+  // Rooftops: a few spots probed for the highest built thing well above the ground.
+  if (w_.scene_.partCount() > 0) {
+    std::uint64_t h = pb::noise::mix64(std::uint64_t(std::llround(near.x * 7 + near.z * 13)));
+    for (int t = 0; t < 6; ++t) {
+      h = pb::noise::mix64(h);
+      const double a = pb::noise::unit(h) * 6.2831853, r = pb::noise::unit(pb::noise::mix64(h ^ 0x55)) * radius;
+      const double x = near.x + std::sin(a) * r, z = near.z + std::cos(a) * r;
+      const double ground = groundY(x, z);
+      const TickBox box{{std::int64_t(std::floor((x - 0.3) / kTickM)), std::int64_t(std::floor((ground + 1.8) / kTickM)), std::int64_t(std::floor((z - 0.3) / kTickM))},
+                        {std::int64_t(std::ceil((x + 0.3) / kTickM)), std::int64_t(std::ceil((ground + 40) / kTickM)), std::int64_t(std::ceil((z + 0.3) / kTickM))}};
+      std::int64_t top = 0;
+      if (!w_.scene_.solidIn(box, &top)) continue;
+      const double dd = std::hypot(x - near.x, z - near.z);
+      if (dd < best) {
+        best = dd;
+        at = {x, double(top) * kTickM, z};
+        found = true;
+      }
+    }
+  }
+  return found;
+}
+
 bool SurvivalWorld::WorldHabitat::findFood(Food food, DVec3 near, double radius, DVec3& at) const {
   const double chunkM = world::kChunkCells * kCellM;
   double best = radius;
@@ -2062,6 +2117,20 @@ Result SurvivalWorld::releasePet(std::uint32_t id) {
   const std::string name = life_->find(id)->name;
   life_->release(id);
   return Result::yes(name + " is free and wild again");
+}
+
+Result SurvivalWorld::collectEggs(std::uint32_t id) {
+  if (!isPet(id)) return Result::no("");
+  const life::Creature& c = *life_->find(id);
+  const life::SpeciesDef& sd = life_->species().def(c.species);
+  if (sd.lays.empty()) return Result::no(c.name + " doesn't lay");
+  if (c.eggs <= 0) return Result::no(c.name + " hasn't laid since you last looked");
+  const ItemIndex item = rules_.findItem(sd.lays);
+  if (item == kNoItem) return Result::no("");
+  const int n = life_->takeEggs(id);
+  const int over = player_.inv.add(item, n);
+  if (over > 0) player_.handOutput.items[item] += over;
+  return Result::yes("+ " + std::to_string(n) + " " + rules_.item(item).name + (n == 1 ? "" : "s") + " from " + c.name);
 }
 
 Result SurvivalWorld::callPets() {

@@ -15,6 +15,11 @@
 // where they tell it to stay, fights for them if it fights at all, is never put away with its region, and is saved
 // with the world. Its home region gets a replacement after the species' regrowDays, as if it had been hunted.
 //
+// Birds (0.21): a species with a flying speed takes to the air to flee (up and away to a spot well off, or a tree if it
+// perches), to travel (the flock in a V behind its leader) and to roost at night; one that swims floats on the water,
+// where no fox can follow. A seagull swoops on food in your hand; geese and swans hiss and beat with their wings, and
+// come at whoever robs a nest near them; tame hens, ducks and geese lay an egg a day.
+//
 // No rendering and no input. Units are metres; yaw 0 faces +Z, and forward is (sin yaw, 0, cos yaw).
 #pragma once
 
@@ -42,7 +47,10 @@ inline constexpr double kRegionM = 64.0;
 // What an animal is doing. Saved nowhere; the renderer animates from it.
 enum class Mode : std::uint8_t {
   Idle, Wander, Follow, Graze, Browse, Forage, Rest, Sleep,
-  Alert, Freeze, Flee, Warn, Stalk, Chase, Charge, Attack, Retreat, Eat, Burrowed, Ambush, Dead
+  Alert, Freeze, Flee, Warn, Stalk, Chase, Charge, Attack, Retreat, Eat, Burrowed, Ambush,
+  Fly,    // a bird on the wing, on its way to `dest` (or in its flock's V)
+  Perch,  // a bird sitting in a tree or on a roof
+  Dead
 };
 const char* modeName(Mode m);
 
@@ -86,6 +94,18 @@ struct Creature {
   int fed = 0, feedsNeeded = 0;    // wild: feeds so far, and how many it takes (0: not rolled yet)
   std::string name;                // tame: what the player calls it
   DVec3 stayAt;
+  // Birds
+  bool flying = false;             // in the air (pos is where it is, not the ground under it)
+  bool perched = false;            // sitting in a tree or on a roof (pos is the perch)
+  bool perchDest = false;          // dest is a perch
+  bool swimming = false;           // afloat (pos.y is the water's surface)
+  DVec3 dest;                      // where a flight ends
+  float vy = 0;                    // climb rate, metres per second
+  float flap = 0;                  // wingbeat phase, radians
+  float glide = 0;                 // 0 flapping .. 1 gliding
+  int eggs = 0;                    // tame: eggs laid and not yet collected
+  double laid = -1;                // tame: when it last laid (world seconds; -1 never)
+  long long crowed = -1;           // the morning (Clock::night) it last crowed
 
   bool alive() const { return mode != Mode::Dead; }
 };
@@ -97,11 +117,14 @@ class Habitat {
   virtual ~Habitat() = default;
   virtual double groundY(double x, double z) const = 0;      // top of the ground, metres
   virtual bool water(double x, double z) const = 0;          // the ground there is under water
+  virtual double waterY(double x, double z) const { return groundY(x, z); }  // the water's surface where water() is true
   virtual world::Biome biome(double x, double z) const = 0;
   virtual bool blocked(DVec3 lo, DVec3 hi) const = 0;        // builds, workstations, tree trunks, boulders
   // Food that stands somewhere: berry bushes (forage) and tall trees (browse). Nearest within `radius`.
   enum class Food { Bush, TallTree };
   virtual bool findFood(Food, DVec3 near, double radius, DVec3& at) const { (void)near, (void)radius, (void)at; return false; }
+  // Somewhere a bird can perch, well off the ground: the top of a tree, the roof of a build. Nearest within `radius`.
+  virtual bool findPerch(DVec3 near, double radius, DVec3& at) const { (void)near, (void)radius, (void)at; return false; }
 };
 
 // The player as animals see them.
@@ -111,6 +134,7 @@ struct Observer {
   bool sprinting = false;         // louder
   bool sneaking = false;          // quieter (crouched)
   std::string held;               // item id in their hand: animals that eat it come closer
+  bool heldFood = false;          // what's in their hand is food: a seagull would steal it
 };
 
 struct Clock {
@@ -225,6 +249,14 @@ class Ecosystem {
 
   // Nearest animal along a ray (dead ones too if `dead`), within maxT metres.
   bool raycast(DVec3 origin, DVec3 dir, double maxT, bool dead, std::uint32_t& id, double& t) const;
+
+  // ---- Birds ----
+  // Someone took eggs from a nest at `at`: the birds that guard nests within `radius` come for the player.
+  void disturb(DVec3 at, double radius);
+  // Tame birds lay an egg a day; this takes the eggs one has laid (0 if none, or not a tame bird).
+  int takeEggs(std::uint32_t id);
+  // Seagulls that snatched the food from the player's hand since the last call (the caller takes the item away).
+  std::vector<std::uint32_t> takeThefts();
   // The point at the middle of an animal's body.
   DVec3 center(const Creature& c) const;
 
@@ -257,11 +289,19 @@ class Ecosystem {
                   const Clock& clock, std::uint64_t visit, bool prowler);
   double regionDensity(std::uint64_t region, SpeciesIndex s, const Habitat& h) const;
   void think(Creature& c, const Habitat& h, const Observer& player, const Clock& clock);
-  void thinkTame(Creature& c, const Habitat& h, const Observer& player);
+  void thinkTame(Creature& c, const Habitat& h, const Observer& player, const Clock& clock);
   void leaveGroup(Creature& c);
   void act(Creature& c, float dt, const Habitat& h, const Observer& player, const Clock& clock);
   void steer(Creature& c, float dt, const Habitat& h, DVec3 goal, float speed, bool away = false);
   bool canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* y = nullptr) const;
+  // Birds. A flight goes to c.dest (a perch when c.perchDest); steerAir flies towards `aim` (`level`: at aim's height,
+  // else cruising, then coming down over it); flyTo flies to dest and lands there.
+  bool landSpot(Creature& c, const Habitat& h, DVec3 near, double radius, DVec3& at);
+  void takeOff(Creature& c);
+  void fleeFlight(Creature& c, const Habitat& h, DVec3 threat);
+  void steerAir(Creature& c, float dt, const Habitat& h, DVec3 aim, float speed, bool level);
+  void flyTo(Creature& c, float dt, const Habitat& h, float speed);
+  void land(Creature& c, const Habitat& h);
   void setMode(Creature& c, Mode m);
   void alarmGroup(const Creature& c, DVec3 threat, std::uint32_t threatId, bool fight);
   void strike(Creature& c, const Observer& player, const Clock& clock);
@@ -285,6 +325,7 @@ class Ecosystem {
   mutable std::unordered_map<std::uint64_t, std::array<std::int8_t, 5>> spots_;  // region -> its spots' biomes (-1: water)
   std::vector<HitEvent> hits_;
   std::vector<Notice> notices_;
+  std::vector<std::uint32_t> thefts_;
   float spawnCheck_ = 0;
 };
 

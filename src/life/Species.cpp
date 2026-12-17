@@ -24,10 +24,11 @@ const char* const kKindNames[] = {"Neutral", "Enemy"};
 const char* const kSchedules[] = {"day", "night", "twilight", "always"};
 const char* const kDiets[] = {"grazer", "browser", "omnivore", "carnivore"};
 const char* const kDamage[] = {"blunt", "cut", "pierce", "bite", "claw", "sting"};
-const char* const kStyles[] = {"bite", "swipe", "kick", "gore", "sting"};
+const char* const kStyles[] = {"bite", "swipe", "kick", "gore", "sting", "peck", "buffet"};
 const char* const kTraits[] = {"herd",  "pack",  "sentinel", "freeze", "zigzag", "pounce", "charge",
                                "rear",  "trumpet", "stalk",  "burrow", "ambush", "venom",  "browse_tall",
-                               "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young", "hibernate"};
+                               "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young", "hibernate",
+                               "swim",  "perch", "steal", "hiss", "crow", "fan", "migrate", "honk", "dabble", "guard_nest"};
 
 void rgb(const json::Value& v, std::uint8_t out[3]) {
   if (!v.isArray() || v.size() != 3) return;
@@ -170,6 +171,8 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
     d.walk = float(sp.number("walk", d.walk));
     d.run = float(sp.number("run", d.run));
     d.turn = float(sp.number("turn", d.turn));
+    d.fly = float(sp.number("fly", 0));
+    d.cruise = float(v.number("cruise", d.cruise));
     d.stepHeight = float(v.number("step", d.stepHeight));
     const json::Value se = v.get("senses");
     d.sight = float(se.number("sight", d.sight));
@@ -196,6 +199,8 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
                        : t == DamageType::Sting ? AttackStyle::Sting
                        : t == DamageType::Pierce ? AttackStyle::Gore
                        : t == DamageType::Blunt && d.has(kKick) ? AttackStyle::Kick
+                       : t == DamageType::Blunt && d.has(kHiss) ? AttackStyle::Buffet
+                       : d.flies()                              ? AttackStyle::Peck
                                                                  : AttackStyle::Bite;
       if (a.get("style").isString() && !attackStyleFromId(a.str("style"), d.attack.style)) bad(d, "unknown attack style");
       d.attack.knock = float(a.number("knock", 0));
@@ -229,6 +234,9 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
       }
       if (d.tameFoods.empty()) bad(d, "tame needs at least one food");
     }
+    d.lays = v.str("lays");
+    if (!d.lays.empty() && !d.tameable()) bad(d, "lays an egg but can't be tamed");
+    if (d.fly < 0 || d.cruise <= 0) bad(d, "bad flying speed or height");
     if (d.health <= 0) bad(d, "health must be above 0");
     if (d.run < d.walk) bad(d, "runs slower than it walks");
     add(std::move(d));

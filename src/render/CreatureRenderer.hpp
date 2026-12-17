@@ -3,8 +3,11 @@
 // gallop when it runs, small steps as it turns on the spot), heads drop to graze, a bear rears up, an elephant raises
 // its trunk, the dead lie on their side. Each attack style has its own blow: a lion rears and rakes a paw across, a
 // zebra or horse drops its head and lashes out behind with both hind legs, an elephant dips its tusks and throws its
-// head up, a wolf snaps, a scorpion's sting arcs over. Far away, one stud-less mesh per colour group stands in for the
-// whole animal. Also draws the small pieces hit effects are made of.
+// head up, a wolf snaps, a scorpion's sting arcs over. Birds (0.21) spread their wings and beat them in the air (a few
+// slow strokes in a glide), tuck their legs up, sit low on the water with the legs under it, duck tail-up to dabble,
+// fold up on a perch, and a tom or peacock raises its tail in a fan; a swan rears with its wings out and beats with
+// them. Far away, one stud-less mesh per colour group stands in for the whole animal. Also draws the small pieces hit
+// effects are made of.
 #pragma once
 
 #include <string>
@@ -34,7 +37,7 @@ class CreatureRenderer {
   void drawFx(BrickRenderer& r, Fx kind, foundry::compat::Matrix t, foundry::compat::Color c);
 
  private:
-  enum class Role { Body, Neck, Head, Leg, Shin, Tail, Trunk, Ear, Claw, Stinger, Decor };
+  enum class Role { Body, Neck, Head, Leg, Shin, Tail, Trunk, Ear, Claw, Stinger, Wing, Decor };
   struct Piece {
     int mesh = -1;
     foundry::compat::Color color{255, 255, 255, 255};

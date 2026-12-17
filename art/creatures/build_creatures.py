@@ -15,7 +15,9 @@ and one plate tall, scaled by the animal's `scale` (a rabbit is built from small
 ones). Cells are (x, y, z): x across (left is negative), y up in plates, z forward (the animal faces +Z), x and z in
 studs. The game animates the parts procedurally: legs swing about their hips and bend at the knee, the head and neck
 nod, tails sway, and each animal fights in its own way (a lion rakes with a paw, a zebra or horse turns and kicks, an
-elephant dips its tusks and throws its head up).
+elephant dips its tusks and throws its head up). Birds (0.21) have two legs and a pair of wings (role "wing"), built
+folded along the flanks with the joint at the shoulder: the game swings them out and beats them in the air, and raises
+a tom's or peacock's tail (built lying flat behind it) into a fan.
 """
 import bpy, bmesh, json, math, os, random
 
@@ -102,6 +104,47 @@ def leg_set(xs, zs, height, width, front_z, groups_fn, phases, axis="x", knees=N
         parts.append(Part("shin_" + tag, "shin", (x + width / 2, k, z + width / 2), lower, parent="leg_" + tag,
                           side=side, front=front))
     return parts
+
+
+def two_legs(xs, z, height, width, groups_fn, phases=(0.0, 0.5)):
+    """A bird's two legs (role "leg", no knees): xs = (left x, right x) of each leg's first column, z its first row."""
+    parts = []
+    for (tag, x, side), phase in zip((("l", xs[0], -1), ("r", xs[1], 1)), phases):
+        cells = box(x, 0, z, width, height, width)
+        hip = (x + width / 2, height, z + width / 2)
+        parts.append(Part("leg_" + tag, "leg", hip, groups_fn(cells), phase=phase, side=side, front=False))
+    return parts
+
+
+def wings(x_l, x_r, y, z0, length, thick, group="wing", extra=None):
+    """A pair of wings folded along the flanks, one column wide: x_l and x_r are the columns, y the lowest plate, z0 the
+    back end. Role "wing", with the joint at the shoulder (the front end, against the body's side). `extra(groups,
+    cells, side)` may recolour some cells (wing tips)."""
+    out = []
+    for tag, x, side in (("l", x_l, -1), ("r", x_r, 1)):
+        cells = box(x, y, z0, 1, thick, length)
+        shoulder = (x + (1 if side < 0 else 0), y + thick / 2, z0 + length)
+        groups = {group: cells}
+        if extra:
+            extra(groups, cells, side)
+        out.append(Part("wing_" + tag, "wing", shoulder, groups, side=side))
+    return out
+
+
+def fan(y, z_back, rx, rz, group, rim=None, rim_from=0.72):
+    """A half-ellipse of cells lying flat at plate y, from z = -1 back to z_back: a turkey's or peacock's tail, which
+    the game raises into a fan. `rim` colours the outer band."""
+    cells, edge = set(), set()
+    for x in range(-rx - 1, rx + 1):
+        for z in range(z_back, 0):
+            u, v = (x + 0.5) / rx, (z + 0.5 - (-1)) / rz
+            d = u * u + v * v
+            if d <= 1.0:
+                (edge if d >= rim_from and rim else cells).add((x, y, z))
+    groups = {group: cells}
+    if rim:
+        groups[rim] = edge
+    return groups
 
 
 def hooves(cells, h=1, group="dark"):
@@ -406,8 +449,177 @@ def spider():
     return 0.7, parts, {"black": "#262224", "red": "#b0202a"}, "scuttle"
 
 
+# ---------------------------------------------------------------- birds (0.21)
+# Two legs, a pair of wings built folded along the flanks (the game spreads and beats them), a tail that a tom or a
+# peacock raises into a fan. Beaks, combs and wattles are coloured cells of the head.
+
+def pigeon():
+    body = box(-1, 4, -2, 2, 3, 4)
+    neckband = {c for c in body if c[2] == 1 and c[1] == 6}
+    head = box(-1, 7, 1, 2, 2, 2)
+    eyes = {(-1, 8, 2), (0, 8, 2)}
+    beak = {(-1, 7, 3), (0, 7, 3)}
+    tail = box(-1, 5, -4, 2, 1, 2)
+    parts = [
+        Part("body", "body", (0, 5, 0), {"grey": body - neckband, "sheen": neckband}, parent=None),
+        Part("head", "head", (0, 7, 1), {"grey": head - eyes, "eyes": eyes, "beak": beak}),
+        Part("tail", "tail", (0, 5.5, -2), {"dark": tail}),
+    ]
+    parts += wings(-2, 1, 6, -2, 4, 1, "wing", lambda g, cells, side: paint(g, "dark", {c for c in cells if c[2] == -2}))
+    parts += two_legs((-1, 0), -1, 4, 1, lambda c: {"legs": c})
+    return 0.25, parts, {"grey": "#8a8c96", "sheen": "#5a7a6a", "dark": "#4c4e58", "eyes": "#1a1414", "beak": "#4a4040",
+                         "legs": "#c86a5a", "wing": "#9a9ca6"}, "walk"
+
+
+def seagull():
+    body = box(-1, 5, -2, 2, 3, 5)
+    mantle = {c for c in body if c[1] == 7}
+    head = box(-1, 8, 1, 2, 2, 2)
+    eyes = {(-1, 9, 2), (0, 9, 2)}
+    beak = {(-1, 8, 3), (0, 8, 3)}
+    tail = box(-1, 6, -3, 2, 1, 1)
+    parts = [
+        Part("body", "body", (0, 6, 0), {"white": body - mantle, "wing": mantle}, parent=None),
+        Part("head", "head", (0, 8, 1), {"white": head - eyes, "eyes": eyes, "beak": beak}),
+        Part("tail", "tail", (0, 6.5, -2), {"white": tail}),
+    ]
+    parts += wings(-2, 1, 7, -3, 5, 1, "wing", lambda g, cells, side: paint(g, "dark", {c for c in cells if c[2] == -3}))
+    parts += two_legs((-1, 0), -1, 5, 1, lambda c: {"legs": c})
+    return 0.3, parts, {"white": "#eceef0", "wing": "#a8acb4", "dark": "#2a2a30", "eyes": "#141414", "beak": "#e8c040",
+                        "legs": "#d8b060"}, "walk"
+
+
+def chicken():
+    body = box(-1, 5, -2, 2, 4, 4)
+    tail = box(-1, 8, -3, 2, 2, 1) | box(-1, 10, -4, 2, 2, 1)
+    neck = box(-1, 9, 1, 2, 3, 1)
+    head = box(-1, 12, 1, 2, 2, 2)
+    comb = box(-1, 14, 1, 2, 1, 2)
+    wattle = {(-1, 11, 2), (0, 11, 2)}
+    beak = {(-1, 12, 3), (0, 12, 3)}
+    eyes = {(-1, 13, 2), (0, 13, 2)}
+    parts = [
+        Part("body", "body", (0, 6, 0), {"body": body}, parent=None),
+        Part("neck", "neck", (0, 9, 1.5), {"hackle": neck}),
+        Part("head", "head", (0, 12, 1.5), {"hackle": head - eyes, "eyes": eyes, "beak": beak, "red": comb | wattle}, parent="neck"),
+        Part("tail", "tail", (0, 8.5, -2), {"tail": tail}),
+    ]
+    parts += wings(-2, 1, 7, -2, 3, 2, "wing")
+    parts += two_legs((-1, 0), -1, 5, 1, lambda c: {"legs": c})
+    return 0.3, parts, {"body": "#b8602e", "tail": "#283c2c", "hackle": "#d8a040", "red": "#d02020", "beak": "#e0b040",
+                        "legs": "#e0b040", "eyes": "#141414", "wing": "#a0502a"}, "walk"
+
+
+def turkey():
+    body = box(-2, 6, -3, 4, 5, 6)
+    neck = box(-1, 11, 2, 2, 4, 1)
+    head = box(-1, 15, 2, 2, 2, 2)
+    snood = {(-1, 14, 3), (0, 14, 3)}
+    beak = {(-1, 15, 4), (0, 15, 4)}
+    eyes = {(-1, 16, 3), (0, 16, 3)}
+    tail = box(-2, 8, -5, 4, 1, 2)
+    tips = {c for c in tail if c[2] == -5}
+    parts = [
+        Part("body", "body", (0, 8, 0), {"body": body}, parent=None),
+        Part("neck", "neck", (0, 11, 2.5), {"neck": neck}),
+        Part("head", "head", (0, 15, 2.5), {"head": head - eyes, "eyes": eyes, "beak": beak, "red": snood}, parent="neck"),
+        Part("tail", "tail", (0, 8.5, -3), {"tail": tail - tips, "light": tips}),
+        Part("fan", "tail", (0, 8.5, -3), fan(8, -9, 4, 5.5, "tail", "light"), leaderOnly=True),
+    ]
+    parts += wings(-3, 2, 8, -3, 4, 2, "wing", lambda g, cells, side: paint(g, "light", {c for c in cells if c[2] == -3}))
+    parts += two_legs((-2, 1), -1, 6, 1, lambda c: {"legs": c})
+    return 0.45, parts, {"body": "#5c4034", "wing": "#6a4a38", "neck": "#4a3a34", "head": "#9ab0c8", "red": "#d03030",
+                         "beak": "#d8c080", "tail": "#4a3a30", "light": "#d8c8a8", "legs": "#c88a80", "eyes": "#141414"}, "walk"
+
+
+def peacock():
+    body = box(-1, 6, -3, 2, 4, 5)
+    neck = box(-1, 10, 1, 2, 5, 1)
+    head = box(-1, 15, 1, 2, 2, 2)
+    crest = {(-1, 17, 1), (0, 17, 1)}
+    beak = {(-1, 15, 3), (0, 15, 3)}
+    eyes = {(-1, 16, 2), (0, 16, 2)}
+    tail = box(-1, 7, -4, 2, 1, 1)
+    train = fan(7, -13, 4, 9.5, "train")
+    spots = {(x, 8, z) for (x, y, z) in train["train"] if z <= -6 and (x + z) % 3 == 0}
+    train["eye"] = spots
+    parts = [
+        Part("body", "body", (0, 8, 0), {"blue": body}, parent=None),
+        Part("neck", "neck", (0, 10, 1.5), {"blue": neck}),
+        Part("head", "head", (0, 15, 1.5), {"blue": head - eyes, "eyes": eyes, "beak": beak, "crest": crest}, parent="neck"),
+        Part("tail", "tail", (0, 7.5, -3), {"train": tail}),
+        Part("train", "tail", (0, 7.5, -3), train, leaderOnly=True),
+    ]
+    parts += wings(-2, 1, 8, -3, 4, 2, "brown")
+    parts += two_legs((-1, 0), -1, 6, 1, lambda c: {"legs": c})
+    return 0.45, parts, {"blue": "#2858b0", "brown": "#7a5a3a", "train": "#2a7a48", "eye": "#d8b030", "crest": "#2a9aa0",
+                         "beak": "#c8c0a0", "legs": "#8a8078", "eyes": "#141414"}, "walk"
+
+
+def swan():
+    body = box(-2, 5, -4, 4, 4, 8)
+    neck = box(-1, 9, 2, 2, 2, 1) | box(-1, 11, 3, 2, 5, 1) | box(-1, 16, 4, 2, 2, 1)
+    head = box(-1, 18, 3, 2, 2, 3)
+    beak = {(-1, 18, 6), (0, 18, 6)}
+    mask = {(-1, 18, 5), (0, 18, 5)}
+    eyes = {(-1, 19, 4), (0, 19, 4)}
+    tail = box(-1, 8, -5, 2, 1, 1) | {(-1, 9, -5), (0, 9, -5)}
+    parts = [
+        Part("body", "body", (0, 7, 0), {"white": body}, parent=None),
+        Part("neck", "neck", (0, 9, 2.5), {"white": neck}),
+        Part("head", "head", (0, 18, 4), {"white": head - eyes - mask, "eyes": eyes, "beak": beak, "mask": mask}, parent="neck"),
+        Part("tail", "tail", (0, 8.5, -4), {"white": tail}),
+    ]
+    parts += wings(-3, 2, 7, -4, 6, 2, "white")
+    parts += two_legs((-2, 1), -1, 5, 1, lambda c: {"legs": c})
+    return 0.5, parts, {"white": "#f2f2ee", "beak": "#e07a30", "mask": "#202020", "legs": "#303030", "eyes": "#141414"}, "waddle"
+
+
+def goose():
+    body = box(-2, 5, -3, 4, 4, 6)
+    belly = {c for c in body if c[1] == 5}
+    neck = box(-1, 9, 2, 2, 5, 1)
+    head = box(-1, 14, 2, 2, 2, 3)
+    beak = {(-1, 14, 5), (0, 14, 5)}
+    eyes = {(-1, 15, 3), (0, 15, 3)}
+    tail = box(-1, 7, -4, 2, 1, 1)
+    parts = [
+        Part("body", "body", (0, 7, 0), {"grey": body - belly, "white": belly}, parent=None),
+        Part("neck", "neck", (0, 9, 2.5), {"grey": neck}),
+        Part("head", "head", (0, 14, 3.5), {"grey": head - eyes, "eyes": eyes, "beak": beak}, parent="neck"),
+        Part("tail", "tail", (0, 7.5, -3), {"white": tail}),
+    ]
+    parts += wings(-3, 2, 7, -3, 5, 2, "wing")
+    parts += two_legs((-2, 1), -1, 5, 1, lambda c: {"legs": c})
+    return 0.4, parts, {"grey": "#9a9080", "white": "#e8e4d8", "wing": "#7a7060", "beak": "#e0802a", "legs": "#e0802a",
+                        "eyes": "#141414"}, "waddle"
+
+
+def duck():
+    body = box(-1, 4, -2, 2, 3, 5)
+    breast = {c for c in body if c[2] >= 1 and c[1] == 4}
+    neck = box(-1, 7, 2, 2, 2, 1)
+    ring = {(-1, 7, 2), (0, 7, 2)}
+    head = box(-1, 9, 2, 2, 2, 2)
+    beak = {(-1, 9, 4), (0, 9, 4)}
+    eyes = {(-1, 10, 3), (0, 10, 3)}
+    tail = box(-1, 5, -3, 2, 1, 1) | {(-1, 6, -3), (0, 6, -3)}
+    parts = [
+        Part("body", "body", (0, 5, 0), {"brown": body - breast, "chestnut": breast}, parent=None),
+        Part("neck", "neck", (0, 7, 2.5), {"green": neck - ring, "white": ring}),
+        Part("head", "head", (0, 9, 3), {"green": head - eyes, "eyes": eyes, "beak": beak}, parent="neck"),
+        Part("tail", "tail", (0, 5.5, -2), {"dark": tail}),
+    ]
+    parts += wings(-2, 1, 6, -2, 4, 1, "wing", lambda g, cells, side: paint(g, "blue", {c for c in cells if c[2] == -1}))
+    parts += two_legs((-1, 0), -1, 3, 1, lambda c: {"legs": c})
+    return 0.3, parts, {"brown": "#8a6e4c", "chestnut": "#6a3a2a", "green": "#2a6a3a", "white": "#f0ece4", "wing": "#7a6244",
+                        "blue": "#3858b8", "beak": "#e8c040", "legs": "#e88a30", "dark": "#2a2a28", "eyes": "#141414"}, "waddle"
+
+
 ANIMALS = {"rabbit": rabbit, "fox": fox, "deer": deer, "boar": boar, "wolf": wolf, "bear": bear, "zebra": zebra,
-           "horse": horse, "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider}
+           "horse": horse, "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider,
+           "pigeon": pigeon, "seagull": seagull, "chicken": chicken, "turkey": turkey, "peacock": peacock, "swan": swan,
+           "goose": goose, "duck": duck}
 
 
 # ---------------------------------------------------------------- meshing

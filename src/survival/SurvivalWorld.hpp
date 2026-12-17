@@ -423,6 +423,7 @@ class SurvivalWorld {
   // ---- Wildlife ----
   life::Ecosystem* life() { return life_.get(); }
   const life::Ecosystem* life() const { return life_.get(); }
+  const life::Habitat& habitat() const { return habitat_; }  // the world as the animals see it
   // Strike an animal with what's in your hand, along a ray from your eye.
   Result canStrike(std::uint32_t creature, DVec3 eye, DVec3 dir) const;
   // Ranged weapons (bow, sling): hold to draw, let go to shoot along `dir` from `eye`. A longer draw shoots harder and
@@ -455,6 +456,7 @@ class SurvivalWorld {
   Result setPetStay(std::uint32_t creature, bool stay);
   Result renamePet(std::uint32_t creature, const std::string& name);
   Result releasePet(std::uint32_t creature);
+  Result collectEggs(std::uint32_t creature);          // the eggs a tame bird has laid, into your pack
   Result callPets();                           // every one within 80 m comes to you
   // ---- What you wear ----
   // Put on the armour or shield in a pack slot; what was worn there goes back where it came from.
@@ -507,6 +509,8 @@ class SurvivalWorld {
     world::Biome biome(double x, double z) const override;
     bool blocked(DVec3 lo, DVec3 hi) const override;
     bool findFood(Food f, DVec3 near, double radius, DVec3& at) const override;
+    double waterY(double, double) const override { return 0.0; }  // the sea (and every lake) lies at y = 0
+    bool findPerch(DVec3 near, double radius, DVec3& at) const override;
     void forget() const { features_.clear(); }
     void forgetChunk(std::uint64_t key) const { features_.erase(key); }
 

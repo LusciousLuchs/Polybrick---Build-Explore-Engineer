@@ -1,6 +1,6 @@
 {
   "format": "polybrick.species", "version": 1,
-  "comment": "Wild animals. density: animals per square kilometre, by biome id (data/world). group: [min, max] animals that live together. size: [width, height, length] of the body box in metres, before scale. speed in metres per second (you walk at 4.3 and sprint at 6.6); turn in radians per second; step: how high it steps up. senses in metres. personalSpace: how close is too close for defensive and territorial animals. temperament: skittish, wary, defensive, territorial, predator or hostile. schedule: when it is up and about (day, night, twilight, always); the rest of the time it rests or sleeps. diet: grazer, browser, omnivore or carnivore. traits switch on behaviours written in src/life/Ecosystem.cpp. attack.damage is out of the player's 100 health; venom is extra damage over a few seconds. attack.style is how the blow is dealt (bite, swipe, kick, gore or sting; when left out it follows the type: claw swipes, pierce gores, sting stings, a blunt kicker kicks): a kicker turns its back on you before it kicks. attack.knock and attack.toss: metres per second the blow throws you back and up. hungerHours: game hours from fed to hungry, for hunters. drops are what butchering the carcass gives (items.json). regrowDays: a killed animal is replaced in its home region after this many game days. model: the rig written by art/creatures/build_creatures.py. kind: enemy (comes for you, or for anyone who comes too close) or neutral (leaves you alone unless you hurt it or its young); Demanding brings twice the enemies. tame: hold one of its foods and come close (crouch for enemies), then feed it from your hand (use item) a number of times in the feeds range and it follows you.",
+  "comment": "Wild animals. density: animals per square kilometre, by biome id (data/world). group: [min, max] animals that live together. size: [width, height, length] of the body box in metres, before scale. speed in metres per second (you walk at 4.3 and sprint at 6.6); turn in radians per second; step: how high it steps up. senses in metres. personalSpace: how close is too close for defensive and territorial animals. temperament: skittish, wary, defensive, territorial, predator or hostile. schedule: when it is up and about (day, night, twilight, always); the rest of the time it rests or sleeps. diet: grazer, browser, omnivore or carnivore. traits switch on behaviours written in src/life/Ecosystem.cpp. attack.damage is out of the player's 100 health; venom is extra damage over a few seconds. attack.style is how the blow is dealt (bite, swipe, kick, gore or sting; when left out it follows the type: claw swipes, pierce gores, sting stings, a blunt kicker kicks): a kicker turns its back on you before it kicks. attack.knock and attack.toss: metres per second the blow throws you back and up. hungerHours: game hours from fed to hungry, for hunters. drops are what butchering the carcass gives (items.json). regrowDays: a killed animal is replaced in its home region after this many game days. model: the rig written by art/creatures/build_creatures.py. kind: enemy (comes for you, or for anyone who comes too close) or neutral (leaves you alone unless you hurt it or its young); Demanding brings twice the enemies. tame: hold one of its foods and come close (crouch for enemies), then feed it from your hand (use item) a number of times in the feeds range and it follows you. Birds (0.21): speed.fly is its speed in the air (0: it can't fly) and cruise how high it flies; swim lets it float and paddle; perch lets it land in trees and on roofs (and roost there at night); steal: it snatches food from your hand; hiss: it warns with its wings spread, then beats you with them (attack.style buffet); crow: the leader crows at dawn (the warning text); fan: the leader fans its tail and calls when you come near; migrate: gone in winter; honk: tame, it honks when an enemy comes near you; dabble: feeds tail-up on the water; guard_nest: comes at whoever takes eggs from a nest near it. lays: the egg a tame one lays each day.",
   "species": [
     {
       "id": "pb:rabbit", "name": "Rabbit", "model": "art/creatures/models/rabbit.rig.json",
@@ -27,7 +27,7 @@
       "temperament": "wary", "schedule": "night", "diet": "carnivore",
       "traits": ["pounce", "curious"],
       "attack": {"damage": 4, "reach": 0.4, "cooldown": 1.2, "windup": 0.25, "type": "bite"},
-      "prey": ["pb:rabbit"], "fears": ["pb:wolf", "pb:bear"], "hungerHours": 8,
+      "prey": ["pb:rabbit", "pb:wild_chicken", "pb:duck", "pb:pigeon"], "fears": ["pb:wolf", "pb:bear"], "hungerHours": 8,
       "drops": [{"item": "pb:raw_meat", "min": 1, "max": 2}, {"item": "pb:hide", "min": 1, "max": 1}],
       "butcherSeconds": 3, "regrowDays": 2,
       "color": [206, 110, 44]
@@ -202,6 +202,117 @@
       "butcherSeconds": 4, "regrowDays": 2,
       "bleeds": false, "blood": [130, 180, 80], "color": [40, 36, 40],
       "warning": "A giant spider scuttles out of the shadows!"
+    },
+    {
+      "id": "pb:pigeon", "name": "Pigeon", "model": "art/creatures/models/pigeon.rig.json",
+      "density": {"mountains": 70, "badlands": 50, "grasslands": 25, "temperate_forest": 20, "savannah": 10, "tropical_coast": 15},
+      "group": [3, 8], "size": [0.14, 0.28, 0.34], "scale": [0.9, 1.1],
+      "health": 4, "speed": {"walk": 0.8, "run": 2.4, "fly": 11, "turn": 8}, "cruise": 9, "step": 0.4,
+      "senses": {"sight": 20, "hearing": 10},
+      "kind": "neutral", "tame": {"foods": ["pb:wheat", "pb:barley", "pb:bread"], "feeds": [1, 2]},
+      "temperament": "skittish", "schedule": "day", "diet": "grazer",
+      "traits": ["herd", "perch"],
+      "fears": ["pb:fox", "pb:wolf"],
+      "drops": [{"item": "pb:poultry", "min": 1, "max": 1}, {"item": "pb:feather", "min": 1, "max": 2}],
+      "butcherSeconds": 1.5, "regrowDays": 1,
+      "color": [132, 134, 146]
+    },
+    {
+      "id": "pb:seagull", "name": "Seagull", "model": "art/creatures/models/seagull.rig.json",
+      "density": {"tropical_coast": 90, "swamp": 10, "grasslands": 4},
+      "group": [2, 6], "size": [0.2, 0.34, 0.5], "scale": [0.9, 1.1],
+      "health": 5, "speed": {"walk": 0.9, "run": 2.4, "fly": 12, "turn": 7}, "cruise": 12, "step": 0.4,
+      "senses": {"sight": 28, "hearing": 10},
+      "kind": "neutral",
+      "temperament": "wary", "schedule": "day", "diet": "omnivore",
+      "traits": ["herd", "swim", "steal"],
+      "drops": [{"item": "pb:feather", "min": 1, "max": 3}, {"item": "pb:poultry", "min": 0, "max": 1}],
+      "butcherSeconds": 1.5, "regrowDays": 1,
+      "color": [226, 228, 232]
+    },
+    {
+      "id": "pb:wild_chicken", "name": "Wild chicken", "model": "art/creatures/models/chicken.rig.json",
+      "density": {"jungle": 70, "tropical_coast": 50},
+      "group": [3, 7], "size": [0.2, 0.42, 0.46], "scale": [0.9, 1.1], "young": 0.3,
+      "health": 6, "speed": {"walk": 0.9, "run": 3.2, "fly": 6, "turn": 8}, "cruise": 4, "step": 0.4,
+      "senses": {"sight": 16, "hearing": 10},
+      "kind": "neutral", "tame": {"foods": ["pb:wheat", "pb:barley", "pb:maize"], "feeds": [2, 3]}, "lays": "pb:egg",
+      "temperament": "skittish", "schedule": "day", "diet": "omnivore",
+      "traits": ["herd", "perch", "crow", "root"],
+      "fears": ["pb:fox", "pb:wolf"],
+      "drops": [{"item": "pb:poultry", "min": 1, "max": 1}, {"item": "pb:feather", "min": 1, "max": 2}],
+      "butcherSeconds": 1.5, "regrowDays": 1,
+      "color": [184, 96, 52], "warning": "The rooster crows."
+    },
+    {
+      "id": "pb:wild_turkey", "name": "Wild turkey", "model": "art/creatures/models/turkey.rig.json",
+      "density": {"temperate_forest": 40, "grasslands": 30},
+      "group": [3, 8], "size": [0.36, 0.8, 0.9], "scale": [0.9, 1.1], "young": 0.25,
+      "health": 14, "speed": {"walk": 1.0, "run": 4.5, "fly": 8, "turn": 6}, "cruise": 6, "step": 0.4,
+      "senses": {"sight": 22, "hearing": 12},
+      "kind": "neutral", "tame": {"foods": ["pb:maize", "pb:nuts", "pb:berries"], "feeds": [2, 4]}, "lays": "pb:egg",
+      "temperament": "skittish", "schedule": "day", "diet": "omnivore",
+      "traits": ["herd", "sentinel", "fan"],
+      "fears": ["pb:fox", "pb:wolf"],
+      "drops": [{"item": "pb:poultry", "min": 2, "max": 3}, {"item": "pb:feather", "min": 2, "max": 4}],
+      "butcherSeconds": 3, "regrowDays": 2,
+      "color": [96, 68, 52], "warning": "The tom turkey puffs up, fans its tail and gobbles."
+    },
+    {
+      "id": "pb:peacock", "name": "Peacock", "model": "art/creatures/models/peacock.rig.json",
+      "density": {"jungle": 25, "savannah": 20},
+      "group": [2, 5], "size": [0.3, 0.8, 1.0], "scale": [0.9, 1.1],
+      "health": 12, "speed": {"walk": 1.0, "run": 4.0, "fly": 7, "turn": 6}, "cruise": 6, "step": 0.4,
+      "senses": {"sight": 22, "hearing": 12},
+      "kind": "neutral", "tame": {"foods": ["pb:wheat", "pb:berries", "pb:maize"], "feeds": [3, 4]}, "lays": "pb:egg",
+      "temperament": "wary", "schedule": "day", "diet": "omnivore",
+      "traits": ["herd", "perch", "fan"],
+      "fears": ["pb:fox", "pb:wolf", "pb:lion"],
+      "drops": [{"item": "pb:feather", "min": 3, "max": 5}, {"item": "pb:poultry", "min": 1, "max": 2}],
+      "butcherSeconds": 3, "regrowDays": 2,
+      "color": [40, 90, 170], "warning": "The peacock fans its tail and screams."
+    },
+    {
+      "id": "pb:swan", "name": "Swan", "model": "art/creatures/models/swan.rig.json",
+      "density": {"swamp": 30, "grasslands": 12, "temperate_forest": 8, "tundra": 6},
+      "group": [2, 2], "size": [0.4, 0.9, 1.3], "scale": [0.9, 1.1],
+      "health": 24, "speed": {"walk": 0.8, "run": 2.6, "fly": 12, "turn": 5}, "cruise": 10, "step": 0.4,
+      "senses": {"sight": 24, "hearing": 12}, "personalSpace": 5,
+      "kind": "neutral",
+      "temperament": "defensive", "schedule": "day", "diet": "grazer",
+      "traits": ["herd", "swim", "hiss", "guard_nest", "guard_young"],
+      "attack": {"damage": 4, "reach": 0.7, "cooldown": 1.4, "windup": 0.3, "type": "blunt", "style": "buffet", "knock": 2.5, "toss": 1},
+      "drops": [{"item": "pb:poultry", "min": 2, "max": 3}, {"item": "pb:feather", "min": 3, "max": 5}, {"item": "pb:down", "min": 1, "max": 2}],
+      "butcherSeconds": 4, "regrowDays": 3,
+      "color": [240, 240, 236], "warning": "The swan hisses and spreads its wings."
+    },
+    {
+      "id": "pb:goose", "name": "Goose", "model": "art/creatures/models/goose.rig.json",
+      "density": {"grasslands": 40, "swamp": 40, "tundra": 20, "temperate_forest": 8},
+      "group": [4, 9], "size": [0.3, 0.7, 0.9], "scale": [0.9, 1.1], "young": 0.2,
+      "health": 14, "speed": {"walk": 1.0, "run": 3.2, "fly": 13, "turn": 6}, "cruise": 12, "step": 0.4,
+      "senses": {"sight": 24, "hearing": 14}, "personalSpace": 4,
+      "kind": "neutral", "tame": {"foods": ["pb:wheat", "pb:barley", "pb:bread"], "feeds": [2, 3]}, "lays": "pb:egg",
+      "temperament": "defensive", "schedule": "day", "diet": "grazer",
+      "traits": ["herd", "swim", "hiss", "migrate", "honk", "guard_nest", "guard_young"],
+      "attack": {"damage": 2, "reach": 0.6, "cooldown": 1.2, "windup": 0.25, "type": "blunt", "style": "buffet", "knock": 1.5},
+      "drops": [{"item": "pb:poultry", "min": 2, "max": 2}, {"item": "pb:feather", "min": 2, "max": 4}, {"item": "pb:down", "min": 1, "max": 2}],
+      "butcherSeconds": 3, "regrowDays": 2,
+      "color": [150, 140, 122], "warning": "The goose hisses and comes at you with its neck out."
+    },
+    {
+      "id": "pb:duck", "name": "Duck", "model": "art/creatures/models/duck.rig.json",
+      "density": {"swamp": 70, "grasslands": 30, "temperate_forest": 15, "jungle": 10, "taiga": 10},
+      "group": [3, 8], "size": [0.2, 0.34, 0.5], "scale": [0.9, 1.1], "young": 0.3,
+      "health": 6, "speed": {"walk": 0.8, "run": 2.4, "fly": 11, "turn": 8}, "cruise": 9, "step": 0.4,
+      "senses": {"sight": 18, "hearing": 11},
+      "kind": "neutral", "tame": {"foods": ["pb:wheat", "pb:barley", "pb:bread"], "feeds": [1, 3]}, "lays": "pb:egg",
+      "temperament": "skittish", "schedule": "day", "diet": "omnivore",
+      "traits": ["herd", "swim", "dabble"],
+      "fears": ["pb:fox", "pb:wolf"],
+      "drops": [{"item": "pb:poultry", "min": 1, "max": 1}, {"item": "pb:feather", "min": 1, "max": 3}, {"item": "pb:down", "min": 0, "max": 1}],
+      "butcherSeconds": 1.5, "regrowDays": 1,
+      "color": [120, 94, 66]
     }
   ]
 }

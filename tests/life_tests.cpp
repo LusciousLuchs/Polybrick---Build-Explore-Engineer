@@ -29,7 +29,21 @@ struct Field : Habitat {
   double waterX = 1e9;
   std::vector<std::pair<DVec3, DVec3>> walls;
   std::vector<DVec3> trees, bushes;
+  double perchHeight = 4;  // a tree's top, for birds
   double groundY(double, double) const override { return 0; }
+  bool findPerch(DVec3 near, double radius, DVec3& at) const override {
+    double best = radius;
+    bool found = false;
+    for (const DVec3& p : trees) {
+      const double d = std::hypot(p.x - near.x, p.z - near.z);
+      if (d < best) {
+        best = d;
+        at = {p.x, perchHeight, p.z};
+        found = true;
+      }
+    }
+    return found;
+  }
   bool water(double x, double) const override { return x > waterX; }
   world::Biome biome(double, double) const override { return b; }
   bool blocked(DVec3 lo, DVec3 hi) const override {
@@ -107,7 +121,7 @@ int countOf(const Ecosystem& e, SpeciesIndex s) {
 double dist(const Creature& c, Observer o) { return std::hypot(c.pos.x - o.pos.x, c.pos.z - o.pos.z); }
 
 void testLibrary() {
-  CHECK(g_lib.size() == 13);
+  CHECK(g_lib.size() == 21);
   const SpeciesDef& rabbit = g_lib.def(sp("pb:rabbit"));
   CHECK(rabbit.has(kFreeze) && rabbit.has(kZigzag) && !rabbit.has(kHerd));
   CHECK(rabbit.temperament == Temperament::Skittish);
@@ -838,6 +852,228 @@ void testHibernation() {
   CHECK(e2.find(w)->mode != Mode::Sleep);
 }
 
+// Birds (0.21): flight, roosting, swimming, the seagull's theft, a swan guarding a nest, the flock in the air, a rooster
+// at dawn, geese gone in winter, a tame hen's eggs.
+void testBirds() {
+  const SpeciesDef& duck = g_lib.def(sp("pb:duck"));
+  CHECK(duck.flies() && duck.has(kSwim) && duck.has(kDabble) && duck.lays == "pb:egg" && duck.tameable());
+  const SpeciesDef& gull = g_lib.def(sp("pb:seagull"));
+  CHECK(gull.has(kSteal) && gull.has(kSwim) && !gull.tameable());
+  const SpeciesDef& swan = g_lib.def(sp("pb:swan"));
+  CHECK(swan.has(kHiss) && swan.has(kGuardNest) && swan.attack.style == AttackStyle::Buffet && swan.attack.knock > 0);
+  CHECK(g_lib.def(sp("pb:goose")).has(kMigrate) && g_lib.def(sp("pb:goose")).has(kHonk));
+  CHECK(g_lib.def(sp("pb:wild_chicken")).has(kCrow) && g_lib.def(sp("pb:wild_chicken")).has(kPerch));
+  CHECK(g_lib.def(sp("pb:wild_turkey")).has(kFan) && g_lib.def(sp("pb:peacock")).has(kFan));
+  CHECK(g_lib.def(sp("pb:fox")).prey.size() == 4);
+  CHECK(std::string(modeName(Mode::Fly)) == "fly" && std::string(modeName(Mode::Perch)) == "perch" &&
+        std::string(modeName(Mode::Dead)) == "dead");
+
+  // Run at a pigeon and it bursts into the air; with you gone it comes down again, well off.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:pigeon"), {0, 0, 0});
+    Run r;
+    r.go(e, f, at(-5, 0, true), noon(), 2);
+    const Creature& c = *e.find(id);
+    CHECK(c.mode == Mode::Flee);
+    CHECK(c.flying);
+    CHECK(c.pos.y > 1.0);
+    CHECK(c.flap != 0);
+    // (It may well take off again on its own once it's down: look for the landing, not the moment.)
+    bool landed = false;
+    DVec3 where;
+    for (int i = 0; i < 80 && !landed; ++i) {
+      r.go(e, f, at(-400, 0), noon(), 0.5f);
+      landed = !c.flying && c.pos.y == 0 && c.mode != Mode::Flee;
+      where = c.pos;
+    }
+    CHECK(landed);
+    CHECK(std::hypot(where.x, where.z) > 15);
+    // Shot out of the air, a bird falls to the ground.
+    r.go(e, f, at(c.pos.x - 5, c.pos.z, true), noon(), 1.5f);
+    CHECK(c.flying && c.pos.y > 0.5);
+    CHECK(e.hit(id, 100, DamageType::Pierce, c.pos, {1, 0, 0}, noon()));
+    CHECK(!c.alive());
+    r.go(e, f, at(-400, 0), noon(), 4);
+    CHECK(!c.flying);
+    CHECK(c.pos.y == 0);
+  }
+  // At night a pigeon flies up to roost in a tree, and comes down for the day.
+  {
+    Field f;
+    f.trees.push_back({8, 0, 8});
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:pigeon"), {0, 0, 0});
+    Run r;
+    r.go(e, f, at(-400, 0), night(), 25);
+    const Creature& c = *e.find(id);
+    CHECK(c.perched);
+    CHECK(c.mode == Mode::Perch);
+    CHECK(std::abs(c.pos.y - 4) < 0.01);
+    CHECK(std::hypot(c.pos.x - 8, c.pos.z - 8) < 0.5);
+    bool down = false;
+    for (int i = 0; i < 140 && !down; ++i) {
+      r.go(e, f, at(-400, 0), noon(), 0.5f);
+      down = !c.perched && !c.flying && c.pos.y == 0;
+    }
+    CHECK(down);
+  }
+  // Ducks float; a fox can't follow them onto the water.
+  {
+    Field f;
+    f.waterX = 5;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t d = e.spawn(sp("pb:duck"), {12, 0, 0});
+    const std::uint32_t x = e.spawn(sp("pb:fox"), {-2, 0, 0});
+    Creature& fox = *e.findMut(x);
+    fox.hunger = 1;
+    Run r;
+    r.go(e, f, at(-400, 0), night(), 1);
+    CHECK(e.find(d)->swimming);
+    r.go(e, f, at(-400, 0), night(), 12);
+    CHECK(e.find(x)->pos.x < 5.5);
+    CHECK(e.find(d)->alive());
+  }
+  // A seagull snatches the food out of your hand, then makes off with it; nothing in your hand, nothing taken.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:seagull"), {0, 0, 0});
+    Observer o = at(16, 0);  // in sight, but not so close that a wary bird moves off
+    o.held = "pb:bread";
+    Clock c = noon();
+    std::vector<std::uint32_t> thefts;
+    for (float t = 0; t < 1.5f && thefts.empty(); t += 0.05f) {
+      c.time += 0.05;
+      e.update(0.05f, f, o, c);
+      for (std::uint32_t th : e.takeThefts()) thefts.push_back(th);
+    }
+    CHECK(thefts.empty());  // not food, as far as the gull knows
+    o.heldFood = true;  // a gull off on a flight of its own comes about for this as soon as it sees it
+    for (float t = 0; t < 90 && thefts.empty(); t += 0.05f) {
+      c.time += 0.05;
+      e.update(0.05f, f, o, c);
+      for (std::uint32_t th : e.takeThefts()) thefts.push_back(th);
+    }
+    CHECK(thefts.size() == 1 && thefts[0] == id);
+    const Creature& g = *e.find(id);
+    CHECK(g.flying && g.mode == Mode::Flee && g.cooldown > 20);
+    Run r;
+    r.go(e, f, o, c, 3);
+    CHECK(e.takeThefts().empty());  // not again for a while
+    CHECK(dist(g, o) > 6);
+  }
+  // Rob a nest and the swan beside it hisses and comes at you, beating with its wings.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:swan"), {0, 0, 0});
+    Run r;
+    r.go(e, f, at(7, 0), noon(), 1);
+    CHECK(e.find(id)->mode != Mode::Chase && e.find(id)->mode != Mode::Attack);
+    e.disturb({3, 0, 0}, 16);
+    r.go(e, f, at(7, 0), noon(), 1);
+    const Creature& sw = *e.find(id);
+    CHECK(sw.target == kPlayer);
+    CHECK(sw.mode == Mode::Chase || sw.mode == Mode::Attack);
+    bool hissed = false;
+    for (const Notice& n : r.notices) hissed = hissed || n.text.find("hisses") != std::string::npos;
+    CHECK(hissed);
+    r.go(e, f, at(7, 0), noon(), 12);
+    CHECK(r.playerHits() > 0);
+    CHECK(r.playerHit().knock.x != 0 && r.playerHit().type == DamageType::Blunt);
+  }
+  // The flock takes to the air together.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t grp = e.newGroup();
+    std::vector<std::uint32_t> ids;
+    for (int i = 0; i < 4; ++i) ids.push_back(e.spawn(sp("pb:duck"), {i * 1.5, 0, 0}, grp, i == 0));
+    Run r;
+    r.go(e, f, at(-6, 0, true), noon(), 2.5f);
+    int flying = 0;
+    for (std::uint32_t id : ids) flying += e.find(id)->flying;
+    CHECK(flying == 4);
+  }
+  // The rooster crows at dawn, once.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t grp = e.newGroup();
+    e.spawn(sp("pb:wild_chicken"), {0, 0, 0}, grp, true);
+    e.spawn(sp("pb:wild_chicken"), {1, 0, 1}, grp, false);
+    Clock dawn = noon();
+    dawn.timeOfDay = 0.27f;
+    Run r;
+    r.go(e, f, at(10, 0), dawn, 6);
+    int crows = 0;
+    for (const Notice& n : r.notices) crows += n.text.find("crows") != std::string::npos;
+    CHECK(crows == 1);
+  }
+  // Geese fly south: none in winter, back in summer.
+  {
+    SpeciesLibrary lib;
+    lib.add(g_lib.def(sp("pb:goose")));
+    std::string err;
+    CHECK(lib.link(err));
+    Field f;
+    f.b = world::Biome::Swamp;
+    Ecosystem e(lib);
+    e.setSeed(11);
+    e.spawnRadius = 320;
+    e.despawnRadius = 400;
+    Clock winter = noon();
+    winter.season = 3;
+    Run r;
+    r.go(e, f, at(0, 0), winter, 1.1f);
+    CHECK(countOf(e, 0) == 0);
+    Ecosystem e2(lib);
+    e2.setSeed(11);
+    e2.spawnRadius = 320;
+    e2.despawnRadius = 400;
+    Clock summer = noon();
+    summer.season = 1;
+    r.go(e2, f, at(0, 0), summer, 1.1f);
+    CHECK(countOf(e2, 0) > 0);
+  }
+  // A tame hen lays an egg a day; the eggs are saved with her.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:wild_chicken"), {0, 0, 0});
+    e.makeTame(id, 1000);
+    Run r;
+    r.go(e, f, at(2, 0), noon(), 1500, 0.1f);
+    const Creature& hen = *e.find(id);
+    CHECK(hen.eggs == 1);
+    bool laid = false;
+    for (const Notice& n : r.notices) laid = laid || n.text.find("laid an egg") != std::string::npos;
+    CHECK(laid);
+    json::Writer w;
+    e.write(w);
+    json::Document doc;
+    std::string err;
+    CHECK(doc.parse(w.text(), "life", err));
+    Ecosystem e2(g_lib);
+    e2.read(doc.root(), err);
+    CHECK(err.empty());
+    CHECK(e2.creatures().size() == 1 && e2.creatures()[0].eggs == 1 && e2.creatures()[0].tame);
+    CHECK(e2.takeEggs(e2.creatures()[0].id) == 1);
+    CHECK(e2.takeEggs(e2.creatures()[0].id) == 0);
+    CHECK(e.takeEggs(id) == 1);
+  }
+}
+
 int main() {
   std::string err;
   if (!g_lib.load("data/life/species.json", err)) {
@@ -863,5 +1099,6 @@ int main() {
   testTameWolf();
   testNight();
   testHibernation();
+  testBirds();
   return testResult();
 }

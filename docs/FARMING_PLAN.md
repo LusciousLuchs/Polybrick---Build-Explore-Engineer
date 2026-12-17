@@ -251,13 +251,22 @@ These already exist:
 
 ## 6. Animals: birds and livestock
 
-**Birds.** They need two new ways of moving:
+**Birds (built, 0.21.0).** Two new ways of moving, as locomotion modes of the existing behaviour system:
 
-- **Flying:** take off, fly to a point at a height above the ground, glide, land, and perch on trees and builds.
-- **Swimming:** float on the surface and paddle.
+- **Flying:** take off (`takeOff`), climb to the species' `cruise` height and fly to a point (`flyTo`, `steerAir`),
+  glide now and then, come down on a clear spot (`landSpot`) or a perch (`Habitat::findPerch`: the crown of a tree, or
+  a rooftop of yours), and roost there at night (`Mode::Perch`). A startled bird flees on the wing to 25–45 m off
+  (`fleeFlight`); a flock takes off after its leader and flies in a V behind it; a bird shot in the air falls. Flight
+  checks only the ground height and built parts along the way.
+- **Swimming:** species with `swim` can stand on water (at `Habitat::waterY`), and prefer it when they wander;
+  dabblers tip tail-up to feed. Animals that can't swim don't follow them in.
 
-Both are new locomotion modes for the existing behaviour system, not a new AI. Flight only checks terrain height and
-built parts at altitude, so it's cheap.
+Other bird traits: `steal` (gulls chase the food in your hand, snatch it and make off, then leave you be for half a
+minute), `hiss` (geese and swans warn, then buffet with their wings: a blunt blow with knockback), `guard_nest`
+(robbing a nest within 16 m angers them), `crow` (the rooster, once each dawn), `fan` (the leader's tail, shown
+fanned, and a call when you come near), `migrate` (none spawn in winter), `honk` (a tame goose warns of enemies),
+`dabble`, `perch`. A tameable species with `lays` lays an egg a day when tame (collected from its card). Nests are
+features (`nest`, `nest_waterfowl`) with eggs in spring and summer that regrow in five days.
 
 | Bird | Where | Behaviour | Gives | Tame |
 |---|---|---|---|---|
@@ -484,7 +493,7 @@ something sooner.
 | 0.19.1 From field to table (built) | Compost heaps and compost on plots; sickles that reap a 3 × 3 of grain plots; sheaves, the threshing floor and flail; quern, flour and cornmeal; the bread oven and four breads; crock and sauerkraut; salt flats; straw to hay for the animals (thatch waits for building parts) |
 | 0.20 Orchards (built) | Strawberries, blueberries, grapes and six fruit trees as perennial crops: planted from runners, cuttings and saplings off the wild plants; grown in 10–18 days, then fruit in season year after year; apples need a cold night between crops, a late frost takes the peach and apricot blossom, citrus dies in a frost; grubbing up with a hoe |
 | 0.20.1 Brewing (built) | Wine, berry and peach wine, cider, ale and kvass fermented in a crock; a barrel that brews by the batch and ages wine; drinks warm you and make you tipsy, then drunk, then sick (distilling and mead wait for the still and for bees) |
-| 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
+| 0.21 Birds (built) | Flying (take-off, cruise, landing, V flocks, roosting in trees and on roofs) and swimming; the eight birds in Blender; nests with eggs in spring and summer; seagulls stealing from your hand; geese and swans hissing, beating with their wings and guarding nests; geese gone in winter; tame birds laying; poultry, eggs, feathers and down |
 | 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
 | 0.23 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
 | 0.24 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |

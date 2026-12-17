@@ -75,6 +75,7 @@ float wrapPi(float a) {
 struct PoseState {
   float t = -1;
   float rest = 0, graze = 0, browse = 0, alert = 0, warn = 0, dead = 0, charge = 0;
+  float fly = 0, swim = 0, fan = 0;  // birds: on the wing, afloat, tail fanned
   float cock = 0, hit = 0;       // the attack: drawing back, and the blow itself
   float yaw = 0, turn = 0;       // last facing, and how fast it's turning (radians per second, smoothed)
   float step = 0;                // extra walk-cycle phase from turning on the spot
@@ -126,7 +127,7 @@ bool CreatureRenderer::loadRig(const std::string& rel, const std::string& root, 
     const std::pair<const char*, Role> roles[] = {{"body", Role::Body}, {"neck", Role::Neck}, {"head", Role::Head},
                                                   {"leg", Role::Leg},   {"shin", Role::Shin}, {"tail", Role::Tail},
                                                   {"trunk", Role::Trunk}, {"ear", Role::Ear}, {"claw", Role::Claw},
-                                                  {"stinger", Role::Stinger}};
+                                                  {"stinger", Role::Stinger}, {"wing", Role::Wing}};
     for (auto& [id, ro] : roles)
       if (role == id) part.role = ro;
     const std::string parent = p.get("parent").isString() ? p.str("parent") : "";
@@ -207,7 +208,8 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
   const Rig& rig = rigs_[c.species];
   const life::SpeciesDef& d = eco.species().def(c.species);
   const Mode m = c.mode;
-  const bool scuttle = rig.gait == "scuttle", hop = rig.gait == "hop";
+  const bool scuttle = rig.gait == "scuttle", hop = rig.gait == "hop", waddle = rig.gait == "waddle";
+  const bool bird = d.flies();
   const float idf = float(c.id % 97);
 
   // Smoothed weights, so poses blend instead of snapping.
@@ -223,6 +225,10 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
   st.warn = approach(st.warn, m == Mode::Warn ? 1.0f : 0.0f, dt, 5);
   st.dead = approach(st.dead, c.alive() ? 0.0f : 1.0f, dt, 5);
   st.charge = approach(st.charge, m == Mode::Charge || (m == Mode::Attack && d.has(life::kCharge)) ? 1.0f : 0.0f, dt, 5);
+  st.fly = approach(st.fly, c.flying && c.alive() ? 1.0f : 0.0f, dt, 6);
+  st.swim = approach(st.swim, c.swimming && !c.flying && c.alive() ? 1.0f : 0.0f, dt, 4);
+  st.fan = approach(st.fan, d.has(life::kFan) && c.leader && c.alive() && !c.flying && (m == Mode::Idle || m == Mode::Warn || m == Mode::Graze || m == Mode::Forage) ? 1.0f : 0.0f, dt, 2);
+  if (m == Mode::Perch) st.rest = approach(st.rest, 0.6f, dt, 3);
   // Turning on the spot: it steps round instead of spinning on stiff legs.
   const float yawRate = first ? 0.0f : wrapPi(c.yaw - st.yaw) / std::max(dt, 1e-3f);
   st.yaw = c.yaw;
@@ -251,6 +257,14 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
 
   // The whole animal: lowered to rest, lying on its side (or back) when dead, a hop, a lunge.
   float lift = 0, lunge = 0;
+  // A bird's wings: folded on the ground, spread and beating in the air (slow, shallow strokes in a glide), a quick
+  // flutter as it flees on foot or lands; a buffeting swan has them out.
+  const float flapT = std::sin(c.flap);
+  float wingSpread = st.fly, wingBeat = (0.25f + 0.55f * flapT) * (1 - 0.6f * c.glide) * st.fly;
+  if (bird && c.alive() && !c.flying && (m == Mode::Flee || m == Mode::Alert)) {
+    wingSpread = std::max(wingSpread, 0.5f);
+    wingBeat += 0.5f * std::sin(time * 22 + idf);
+  }
   if (hop) lift += std::abs(std::sin(g)) * rig.legLength * 0.6f * (amp > 0 ? 1.0f : 0.0f);
   else {
     lift += (0.5f + 0.5f * std::cos(2 * g)) * rig.legLength * 0.05f * amp * (1 - gallop);
@@ -262,6 +276,7 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
   float bodyRear = d.has(life::kRear) ? -0.95f * st.warn : 0.0f;  // < 0: front up
   float bodyFront = 0;                                            // > 0: hindquarters up
   float bodyRock = 0.08f * gallop * std::sin(g + 0.4f) + (m == Mode::Chase || m == Mode::Charge ? 0.05f : 0.0f);
+  const float bodyRoll = waddle && c.speed > 0.05f && c.alive() && !c.flying && !c.swimming ? 0.14f * std::sin(g) : 0.0f;
   float neckAdd = 0, headAdd = 0, headYaw = 0, tailAdd = 0, trunkAdd = 0, earAdd = 0;
   // Per leg (front left, front right, hind left, hind right): extra swing at the hip, sideways, and bend at the knee.
   float legAdd[4] = {}, legRoll[4] = {}, shinAdd[4] = {};
@@ -320,6 +335,30 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
     case AttackStyle::Sting:
       lunge += 0.05f * hit * d.length;
       break;
+    case AttackStyle::Peck:
+      // The neck draws back, then the head jabs down and forward.
+      neckAdd += -0.35f * cock + 0.5f * hit;
+      headAdd += -0.3f * cock + 0.6f * hit;
+      lunge += (-0.04f * cock + 0.12f * hit) * d.length;
+      break;
+    case AttackStyle::Buffet:
+      // Rears up with its wings spread, neck out, and beats forward with them.
+      bodyRear += -0.5f * cock - 0.25f * hit;
+      wingSpread = std::max(wingSpread, std::max(cock, hit));
+      wingBeat += 0.4f * cock - 0.7f * hit + 0.3f * std::sin(time * 18) * hit;
+      neckAdd += 0.3f * cock + 0.5f * hit;
+      headAdd += -0.2f * cock;
+      lunge += 0.1f * hit * d.length;
+      break;
+  }
+  // Birds in the air and on the water: legs tucked up, or under the water; a waddle rocks the body.
+  if (bird) {
+    lift -= rig.legLength * 0.9f * st.swim;
+    lunge += 0.0f;
+    for (int i = 0; i < 4; ++i) legAdd[i] += 1.25f * st.fly + 0.4f * st.swim;
+    if (d.has(life::kDabble) && st.swim > 0.5f) bodyRear += 1.1f * st.graze * st.swim;  // tail up, head under
+    neckAdd += 0.7f * st.fly;
+    headAdd += -0.5f * st.fly;
   }
 
   Matrix root = MatrixTranslate(0, lift, lunge);
@@ -428,9 +467,19 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
         break;
       case Role::Tail:
         yaw = std::sin(time * (2.2f + amp * 4) + idf) * (0.22f + amp * 0.3f) * live;
-        if (m == Mode::Flee) pitch = -0.7f;  // a white flag going up
+        if (m == Mode::Flee && !bird) pitch = -0.7f;  // a white flag going up
         pitch += tailAdd - 0.25f * gallop;
+        if (bird) {
+          yaw *= 0.3f;
+          pitch += 1.25f * st.fan + 0.15f * std::sin(time * 0.7f + idf) * st.fan;  // fanned up and quivering
+          pitch -= 0.3f * st.fly;
+        }
         pitch *= live;
+        break;
+      case Role::Wing:
+        // Folded along the body; swung out sideways at the shoulder to spread, and rolled up and down to beat.
+        yaw = -float(p.side) * 1.5f * wingSpread * live;
+        roll = float(p.side) * wingBeat * live;
         break;
       case Role::Trunk:
         pitch = 0.12f * std::sin(time * 1.3f + idf) - 0.7f * st.browse - 0.3f * st.graze;
@@ -455,7 +504,7 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
     }
     Matrix local = about(p.pivot, pitch, yaw, roll);
     if (p.role == Role::Body) {
-      local = about(p.pivot, bodyRock, 0);
+      local = about(p.pivot, bodyRock, 0, bodyRoll);
       if (bodyFront != 0) local = MatrixMultiply(local, about(rig.frontHip, bodyFront, 0));
       if (bodyRear != 0) local = MatrixMultiply(local, about(p.hasRear ? p.rear : rig.hindHip, bodyRear, 0));
     }

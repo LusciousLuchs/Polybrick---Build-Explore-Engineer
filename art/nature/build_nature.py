@@ -792,6 +792,20 @@ def station_barrel():                       # 3 x 3, 9 plates
     return [("", staves, True), ("hoops", hoops, True)]
 
 
+# Birds' nests (0.21): a cup of twigs with a clutch of eggs in it (the eggs are their own group, shown in the laying
+# seasons), and a bigger reed nest for waterfowl.
+def nest():                                 # 3 x 3, 2 plates
+    cup = disc(0, 0, 1.5, 0, 1) | (disc(0, 0, 1.6, 1, 1) - {(0, 1, 0), (-1, 1, 0), (0, 1, -1), (-1, 1, -1)})
+    eggs = {(0, 1, 0), (-1, 1, 0), (0, 1, -1)}
+    return [("", cup, True), ("eggs", eggs, False)]
+
+
+def nest_reeds():                           # 5 x 5, 3 plates
+    cup = disc(0, 0, 2.5, 0, 1) | (disc(0, 0, 2.6, 1, 2) - disc(0, 0, 1.4, 1, 2))
+    eggs = {(0, 1, 0), (-1, 1, 0), (0, 1, -1), (-1, 1, -1), (1, 1, 0)}
+    return [("", cup, True), ("eggs", eggs, False)]
+
+
 # A salt flat: a crust of salt on dry ground, scattered in deserts and badlands.
 def salt_flat():
     crust = disc(0, 0, 3, 0, 1) | {(1, 1, 0), (-1, 1, -1), (0, 1, 2), (-2, 1, 1)}
@@ -810,7 +824,7 @@ MODELS_DEF = {
     "station_drying_rack": station_drying_rack, "station_salt_pan": station_salt_pan,
     "station_compost_heap": station_compost_heap, "station_threshing_floor": station_threshing_floor,
     "station_quern": station_quern, "station_bread_oven": station_bread_oven, "station_crock": station_crock,
-    "station_barrel": station_barrel, "salt_flat": salt_flat,
+    "station_barrel": station_barrel, "salt_flat": salt_flat, "nest": nest, "nest_reeds": nest_reeds,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -840,7 +854,8 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "brine": "#e2e6e8", "heads": "#6e4a2e",
            "station_compost_heap": "#54402a", "straw": "#ceb66e", "station_threshing_floor": "#a09e96",
            "grain": "#d6ba70", "station_quern": "#8a8884", "handle": "#966e46", "station_bread_oven": "#b07654",
-           "station_crock": "#965c42", "salt_flat": "#ece9e0", "station_barrel": "#966e46", "hoops": "#4a4642"}
+           "station_crock": "#965c42", "salt_flat": "#ece9e0", "station_barrel": "#966e46", "hoops": "#4a4642",
+           "nest": "#8a6a44", "eggs": "#efe7d2", "nest_reeds": "#b8a670"}
 
 # Crops (farming): their stages and produce, from crops.py beside this script.
 import sys

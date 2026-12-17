@@ -26,7 +26,7 @@ DVec3 ahead(DVec3 p, float yaw, double d) { return {p.x + std::sin(yaw) * d, p.y
 bool hunting(Mode m) { return m == Mode::Stalk || m == Mode::Chase || m == Mode::Attack || m == Mode::Charge; }
 bool calm(Mode m) {
   return m == Mode::Idle || m == Mode::Wander || m == Mode::Follow || m == Mode::Graze || m == Mode::Browse ||
-         m == Mode::Forage || m == Mode::Rest || m == Mode::Sleep;
+         m == Mode::Forage || m == Mode::Rest || m == Mode::Sleep || m == Mode::Fly || m == Mode::Perch;
 }
 
 // Names for tame animals, picked by the animal's own dice.
@@ -37,7 +37,7 @@ const char* const kPetNames[] = {"Ash",    "Biscuit", "Bramble", "Clover", "Dust
 
 const char* const kModeNames[] = {"idle",  "wander", "follow", "graze",  "browse", "forage", "rest",
                                   "sleep", "alert",  "freeze", "flee",   "warn",   "stalk",  "chase",
-                                  "charge", "attack", "retreat", "eat",  "burrowed", "ambush", "dead"};
+                                  "charge", "attack", "retreat", "eat",  "burrowed", "ambush", "fly", "perch", "dead"};
 
 }  // namespace
 
@@ -53,6 +53,7 @@ void Ecosystem::clear() {
   kills_.clear();
   hits_.clear();
   notices_.clear();
+  thefts_.clear();
   nextId_ = 1;
   nextGroup_ = 1;
 }
@@ -287,6 +288,7 @@ void Ecosystem::activate(std::uint64_t region, const Habitat& h, const Observer&
   const double areaKm2 = kRegionM * kRegionM / 1e6;
   for (SpeciesIndex s = 0; s < lib_.size(); ++s) {
     const SpeciesDef& d = lib_.def(s);
+    if (d.has(kMigrate) && clock.winter()) continue;  // flown south
     const double dens = regionDensity(region, s, h);
     if (dens <= 0) continue;
     const double avgGroup = (d.groupMin + d.groupMax) * 0.5;
@@ -350,12 +352,13 @@ bool Ecosystem::placeGroup(std::uint64_t region, SpeciesIndex s, int g, int n, c
   for (int t = 0; t < 12 && !found; ++t) {
     const std::uint64_t hh = noise::hash(seed_ ^ noise::mix64(visit), kSpawnSalt + 2000 + s * 131 + std::uint64_t(g) * 17 + std::uint64_t(t), rx, rz);
     const double x = x0 + 2 + noise::unit(hh) * (kRegionM - 4), z = z0 + 2 + noise::unit(noise::mix64(hh)) * (kRegionM - 4);
-    if (h.water(x, z) || d.density[int(h.biome(x, z))] <= 0) continue;
-    const double y = h.groundY(x, z);
+    const bool wet = h.water(x, z);
+    if ((wet && !d.has(kSwim)) || d.density[int(h.biome(x, z))] <= 0) continue;
+    const double y = wet ? h.waterY(x, z) : h.groundY(x, z);
     if (player.present && hdist({x, y, z}, player.pos) < 28) continue;
     if (d.enemy() && inSafe({x, y, z})) continue;
     const double half = d.width * 0.5;
-    if (h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
+    if (!wet && h.blocked({x - half, y + d.stepHeight, z - half}, {x + half, y + d.height, z + half})) continue;
     at = {x, y, z};
     found = true;
   }
@@ -369,12 +372,14 @@ bool Ecosystem::placeGroup(std::uint64_t region, SpeciesIndex s, int g, int n, c
       const double a = noise::unit(hh) * 2 * kPi, r = 1.5 + noise::unit(noise::mix64(hh)) * (2.0 + n * 0.4);
       const DVec3 q{at.x + std::sin(a) * r, 0, at.z + std::cos(a) * r};
       if (!h.water(q.x, q.z)) p = {q.x, h.groundY(q.x, q.z), q.z};
+      else if (d.has(kSwim)) p = {q.x, h.waterY(q.x, q.z), q.z};
     }
     const bool young = !prowler && i > 0 && d.youngChance > 0 &&
                        noise::unit(noise::hash(seed_, kSpawnSalt + 4000 + std::uint64_t(i), rx + g, rz)) < d.youngChance;
     const std::uint32_t id = spawn(s, p, group, i == 0 && group != 0, young, region);
     Creature& c = *findMut(id);
     c.prowler = prowler;
+    c.swimming = d.has(kSwim) && h.water(p.x, p.z);
     if (d.has(kBurrow) && !active(d, clock)) c.mode = Mode::Burrowed;
   }
   return true;
@@ -407,12 +412,16 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   c.lured = false;
   if (c.tame) {
     if (c.mode == Mode::Dead || c.windup >= 0) return;
-    thinkTame(c, h, player);
+    thinkTame(c, h, player, clock);
     return;
   }
   const bool on = active(d, clock);
   const double pd = player.present ? hdist(c.pos, player.pos) : 1e9;
   c.think = (pd > 80 ? 1.0f : 0.25f) + rand(c) * 0.1f;
+  // On the wing, away from something or on its way somewhere: nothing to decide until it lands (but a gull breaks
+  // off a flight for food in your hand).
+  const bool foodInSight = d.has(kSteal) && player.present && player.heldFood && c.cooldown <= 0 && pd < d.sight;
+  if (c.flying && (c.mode == Mode::Flee || (c.mode == Mode::Fly && !foodInSight))) return;
 
   // Senses: sleeping animals only hear, and day animals see less at night.
   const bool asleep = c.mode == Mode::Sleep || c.mode == Mode::Burrowed;
@@ -424,6 +433,16 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   const bool playerSafe = d.enemy() && player.present && inSafe(player.pos);
   const bool sensesPlayer =
       player.present && !playerSafe && std::abs(player.pos.y - c.pos.y) < 12 && pd < std::max(sight, hearing);
+  // Dawn: the rooster crows, once a morning. A displaying tom or peacock calls when you come near.
+  if (d.has(kCrow) && c.leader && c.alive() && clock.daylight() && clock.sun() < 0.25f) {
+    const long long morning = clock.night();
+    if (c.crowed != morning) {
+      c.crowed = morning;
+      c.warned = 1000;
+      notice(c, d.warning);
+    }
+  }
+  if (d.has(kFan) && c.leader && sensesPlayer && pd < 14 && c.warned > 45 && on && calm(c.mode)) notice(c, d.warning);
   // The safe area: an enemy in it walks out, and one after you gives up when you're in it.
   if (d.enemy() && c.alive() && safeRadius > 0) {
     const bool inside = inSafe(c.pos);
@@ -549,6 +568,22 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
     c.hold = 0;
     setMode(c, Mode::Follow);
     return;
+  }
+  // ... or, a seagull, to snatch it.
+  if (d.has(kSteal) && c.alive() && !asleep && c.anger <= 0 && on) {
+    if (c.mode == Mode::Chase && c.target == kPlayer) {
+      if (player.heldFood && sensesPlayer && c.cooldown <= 0 && c.modeTime < 25) return;  // keep after it
+      c.target = 0;
+      setMode(c, Mode::Idle);  // act() brings it down
+      c.hold = 2;
+      return;
+    }
+    if (player.heldFood && sensesPlayer && c.cooldown <= 0 && pd < sight && pd > 2.5) {
+      c.target = kPlayer;
+      c.goal = player.pos;
+      setMode(c, Mode::Chase);
+      return;
+    }
   }
 
   // The player, by temperament.
@@ -744,11 +779,55 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   }
   if (!calm(c.mode) && c.mode != Mode::Ambush) setMode(c, Mode::Idle);
 
+  // Birds: the flock takes to the air after its leader; roosting at night, and down again in the morning.
+  if (d.flies()) {
+    const Creature* l = leaderOf(c);
+    if (l && l->flying && !c.flying) {
+      c.dest = l->dest;
+      c.perchDest = false;
+      takeOff(c);
+      setMode(c, Mode::Fly);
+      c.hold = 40;
+      return;
+    }
+    if (c.perched) {
+      if (!on) {
+        setMode(c, Mode::Perch);
+        c.hold = 30;
+        return;
+      }
+      if (c.hold > 0 && c.mode == Mode::Perch) return;
+      DVec3 at;
+      if (landSpot(c, h, c.pos, 12, at)) {  // down for the day
+        c.dest = at;
+        c.perchDest = false;
+        takeOff(c);
+        setMode(c, Mode::Fly);
+        c.hold = 30;
+        return;
+      }
+      setMode(c, Mode::Perch);
+      c.hold = 10;
+      return;
+    }
+    if (!on && d.has(kPerch) && !c.flying && (!l || l->perched || l->flying)) {
+      DVec3 at;
+      if (h.findPerch(c.pos, 30, at)) {  // up to roost
+        c.dest = at;
+        c.perchDest = true;
+        takeOff(c);
+        setMode(c, Mode::Fly);
+        c.hold = 30;
+        return;
+      }
+    }
+  }
+
   // Calm: what it does with its day.
   if (c.hold > 0 && c.mode != Mode::Idle) {
     // Stay with the group.
-    if (const Creature* l = leaderOf(c); l && hdist(l->pos, c.pos) > 6 + groupSize(c.group) && c.mode != Mode::Sleep &&
-                                         c.mode != Mode::Rest) {
+    if (const Creature* l = leaderOf(c); l && !c.flying && hdist(l->pos, c.pos) > 6 + groupSize(c.group) &&
+                                         c.mode != Mode::Sleep && c.mode != Mode::Rest && c.mode != Mode::Perch) {
       setMode(c, Mode::Follow);
       c.target = l->id;
     }
@@ -790,13 +869,31 @@ void Ecosystem::think(Creature& c, const Habitat& h, const Observer& player, con
   const float roll = rand(c);
   auto wander = [&]() {
     const bool farFromHome = hdist(c.pos, home) > 70;
-    const double a = farFromHome ? std::atan2(home.x - c.pos.x, home.z - c.pos.z) + (rand(c) - 0.5) : rand(c) * 2 * kPi;
-    const double r = (l ? 3.0 : 8.0) + rand(c) * (l ? 5.0 : 16.0);
-    const DVec3 from = l ? l->pos : c.pos;
-    c.goal = {from.x + std::sin(a) * r, 0, from.z + std::cos(a) * r};
+    // Waterfowl keep to the water when there is some about: most of their goals are on it, a few ashore.
+    const bool wantWater = d.has(kSwim) && rand(c) < 0.7f;
+    for (int t = 0; t < (d.has(kSwim) ? 6 : 1); ++t) {
+      const double a = farFromHome ? std::atan2(home.x - c.pos.x, home.z - c.pos.z) + (rand(c) - 0.5) : rand(c) * 2 * kPi;
+      const double r = (l ? 3.0 : 8.0) + rand(c) * (l ? 5.0 : 16.0);
+      const DVec3 from = l ? l->pos : c.pos;
+      c.goal = {from.x + std::sin(a) * r, 0, from.z + std::cos(a) * r};
+      if (!d.has(kSwim) || h.water(c.goal.x, c.goal.z) == wantWater) break;
+    }
     setMode(c, Mode::Wander);
     c.hold = 15;
   };
+  // A bird now and then flies somewhere instead of walking (the leader decides for its flock; gulls wheel about most).
+  if (d.flies() && !c.flying && (c.leader || !l) && roll < (d.has(kSteal) ? 0.45f : d.has(kPerch) ? 0.3f : 0.15f)) {
+    const double a = rand(c) * 2 * kPi, r = 15 + rand(c) * 30;
+    DVec3 at;
+    if (landSpot(c, h, {c.pos.x + std::sin(a) * r, 0, c.pos.z + std::cos(a) * r}, 8, at)) {
+      c.dest = at;
+      c.perchDest = false;
+      takeOff(c);
+      setMode(c, Mode::Fly);
+      c.hold = 40;
+      return;
+    }
+  }
   switch (d.diet) {
     case Diet::Grazer:
       if (roll < 0.6f) {
@@ -864,10 +961,27 @@ bool Ecosystem::lured(const Creature& c, const Observer& p) const {
   return !d.enemy() || p.sneaking;  // an enemy only trusts someone who comes slowly, crouched
 }
 
-void Ecosystem::thinkTame(Creature& c, const Habitat& h, const Observer& player) {
+void Ecosystem::thinkTame(Creature& c, const Habitat& h, const Observer& player, const Clock& clock) {
   const SpeciesDef& d = lib_.def(c.species);
   c.think = 0.25f + rand(c) * 0.1f;
   c.hunger = 0;
+  // An egg a day, by daylight.
+  if (!d.lays.empty() && clock.daylight() && !c.young) {
+    if (c.laid < 0) c.laid = clock.time - clock.daySeconds * 0.5;
+    else if (clock.time - c.laid >= clock.daySeconds) {
+      c.laid = clock.time;
+      if (c.eggs < 12) ++c.eggs;
+      notice(c, c.name + " laid an egg.", true);
+    }
+  }
+  // A goose honks when an enemy comes near you.
+  if (d.has(kHonk) && player.present && c.warned > 15)
+    for (const Creature& o : creatures_) {
+      if (!o.alive() || o.tame || !lib_.def(o.species).enemy() || hdist(o.pos, player.pos) > 25) continue;
+      if (!(hunting(o.mode) || o.target == kPlayer || o.mode == Mode::Warn)) continue;
+      notice(c, c.name + " honks!");
+      break;
+    }
   auto foe = [&](std::uint32_t id) -> const Creature* {
     if (id == 0 || id == kPlayer) return nullptr;
     const Creature* o = find(id);
@@ -1121,7 +1235,13 @@ bool Ecosystem::inSafe(DVec3 p) const { return safeRadius > 0 && hdist(p, safeCe
 
 bool Ecosystem::canStand(const Creature& c, DVec3 at, double fromY, const Habitat& h, double* yOut) const {
   const SpeciesDef& d = lib_.def(c.species);
-  if (h.water(at.x, at.z)) return false;
+  if (h.water(at.x, at.z)) {
+    if (!d.has(kSwim)) return false;
+    const double y = h.waterY(at.x, at.z);  // afloat
+    if (std::abs(y - fromY) > 3.0) return false;
+    if (yOut) *yOut = y;
+    return true;
+  }
   // Enemies stay out of the safe area (one already in it may only step outwards).
   if (d.enemy() && !c.tame && inSafe(at) && hdist(at, safeCentre) < hdist(c.pos, safeCentre)) return false;
   const double y = h.groundY(at.x, at.z);
@@ -1182,10 +1302,167 @@ void Ecosystem::steer(Creature& c, float dt, const Habitat& h, DVec3 goal, float
     c.pos.z = np.z;
     c.pos.y += (y - c.pos.y) * std::min(1.0, double(dt) * 14.0);
     if (std::abs(y - c.pos.y) < 0.01) c.pos.y = y;
+    if (d.has(kSwim)) c.swimming = h.water(c.pos.x, c.pos.z);
   } else {
     c.speed = 0;
     c.avoid = -c.avoid;
   }
+}
+
+// ---- Birds --------------------------------------------------------------------------------------------------------------
+
+bool Ecosystem::landSpot(Creature& c, const Habitat& h, DVec3 near, double radius, DVec3& at) {
+  const SpeciesDef& d = lib_.def(c.species);
+  for (int t = 0; t < 10; ++t) {
+    const double a = rand(c) * 2 * kPi, r = t == 0 ? 0 : rand(c) * radius;
+    const double x = near.x + std::sin(a) * r, z = near.z + std::cos(a) * r;
+    if (h.water(x, z)) {
+      if (!d.has(kSwim)) continue;
+      at = {x, h.waterY(x, z), z};
+      return true;
+    }
+    const double y = h.groundY(x, z);
+    const double half = d.width * c.scale * 0.5;
+    if (h.blocked({x - half, y + 0.05, z - half}, {x + half, y + std::max(0.3, double(d.height) * c.scale), z + half})) continue;
+    at = {x, y, z};
+    return true;
+  }
+  return false;
+}
+
+void Ecosystem::takeOff(Creature& c) {
+  c.flying = true;
+  c.perched = false;
+  c.swimming = false;
+  c.vy = 2.5f;
+  c.speed = std::max(c.speed, lib_.def(c.species).walk);
+  c.windup = -1;
+}
+
+// Up and away from `threat`: to a spot well off, a tree if it perches.
+void Ecosystem::fleeFlight(Creature& c, const Habitat& h, DVec3 threat) {
+  const SpeciesDef& d = lib_.def(c.species);
+  const double ax = c.pos.x - threat.x, az = c.pos.z - threat.z;
+  double a = std::hypot(ax, az) < 0.01 ? rand(c) * 2 * kPi : std::atan2(ax, az);
+  a += (rand(c) - 0.5) * 1.2;
+  const double r = 25 + rand(c) * 20;
+  const DVec3 to{c.pos.x + std::sin(a) * r, 0, c.pos.z + std::cos(a) * r};
+  DVec3 at;
+  c.perchDest = false;
+  if (d.has(kPerch) && rand(c) < 0.7f && h.findPerch(to, 16, at)) {
+    c.dest = at;
+    c.perchDest = true;
+  } else if (landSpot(c, h, to, 10, at)) {
+    c.dest = at;
+  } else {
+    c.dest = {to.x, h.groundY(to.x, to.z), to.z};
+  }
+  takeOff(c);
+}
+
+void Ecosystem::steerAir(Creature& c, float dt, const Habitat& h, DVec3 aim, float speed, bool level) {
+  const SpeciesDef& d = lib_.def(c.species);
+  const double hd = hdist(c.pos, aim);
+  // Banks round towards it (a bird can't spin on the spot in the air; slow, it turns tighter).
+  const float turn = d.turn * std::clamp(1.0f - c.speed / (2 * std::max(speed, 1.0f)), 0.5f, 1.0f);
+  if (hd > 0.5) {
+    const float diff = wrap(yawTo(c.pos, aim) - c.yaw);
+    c.yaw = wrap(c.yaw + std::clamp(diff, -turn * dt, turn * dt));
+  }
+  // Height: at the aim's own height (its flock, its prey), or cruising on the way and coming down over the spot.
+  const double ground = h.groundY(c.pos.x, c.pos.z);
+  double wantY = level ? aim.y : hd > 10 ? std::max(ground + d.cruise, aim.y + 2.0) : aim.y + (hd / 10) * d.cruise;
+  wantY = std::max(wantY, ground + std::min(level ? 0.9 : 1.2, hd * 0.3));  // clear of the ground, until it's there
+  const float climb = speed * 0.6f;
+  const float vyWant = float(std::clamp((wantY - c.pos.y) * 1.5, -double(climb), double(climb)));
+  c.vy += std::clamp(vyWant - c.vy, -8 * dt, 8 * dt);
+  // Slows for the landing, or to come in on what it's after.
+  const float target = level ? (hd > 3 ? speed : std::max(1.5f, speed * float(hd / 3)))
+                             : hd > 6 ? speed : hd < 2 ? d.walk * 0.6f : std::max(d.walk, speed * float(hd / 6));
+  const float accel = 4.0f + speed * 0.5f;
+  c.speed += std::clamp(target - c.speed, -accel * dt, accel * dt);
+  DVec3 np = ahead(c.pos, c.yaw, double(c.speed) * dt);
+  np.y = c.pos.y + double(c.vy) * dt;
+  // A trunk or a wall ahead: up and over.
+  const double half = d.width * c.scale * 0.5;
+  if (h.blocked({np.x - half, np.y, np.z - half}, {np.x + half, np.y + double(d.height) * c.scale, np.z + half})) {
+    c.vy = climb;
+    c.pos.y += double(climb) * dt;
+    return;
+  }
+  c.pos = np;
+  c.glide += ((c.vy < -0.2f && hd > 3 ? 1.0f : 0.0f) - c.glide) * std::min(1.0f, dt * 2);
+}
+
+void Ecosystem::flyTo(Creature& c, float dt, const Habitat& h, float speed) {
+  steerAir(c, dt, h, c.dest, speed, false);
+  if (hdist(c.pos, c.dest) > 1.0 || std::abs(c.pos.y - c.dest.y) > 0.4) return;
+  if (!c.perchDest) {
+    // Still clear? Else a spot beside it, or further on.
+    DVec3 at;
+    if (!landSpot(c, h, c.dest, 4, at)) {
+      const double a = rand(c) * 2 * kPi;
+      c.dest = {c.dest.x + std::sin(a) * 8, 0, c.dest.z + std::cos(a) * 8};
+      c.dest.y = h.groundY(c.dest.x, c.dest.z);
+      return;
+    }
+    if (hdist(at, c.dest) > 0.5) {
+      c.dest = at;
+      return;
+    }
+  }
+  land(c, h);
+}
+
+void Ecosystem::land(Creature& c, const Habitat& h) {
+  const SpeciesDef& d = lib_.def(c.species);
+  c.flying = false;
+  c.vy = 0;
+  c.glide = 0;
+  c.speed = 0;
+  c.pos = c.dest;
+  if (c.perchDest) {
+    c.perched = true;
+    c.perchDest = false;
+    setMode(c, Mode::Perch);
+    c.hold = 20 + rand(c) * 40;
+    return;
+  }
+  c.swimming = d.has(kSwim) && h.water(c.pos.x, c.pos.z);
+  setMode(c, Mode::Idle);
+  c.hold = 1 + rand(c) * 3;
+  c.think = std::min(c.think, 0.3f);
+}
+
+void Ecosystem::disturb(DVec3 at, double radius) {
+  bool first = true;
+  for (Creature& c : creatures_) {
+    const SpeciesDef& d = lib_.def(c.species);
+    if (!c.alive() || c.tame || c.young || !d.has(kGuardNest) || hdist(c.pos, at) > radius) continue;
+    c.anger = 14;
+    c.angerAt = kPlayer;
+    c.target = kPlayer;
+    c.think = 0;
+    if (first) {
+      c.warned = 1000;
+      notice(c, d.warning);
+      first = false;
+    }
+  }
+}
+
+int Ecosystem::takeEggs(std::uint32_t id) {
+  Creature* c = findMut(id);
+  if (!c || !c->tame) return 0;
+  const int n = c->eggs;
+  c->eggs = 0;
+  return n;
+}
+
+std::vector<std::uint32_t> Ecosystem::takeThefts() {
+  std::vector<std::uint32_t> out;
+  out.swap(thefts_);
+  return out;
 }
 
 // ---- Fighting ----------------------------------------------------------------------------------------------------------
@@ -1211,6 +1488,11 @@ void Ecosystem::damage(Creature& v, float amount, DamageType type, DVec3 point, 
     v.deadTime = 0;
     v.speed = 0;
     v.windup = -1;
+    if (v.perched) {  // falls out of the tree
+      v.perched = false;
+      v.flying = true;
+      v.vy = 0;
+    }
     if (v.tame) notice(v, (v.name.empty() ? "Your " + d.name : v.name) + " died.", true);
     else if (!v.prowler) recordKill(v.home, v.species, clock.time);  // a night's prowler isn't one of the region's own
     // The group gets a new leader.
@@ -1324,10 +1606,23 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
   auto gap = [&](DVec3 tp) {
     double r = 0.3;
     if (c.target != kPlayer)
-      if (const Creature* o = find(c.target)) r = lib_.def(o->species).width * o->scale * 0.5;
+      if (const Creature* o = find(c.target)) {
+        r = lib_.def(o->species).width * o->scale * 0.5;
+        if (o->pos.y > c.pos.y + double(d.height) * c.scale + 0.5) return 1e9;  // up in the air, or a tree: out of reach
+      }
     return hdist(c.pos, tp) - d.length * c.scale * 0.5 - r;
   };
   const float reach = d.attack.reach;
+
+  // A bird in the air with nothing to fly for comes down.
+  if (c.flying && c.alive() && c.mode != Mode::Fly && c.mode != Mode::Flee &&
+      !(c.mode == Mode::Chase && d.has(kSteal) && c.target == kPlayer)) {
+    DVec3 at;
+    c.dest = landSpot(c, h, c.pos, 10, at) ? at : DVec3{c.pos.x, h.groundY(c.pos.x, c.pos.z), c.pos.z};
+    c.perchDest = false;
+    setMode(c, Mode::Fly);
+    c.hold = 20;
+  }
 
   switch (c.mode) {
     case Mode::Dead:
@@ -1338,8 +1633,27 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
     case Mode::Rest:
     case Mode::Sleep:
     case Mode::Ambush:
+    case Mode::Perch:
       stop();
       break;
+    case Mode::Fly: {
+      if (!c.flying) {
+        setMode(c, Mode::Idle);
+        break;
+      }
+      // A flock flies in a V behind its leader: each bird a slot back, out to one side.
+      if (const Creature* l = leaderOf(c); l && l->flying && hdist(l->pos, l->dest) > 5) {
+        const int i = groupIndex(c);
+        const double body = std::max(0.5, double(d.length) * c.scale);
+        const double back = (1 + (i + 1) / 2) * body * 2.2, out = double((i + 1) / 2) * body * 1.6 * (i % 2 ? 1 : -1);
+        const double sy = std::sin(l->yaw), cy = std::cos(l->yaw);
+        c.dest = l->dest;
+        steerAir(c, dt, h, {l->pos.x - sy * back + cy * out, l->pos.y, l->pos.z - cy * back - sy * out}, d.fly, true);
+        break;
+      }
+      flyTo(c, dt, h, d.fly);
+      break;
+    }
     case Mode::Graze:
       // Nose down, a step now and then.
       if (std::fmod(c.modeTime, 5.0f) < 1.2f) steer(c, dt, h, ahead(c.pos, c.yaw + 0.3f * float(c.avoid), 2), d.walk * 0.35f);
@@ -1413,6 +1727,14 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
     case Mode::Flee: {
       DVec3 tp;
       if (targetPos(tp)) c.goal = tp;
+      if (c.flying) {
+        flyTo(c, dt, h, d.fly);
+        break;
+      }
+      if (d.flies()) {  // bursts into the air
+        fleeFlight(c, h, c.goal);
+        break;
+      }
       // Prey sprints, then tires; hunters that keep going catch it.
       const float tire = c.modeTime < 6 ? 1.0f : std::max(0.55f, 1.0f - (c.modeTime - 6) * 0.07f);
       steer(c, dt, h, c.goal, d.run * tire, true);
@@ -1443,6 +1765,21 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
       DVec3 tp;
       if (!targetPos(tp)) {
         setMode(c, Mode::Idle);
+        break;
+      }
+      // A seagull after the food in your hand: swoops in, snatches it and makes off.
+      if (d.has(kSteal) && c.target == kPlayer) {
+        if (!c.flying) takeOff(c);
+        const DVec3 aim{tp.x, tp.y + 1.3, tp.z};
+        steerAir(c, dt, h, aim, d.fly, true);
+        if (std::hypot(hdist(c.pos, aim), c.pos.y - aim.y) < 1.8 && player.heldFood) {
+          thefts_.push_back(c.id);
+          c.cooldown = 35;
+          c.hunger = 0;
+          c.goal = tp;
+          fleeFlight(c, h, tp);
+          setMode(c, Mode::Flee);
+        }
         break;
       }
       const double g = gap(tp);
@@ -1545,11 +1882,24 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     c.warned += dt;
     if (!c.alive()) {
       c.deadTime += dt;
+      if (c.flying) {  // shot out of the air: it falls
+        c.vy -= 9.8f * dt;
+        c.pos.y += double(c.vy) * dt;
+        const bool wet = h.water(c.pos.x, c.pos.z);
+        const double floor = wet ? h.waterY(c.pos.x, c.pos.z) : h.groundY(c.pos.x, c.pos.z);
+        if (c.pos.y <= floor) {
+          c.pos.y = floor;
+          c.flying = false;
+          c.vy = 0;
+          c.swimming = wet;
+        }
+      }
       continue;
     }
     c.anger = std::max(0.0f, c.anger - dt);
     c.hold = std::max(0.0f, c.hold - dt);
     if (d.hungerHours > 0 && !c.tame) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
+    if (d.has(kSwim) && !c.flying && !c.perched) c.swimming = h.water(c.pos.x, c.pos.z);
     if (c.stunned > 0) {  // reeling: no thinking, moving or attacking
       c.stunned = std::max(0.0f, c.stunned - dt);
       c.speed = 0;
@@ -1562,6 +1912,13 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     // Walk cycle: about a body length a stride at a walk, longer strides (not just quicker legs) when it runs.
     const float stride = std::max(0.25f, d.length * c.scale * 0.9f) * (1 + 0.3f * std::max(0.0f, c.speed - d.walk));
     c.gait = std::fmod(c.gait + c.speed * dt / stride * float(2 * kPi), float(2 * kPi));
+    // Wingbeats: small birds beat quickly, big ones slowly; a glide is a few slow strokes.
+    if (c.flying) {
+      const float rate = std::clamp(2.2f / (d.length * c.scale + 0.2f), 2.2f, 7.0f);
+      c.flap = std::fmod(c.flap + dt * rate * float(2 * kPi) * (1 - 0.85f * c.glide), float(2 * kPi));
+    } else {
+      c.flap = 0;
+    }
   }
   // Keep apart from each other.
   for (std::size_t i = 0; i < creatures_.size(); ++i)
@@ -1569,6 +1926,7 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
       Creature& a = creatures_[i];
       Creature& b = creatures_[j];
       if (!a.alive() || !b.alive() || a.mode == Mode::Burrowed || b.mode == Mode::Burrowed) continue;
+      if (a.flying || b.flying || a.perched || b.perched) continue;
       const double r = (lib_.def(a.species).width * a.scale + lib_.def(b.species).width * b.scale) * 0.55;
       const double dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = dx * dx + dz * dz;
       if (dd >= r * r || dd < 1e-8) continue;
@@ -1663,6 +2021,8 @@ void Ecosystem::write(json::Writer& w) const {
     w.key("health").value(double(c.health)).key("maxHealth").value(double(c.maxHealth));
     w.key("young").value(c.young).key("stay").value(c.stay);
     w.key("stayAt").beginArray().value(c.stayAt.x).value(c.stayAt.y).value(c.stayAt.z).endArray();
+    if (c.eggs > 0) w.key("eggs").value(c.eggs);
+    if (c.laid >= 0) w.key("laid").value(c.laid);
     w.endObject();
   }
   w.endArray().endObject();
@@ -1702,6 +2062,8 @@ void Ecosystem::read(const json::Value& v, std::string& warnings) {
     c.health = std::clamp(float(t.number("health", c.maxHealth)), 0.1f, c.maxHealth);
     c.stay = t.get("stay").asBool(false);
     c.stayAt = vec(t.get("stayAt"), pos);
+    c.eggs = int(std::clamp<std::int64_t>(t.integer("eggs", 0), 0, 12));
+    c.laid = t.number("laid", -1);
     c.hunger = 0;
     c.mode = Mode::Idle;
   }

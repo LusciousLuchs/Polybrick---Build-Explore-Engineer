@@ -1,0 +1,252 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "swan",
+ "scale": 0.5,
+ "gait": "waddle",
+ "size": [
+  0.9,
+  1.2,
+  1.8
+ ],
+ "body": [
+  0.6,
+  1.2
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.42,
+    -0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_body_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.54,
+    0.225
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_neck_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    1.08,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_head_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/swan_head_eyes.obj",
+     "color": [
+      20,
+      20,
+      20
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/swan_head_beak.obj",
+     "color": [
+      224,
+      122,
+      48
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/swan_head_mask.obj",
+     "color": [
+      32,
+      32,
+      32
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.51,
+    -0.75
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_tail_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wing_l",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    -0.3,
+    0.48,
+    0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_wing_l_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "wing_r",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    0.3,
+    0.48,
+    0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_wing_r_white.obj",
+     "color": [
+      242,
+      242,
+      238
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "leg_l",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.225,
+    0.3,
+    -0.225
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_leg_l_legs.obj",
+     "color": [
+      48,
+      48,
+      48
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_r",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.225,
+    0.3,
+    -0.225
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/swan_leg_r_legs.obj",
+     "color": [
+      48,
+      48,
+      48
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/swan_white.obj",
+   "color": [
+    242,
+    242,
+    238
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/swan_eyes.obj",
+   "color": [
+    20,
+    20,
+    20
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/swan_beak.obj",
+   "color": [
+    224,
+    122,
+    48
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/swan_mask.obj",
+   "color": [
+    32,
+    32,
+    32
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/swan_legs.obj",
+   "color": [
+    48,
+    48,
+    48
+   ]
+  }
+ ]
+}

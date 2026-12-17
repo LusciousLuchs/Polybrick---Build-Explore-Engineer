@@ -651,8 +651,9 @@ void SurvivalGame::updateActions(float dt) {
         const Result f = world_->canFeed(target_.creature);
         if (c->tame) {
           targetText_ = c->name + " (your " + kind + (c->stay ? ", staying)" : ", following)");
+          if (c->eggs > 0) targetText_ += "  " + std::to_string(c->eggs) + (c->eggs == 1 ? " egg" : " eggs");
           targetColour_ = IM_COL32(170, 225, 255, 245);
-          targetHint_ = actionKeys(b, Act::Interact) + ": its card";
+          targetHint_ = actionKeys(b, Act::Interact) + (c->eggs > 0 ? ": its card (collect the eggs)" : ": its card");
           if (f.ok) targetHint_ += "    " + actionKeys(b, Act::UseItem) + ": feed it (heals)";
           if (c->health < c->maxHealth - 0.01f) {
             char hp[32];
@@ -661,20 +662,26 @@ void SurvivalGame::updateActions(float dt) {
           }
         } else {
           targetText_ = (c->young ? "Young " + lowerFirst(sd.name) : sd.name) + (sd.enemy() ? "  -  enemy" : "  -  neutral");
+          if (c->perched) targetText_ += ", perched";
+          else if (c->flying) targetText_ += ", on the wing";
+          else if (c->swimming) targetText_ += ", afloat";
           if (sd.enemy()) targetColour_ = IM_COL32(255, 150, 130, 245);
+          if (sd.has(life::kSteal)) targetHint_ = "Steals the food out of your hand: put it away, or hold something else";
+          else if (sd.has(life::kHiss)) targetHint_ = "Hisses, then beats you with its wings; it guards the nests about it";
           const Result s = world_->canStrike(target_.creature, eye(), forward());
           const survival::ItemStack& hs = pl.inv.slots[std::size_t(pl.hotbar)];
           const bool shooting = !hs.empty() && rules_.weapon(hs.item).ranged;
           if (!s.ok && !s.message.empty() && !shooting) targetWhy_ = s.message;
           if (sd.tameable()) {
             const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
+            const std::string lays = sd.lays.empty() ? "" : " (tame, it lays an egg a day)";
             if (f.ok) {
-              targetHint_ = actionKeys(b, Act::UseItem) + ": feed it to tame it";
+              targetHint_ = actionKeys(b, Act::UseItem) + ": feed it to tame it" + lays;
               if (c->fed > 0) targetHint_ += " (" + std::to_string(c->fed) + " of " + std::to_string(c->feedsNeeded) + ")";
             } else if (!h.empty() && sd.eats(rules_.item(h.item).id) && !f.message.empty()) {
               targetHint_ = f.message;
             } else {
-              targetHint_ = "Tame it with " + foodList(sd) + (sd.enemy() ? ": crouch and come slowly" : ": come slowly");
+              targetHint_ = "Tame it with " + foodList(sd) + (sd.enemy() ? ": crouch and come slowly" : ": come slowly") + lays;
             }
           }
         }
@@ -2919,7 +2926,15 @@ void SurvivalGame::drawHelp() {
            "wine, apples into cider, barley into ale, rye bread into kvass, berries or peaches into fruit wine. A barrel (planks "
            "and cord at a workbench) brews by the batch and ages wine into aged wine, which keeps for years. A drink quenches "
            "some thirst and warms you, but goes to your head: tipsy, your hands are slow and the ground sways; drunk, more so; "
-           "one too many and you're sick with it. It wears off in a few minutes. Skills (in your pack) rise by doing: digging, farming, "
+           "one too many and you're sick with it. It wears off in a few minutes.\n\nBirds: pigeons, seagulls, wild chickens, "
+           "turkeys, peacocks, swans, geese and ducks live by biome. They fly: run at one and it bursts into the air, lands "
+           "well off or in a tree, and flocks fly in a V after their leader; chickens, pigeons and peacocks roost in trees at "
+           "night. Ducks, geese, swans and gulls float on the water, where no fox can follow. A seagull snatches food out of "
+           "your hand: put it away. Geese and swans hiss and beat you with their wings if you come close, and come for whoever "
+           "robs a nest near them. Nests (in spring and summer, with eggs) stand about the land and swamps: take the eggs by "
+           "hand. Tame a chicken, duck, goose, turkey or peacock with grain and it lays an egg a day: collect them from its "
+           "card. Fry eggs and roast poultry at a campfire; feathers fletch arrows better than leaves (six to a batch). Geese "
+           "fly south for the winter. Skills (in your pack) rise by doing: digging, farming, "
            "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
@@ -3018,6 +3033,16 @@ void SurvivalGame::drawPetWindow() {
     if (ImGui::RadioButton("Follow me", !c->stay)) say(world_->setPetStay(id, false).message);
     ImGui::SameLine();
     if (ImGui::RadioButton("Stay here", c->stay)) say(world_->setPetStay(id, true).message);
+    if (!sd.lays.empty()) {
+      ImGui::Spacing();
+      ImGui::Text("Eggs laid: %d", c->eggs);
+      ImGui::SameLine();
+      if (c->eggs <= 0) ImGui::BeginDisabled();
+      if (ImGui::Button("Collect")) say(world_->collectEggs(id).message);
+      if (c->eggs <= 0) ImGui::EndDisabled();
+      ImGui::SameLine();
+      ImGui::TextDisabled("one a day");
+    }
     ImGui::Spacing();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 400 * s);
     ImGui::TextWrapped("%s", sd.fighter() ? "Fights for you: it goes for whatever comes at you, and joins in when you strike."

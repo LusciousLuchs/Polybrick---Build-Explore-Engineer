@@ -54,8 +54,8 @@ bool damageTypeFromId(const std::string& id, DamageType& out);
 
 // How the blow is dealt: what the animal does with its body (and the renderer shows). A kicker turns its back on you
 // first and lashes out with its hind legs; a swiper rears and rakes a paw across; a gorer dips its tusks and throws its
-// head up.
-enum class AttackStyle : std::uint8_t { Bite, Swipe, Kick, Gore, Sting };
+// head up; a pecker jabs with its beak; a buffeter (a swan, a goose) rears with its wings spread and beats with them.
+enum class AttackStyle : std::uint8_t { Bite, Swipe, Kick, Gore, Sting, Peck, Buffet };
 const char* attackStyleId(AttackStyle s);
 bool attackStyleFromId(const std::string& id, AttackStyle& out);
 
@@ -82,6 +82,17 @@ enum Trait : std::uint32_t {
   kRoar = 1u << 18,      // roars to claim its ground
   kGuardYoung = 1u << 19,// the whole group defends its young
   kHibernate = 1u << 20, // sleeps through the winter, hard to wake
+  // Birds (0.21). A species with a flying speed (`fly`) takes to the air to flee, to travel and to roost.
+  kSwim = 1u << 21,      // floats on water and paddles; rests and feeds there, out of reach of foxes
+  kPerch = 1u << 22,     // lands in trees and on rooftops when it flees, and roosts there at night
+  kSteal = 1u << 23,     // swoops on food in your hand and makes off with it (seagulls)
+  kHiss = 1u << 24,      // hisses with its wings spread before it comes at you (geese, swans)
+  kCrow = 1u << 25,      // the leader (a rooster) crows at dawn
+  kFan = 1u << 26,       // the leader (a tom, a peacock) fans its tail and calls when you come near
+  kMigrate = 1u << 27,   // gone in winter: it flew south
+  kHonk = 1u << 28,      // tame: honks when an enemy comes near you
+  kDabble = 1u << 29,    // feeds tail-up on the water
+  kGuardNest = 1u << 30, // comes at whoever takes eggs from a nest near it
 };
 bool traitFromId(const std::string& id, Trait& out);
 const char* traitId(Trait t);
@@ -113,6 +124,8 @@ struct SpeciesDef {
   float youngChance = 0;      // chance each non-leader in a group is young (smaller, weaker)
   float health = 20;
   float walk = 1.2f, run = 5.0f;  // metres per second
+  float fly = 0;              // metres per second in the air; 0: it can't fly
+  float cruise = 10;          // metres above the ground it flies at
   float turn = 4.0f;          // radians per second
   float stepHeight = 0.4f;    // metres it can step up without jumping
   float sight = 20, hearing = 8;  // metres
@@ -136,10 +149,12 @@ struct SpeciesDef {
   // Taming: feed it one of these from your hand this many times (rolled per animal) and it's yours.
   std::vector<std::string> tameFoods;  // item ids; empty: it can't be tamed
   int tameMin = 0, tameMax = 0;
+  std::string lays;           // tame: the item (an egg) it lays once a day; empty: none
 
   bool has(Trait t) const { return (traits & t) != 0; }
   bool enemy() const { return kind == Kind::Enemy; }
   bool tameable() const { return !tameFoods.empty() && tameMax > 0; }
+  bool flies() const { return fly > 0; }
   bool eats(const std::string& item) const;
   // Fights back, and so can defend you once tame.
   bool fighter() const {

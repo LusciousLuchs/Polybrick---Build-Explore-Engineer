@@ -1,0 +1,264 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "pigeon",
+ "scale": 0.25,
+ "gait": "walk",
+ "size": [
+  0.3,
+  0.27,
+  0.6
+ ],
+ "body": [
+  0.15,
+  0.3
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.15,
+    0.0
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_body_grey.obj",
+     "color": [
+      138,
+      140,
+      150
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/pigeon_body_sheen.obj",
+     "color": [
+      90,
+      122,
+      106
+     ]
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.21,
+    0.075
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_head_grey.obj",
+     "color": [
+      138,
+      140,
+      150
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/pigeon_head_eyes.obj",
+     "color": [
+      26,
+      20,
+      20
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/pigeon_head_beak.obj",
+     "color": [
+      74,
+      64,
+      64
+     ]
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.165,
+    -0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_tail_dark.obj",
+     "color": [
+      76,
+      78,
+      88
+     ]
+    }
+   ]
+  },
+  {
+   "name": "wing_l",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    -0.075,
+    0.195,
+    0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_wing_l_wing.obj",
+     "color": [
+      154,
+      156,
+      166
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/pigeon_wing_l_dark.obj",
+     "color": [
+      76,
+      78,
+      88
+     ]
+    }
+   ],
+   "side": -1
+  },
+  {
+   "name": "wing_r",
+   "role": "wing",
+   "parent": "body",
+   "pivot": [
+    0.075,
+    0.195,
+    0.15
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_wing_r_wing.obj",
+     "color": [
+      154,
+      156,
+      166
+     ]
+    },
+    {
+     "mesh": "art/creatures/models/pigeon_wing_r_dark.obj",
+     "color": [
+      76,
+      78,
+      88
+     ]
+    }
+   ],
+   "side": 1
+  },
+  {
+   "name": "leg_l",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.0375,
+    0.12,
+    -0.0375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_leg_l_legs.obj",
+     "color": [
+      200,
+      106,
+      90
+     ]
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_r",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.0375,
+    0.12,
+    -0.0375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pigeon_leg_r_legs.obj",
+     "color": [
+      200,
+      106,
+      90
+     ]
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/pigeon_grey.obj",
+   "color": [
+    138,
+    140,
+    150
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_sheen.obj",
+   "color": [
+    90,
+    122,
+    106
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_eyes.obj",
+   "color": [
+    26,
+    20,
+    20
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_beak.obj",
+   "color": [
+    74,
+    64,
+    64
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_dark.obj",
+   "color": [
+    76,
+    78,
+    88
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_wing.obj",
+   "color": [
+    154,
+    156,
+    166
+   ]
+  },
+  {
+   "mesh": "art/creatures/models_far/pigeon_legs.obj",
+   "color": [
+    200,
+    106,
+    90
+   ]
+  }
+ ]
+}
