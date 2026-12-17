@@ -476,16 +476,20 @@ static void testPlayThrough() {
     HeldGroup g;
     g.parts.push_back({0, brick, 0, {0, 0, 0}, {}, 0, wood, 0});
     g.normalize(g_parts);
-    const std::int64_t x = std::int64_t(std::floor(pl.pos.x / world::kCellM)) - 6;
-    const std::int64_t z = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+    const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM));
+    const std::int64_t pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
     bool built = false;
     std::string why;
-    for (std::int64_t dz = -6; dz <= 6 && !built; ++dz) {
+    // Somewhere flat enough for a brick within a few metres (the ground is a slope in places).
+    for (std::int64_t dx = -10; dx <= 10 && !built; ++dx)
+    for (std::int64_t dz = -10; dz <= 10 && !built; ++dz) {
+      if (std::max(std::llabs(dx), std::llabs(dz)) < 4) continue;
+      const std::int64_t x = px + dx, zz = pz + dz;
       RayHit hit;
       hit.part = kGround;
       hit.face = Dir::PosY;
-      const std::int64_t y = w.terrain().surfaceY(x, z + dz);
-      hit.point = {double(x * 10 + 5), double(y * 4), double((z + dz) * 10 + 5)};
+      const std::int64_t y = w.terrain().surfaceY(x, zz);
+      hit.point = {double(x * 10 + 5), double(y * 4), double(zz * 10 + 5)};
       const PlacementTry t = findPlacement(w.scene(), g, hit, {});
       if (!t.valid) continue;
       PartInstance p = placedParts(g, t.offset)[0];
@@ -573,7 +577,9 @@ static void testPlayThrough() {
     CHECK(pl.inv.count(item("pb:bronze_ingot")) == 5);
     CHECK(pl.inv.count(item("pb:copper_ingot")) == 1);
   }
-  // The casting station only works next to a lit furnace.
+  // The casting station only works next to a lit furnace: stand by the furnace so it lands within reach of it.
+  if (const Station* fs = w.station(furnace))
+    standNear(w, (fs->cell.x + 0.5) * world::kCellM, (fs->cell.z + 0.5) * world::kCellM);
   const std::uint32_t cast = placeNearby(w, slotOf(w, item("pb:casting_station")));
   CHECK(cast != 0);
   if (cast && furnace) {

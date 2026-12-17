@@ -83,10 +83,12 @@ bool Rules::load(const std::string& dir, const PartLibrary& parts, std::string& 
   processIds_.clear();
   manufacturing_.clear();
   partProcesses_.clear();
+  crops_.clear();
   bool ok = loadItems(dir + "/items.json", errors);
   ok = loadStations(dir + "/stations.json", errors) && ok;
   ok = loadProcesses(dir + "/processes.json", errors) && ok;
   ok = loadManufacturing(dir + "/manufacturing.json", errors) && ok;
+  ok = loadCrops(dir + "/crops.json", errors) && ok;
 
   digItems_.assign(world::kMatCount, kNoItem);
   for (int m = 0; m < world::kMatCount; ++m) {
@@ -470,6 +472,102 @@ float ArmorInfo::against(life::DamageType t) const {
   return 0;
 }
 
+bool Rules::loadCrops(const std::string& path, std::string& errors) {
+  json::Document doc;
+  if (!doc.loadFile(path, errors)) return false;
+  if (!header(doc.root(), "polybrick.crops", path, errors)) return false;
+  bool ok = true;
+  for (json::Value v : doc.root().get("crops").items()) {
+    CropDef d;
+    d.id = v.str("id");
+    d.name = v.str("name", d.id);
+    d.kind = v.str("kind", "root");
+    if (d.id.empty() || findCrop(d.id) != kNoCrop) {
+      errors += path + ": a crop has a missing or repeated id \"" + d.id + "\"\n";
+      ok = false;
+      continue;
+    }
+    auto item = [&](const std::string& id, const char* what) {
+      const ItemIndex it = findItem(id);
+      if (it == kNoItem) {
+        errors += path + ": crop " + d.id + ": " + what + " \"" + id + "\" is not an item\n";
+        ok = false;
+      }
+      return it;
+    };
+    d.seed = item(v.str("seed"), "seed");
+    d.days = std::max(1, int(v.integer("days", 10)));
+    double range[2] = {5, 30};
+    json::Value g = v.get("grows");
+    if (g.isArray() && g.size() >= 2) {
+      range[0] = g.at(0).asNumber(5);
+      range[1] = g.at(1).asNumber(30);
+    }
+    d.tempMin = float(range[0]);
+    d.tempMax = float(range[1]);
+    const std::string frost = v.str("frost", "tender");
+    if (frost == "tender") d.killBelow = 0;
+    else if (frost == "hardy") d.killBelow = -8;
+    else if (frost == "very_hardy") d.killBelow = -12;
+    else if (frost == "overwinters") d.overwinters = true;
+    else {
+      errors += path + ": crop " + d.id + ": unknown frost \"" + frost + "\" (tender, hardy, very_hardy or overwinters)\n";
+      ok = false;
+    }
+    const std::string water = v.str("water", "medium");
+    d.wetDays = water == "low" ? 3.0f : water == "high" ? 1.5f : 2.0f;
+    if (water != "low" && water != "medium" && water != "high") {
+      errors += path + ": crop " + d.id + ": unknown water need \"" + water + "\" (low, medium or high)\n";
+      ok = false;
+    }
+    for (json::Value y : v.get("yields").items()) {
+      CropYield cy;
+      cy.item = item(y.str("item"), "yield");
+      cy.min = int(y.integer("min", 1));
+      cy.max = int(y.integer("max", cy.min));
+      if (cy.item != kNoItem) d.yields.push_back(cy);
+    }
+    if (d.yields.empty()) {
+      errors += path + ": crop " + d.id + " yields nothing\n";
+      ok = false;
+    }
+    d.fertilityTake = int(v.integer("fertilityTake", 20));
+    d.fertilityGive = int(v.integer("fertilityGive", 0));
+    json::Value st = v.get("stages");
+    if (!st.isArray() || st.size() != 4) {
+      errors += path + ": crop " + d.id + " needs four growth stages\n";
+      ok = false;
+    } else {
+      for (std::size_t i = 0; i < 4; ++i) d.stages[i] = std::string(st.at(i).asString());
+    }
+    json::Value sow = v.get("sow");
+    if (sow.isArray()) {
+      d.sowSeasons = 0;
+      static const char* const kNames[4] = {"spring", "summer", "autumn", "winter"};
+      for (json::Value n : sow.items())
+        for (int i = 0; i < 4; ++i)
+          if (n.asString() == kNames[i]) d.sowSeasons |= std::uint8_t(1 << i);
+    }
+    d.sowNote = v.str("sowNote");
+    d.wildNote = v.str("wildNote");
+    crops_.push_back(std::move(d));
+  }
+  return ok;
+}
+
+CropIndex Rules::findCrop(const std::string& id) const {
+  for (std::size_t i = 0; i < crops_.size(); ++i)
+    if (crops_[i].id == id) return CropIndex(i);
+  return kNoCrop;
+}
+
+CropIndex Rules::cropForSeed(ItemIndex seed) const {
+  if (seed == kNoItem) return kNoCrop;
+  for (std::size_t i = 0; i < crops_.size(); ++i)
+    if (crops_[i].seed == seed) return CropIndex(i);
+  return kNoCrop;
+}
+
 WeaponStats Rules::weapon(ItemIndex item) const {
   WeaponStats w;  // bare hands
   if (item == kNoItem || item >= items_.size() || !items_[item].isTool) return w;
@@ -486,6 +584,7 @@ WeaponStats Rules::weapon(ItemIndex item) const {
       {"knife", 7, 2.6f, 0.45f, DT::Cut, 0, 0, 1, 2},          {"axe", 10, 3.0f, 0.75f, DT::Cut, 0, 0, 1, 3.5f},
       {"pick", 9, 3.0f, 0.8f, DT::Pierce, 0, 0, 1, 3.5f},      {"hammer", 9, 2.8f, 0.75f, DT::Blunt, 0.4f, 0, 1, 3.5f},
       {"shovel", 6, 3.0f, 0.7f, DT::Blunt, 0.2f, 0, 1, 3},     {"spear", 15, 3.6f, 0.7f, DT::Pierce, 0, 0, 1.6f, 3},
+      {"hoe", 6, 3.0f, 0.7f, DT::Blunt, 0.2f, 0, 1, 3},
       {"club", 9, 2.8f, 0.8f, DT::Blunt, 0.6f, 0, 1, 4},       {"mace", 13, 2.8f, 0.85f, DT::Blunt, 0.9f, 0, 1, 5},
       {"sword", 12, 3.0f, 0.5f, DT::Cut, 0, 0.5f, 1, 3},       {"war_axe", 17, 3.2f, 0.95f, DT::Cut, 0.3f, 0.35f, 1, 6},
       {"bow", 3, 2.4f, 0.6f, DT::Blunt, 0, 0, 1, 2},           {"sling", 2, 2.4f, 0.55f, DT::Blunt, 0, 0, 1, 2},

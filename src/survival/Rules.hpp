@@ -21,7 +21,7 @@ inline constexpr ItemIndex kNoItem = 0xFFFF;
 inline constexpr StationIndex kHand = 0xFFFF;  // "made by hand": no station
 
 struct ToolInfo {
-  // Tools: axe, pick, shovel, knife, hammer. Weapons: spear, club, mace, sword, war_axe (melee); bow, sling,
+  // Tools: axe, pick, shovel, hoe, knife, hammer. Weapons: spear, club, mace, sword, war_axe (melee); bow, sling,
   // slingshot, atlatl (ranged); javelin (thrown: the item is its own ammo, and stacks).
   std::string kind;
   int tier = 0;            // 0 stone or wood, 1 copper, 2 bronze
@@ -187,9 +187,35 @@ struct ManufacturingRule {
   float baseSeconds = 2, secondsPerCell = 0.25f;
 };
 
+// A farmed crop (data/survival/crops.json). Sown on a tilled plot from its seed item, it grows a share 1/days each
+// day whose mean temperature is in its range while the plot is wet and not worn out, and is killed by a night below
+// killBelow unless it overwinters (then it only waits). Ripe, it gives its yields, which include its seed.
+struct CropYield {
+  ItemIndex item = kNoItem;
+  int min = 1, max = 1;
+};
+struct CropDef {
+  std::string id, name, kind;            // kind: grain, root, tuber, bulb, leaf, legume
+  ItemIndex seed = kNoItem;
+  int days = 10;                         // days from sowing to ripe with everything right
+  float tempMin = 5, tempMax = 30;       // daily mean, degrees C
+  float killBelow = 0;                   // a night this cold kills it (tender 0, hardy -8, very hardy -12)
+  bool overwinters = false;              // never killed by cold: it lies dormant until it's warm enough
+  float wetDays = 2;                     // days a watering keeps the plot wet (low 3, medium 2, high 1.5)
+  std::vector<CropYield> yields;
+  int fertilityTake = 20;                // what a harvest takes from the plot (0..100)
+  int fertilityGive = 0;                 // what a legume gives back
+  std::string stages[4];                 // feature ids of its four growth stages (data/world/features.json)
+  std::uint8_t sowSeasons = 15;          // when to sow (for the help; the temperatures decide)
+  std::string sowNote, wildNote;         // "Spring; or autumn as winter wheat", "Wild wheat (grasslands)"
+};
+using CropIndex = std::uint16_t;
+inline constexpr CropIndex kNoCrop = 0xFFFF;
+
 class Rules {
  public:
-  // Loads data/survival/{items,stations,processes,manufacturing}.json from `dir`, against a loaded part library.
+  // Loads data/survival/{items,stations,processes,manufacturing,crops}.json from `dir`, against a loaded part
+  // library.
   bool load(const std::string& dir, const PartLibrary& parts, std::string& errors);
 
   const PartLibrary& parts() const { return *parts_; }
@@ -203,6 +229,10 @@ class Rules {
   const ProcessDef& process(ProcessIndex i) const { return processes_[i]; }
   ProcessIndex findProcess(const std::string& id) const;  // processes_.size() if missing
   const std::vector<ManufacturingRule>& manufacturing() const { return manufacturing_; }
+  const std::vector<CropDef>& crops() const { return crops_; }
+  const CropDef& crop(CropIndex i) const { return crops_[i]; }
+  CropIndex findCrop(const std::string& id) const;
+  CropIndex cropForSeed(ItemIndex seed) const;  // the crop this item sows, or kNoCrop
 
   // The process that makes `part` in `material`, or processes().size() if it can't be made.
   ProcessIndex partProcess(PartIndex part, MaterialIndex material) const;
@@ -220,6 +250,7 @@ class Rules {
   bool loadStations(const std::string& path, std::string& errors);
   bool loadProcesses(const std::string& path, std::string& errors);
   bool loadManufacturing(const std::string& path, std::string& errors);
+  bool loadCrops(const std::string& path, std::string& errors);
 
   const PartLibrary* parts_ = nullptr;
   std::vector<ItemDef> items_;
@@ -228,6 +259,7 @@ class Rules {
   std::vector<ProcessDef> processes_;
   std::unordered_map<std::string, ProcessIndex> processIds_;
   std::vector<ManufacturingRule> manufacturing_;
+  std::vector<CropDef> crops_;
   std::unordered_map<std::uint64_t, ProcessIndex> partProcesses_;  // (part << 16 | material) -> process
   std::vector<ItemIndex> digItems_;
 };

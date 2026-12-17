@@ -67,6 +67,8 @@ const MatInfo kMats[kMatCount] = {
     {"pb:red_rock", "Red rock", 184, 98, 64, "pb:stone", "pick", 2.6f},
     {"pb:basalt", "Basalt", 60, 58, 62, "pb:stone", "pick", 3.5f},
     {"pb:mud", "Mud", 94, 80, 58, "pb:clay", "shovel", 1.2f},
+    {"pb:tilled", "Tilled earth", 104, 72, 46, "pb:dirt", "shovel", 0.8f},
+    {"pb:tilled_wet", "Watered earth", 70, 48, 32, "pb:dirt", "shovel", 0.8f},
 };
 
 constexpr double kPlate = kPlateM;
@@ -180,6 +182,7 @@ bool FeatureLibrary::load(const std::string& path, std::string& errors) {
     d.seconds = float(h.number("seconds", 2));
     d.regrowDays = float(h.number("regrowDays", 0));
     d.mineral = f.get("mineral").asBool(d.tool == "pick");
+    d.crop = f.get("crop").asBool(false);
     for (json::Value dr : h.get("drops").items()) {
       FeatureDrop fd;
       fd.item = dr.str("item");

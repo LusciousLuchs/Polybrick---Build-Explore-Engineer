@@ -1,0 +1,403 @@
+{
+  "format": "polybrick.crops",
+  "version": 1,
+  "comment": "Farmed crops (0.19). seed: the item sown on a tilled 2 x 2 plot (one per plot). days: from sowing to ripe when every day's mean temperature is within grows (degrees C), the plot is wet and its fertility is 30 or more (below that, growth and yield halve). frost: tender (a night below 0 C kills it), hardy (-8), very_hardy (-12) or overwinters (cold only pauses it). water: low, medium or high: a watering (a pot of water) keeps the plot wet for 3, 2 or 1.5 days; a plot within 4 m of water is always wet; 3 dry days in a row and the crop wilts. yields: what a harvest gives, rolled between min and max (the seed is among them); ripe for 4 days, then half as much. fertilityTake: what a harvest takes from the plot's fertility (0..100); fertilityGive: what a legume puts back. stages: the four growth stages, features in data/world/features.json (crop: true). sow and the notes are for the help.",
+  "crops": [
+    {
+      "id": "wheat",
+      "name": "Wheat",
+      "kind": "grain",
+      "seed": "pb:wheat",
+      "days": 12,
+      "grows": [
+        5,
+        30
+      ],
+      "frost": "overwinters",
+      "water": "medium",
+      "yields": [
+        {
+          "item": "pb:wheat",
+          "min": 3,
+          "max": 5
+        },
+        {
+          "item": "pb:straw",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 25,
+      "stages": [
+        "crop_wheat_0",
+        "crop_wheat_1",
+        "crop_wheat_2",
+        "crop_wheat_3"
+      ],
+      "sow": [
+        "spring",
+        "autumn"
+      ],
+      "sowNote": "Spring, or autumn as winter wheat",
+      "wildNote": "Wild wheat (grasslands)"
+    },
+    {
+      "id": "barley",
+      "name": "Barley",
+      "kind": "grain",
+      "seed": "pb:barley",
+      "days": 10,
+      "grows": [
+        4,
+        30
+      ],
+      "frost": "hardy",
+      "water": "low",
+      "yields": [
+        {
+          "item": "pb:barley",
+          "min": 3,
+          "max": 5
+        },
+        {
+          "item": "pb:straw",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 22,
+      "stages": [
+        "crop_barley_0",
+        "crop_barley_1",
+        "crop_barley_2",
+        "crop_barley_3"
+      ],
+      "sow": [
+        "spring"
+      ],
+      "sowNote": "Spring",
+      "wildNote": "Wild barley (grasslands, mountains)"
+    },
+    {
+      "id": "rye",
+      "name": "Rye",
+      "kind": "grain",
+      "seed": "pb:rye",
+      "days": 14,
+      "grows": [
+        2,
+        28
+      ],
+      "frost": "overwinters",
+      "water": "low",
+      "yields": [
+        {
+          "item": "pb:rye",
+          "min": 3,
+          "max": 4
+        },
+        {
+          "item": "pb:straw",
+          "min": 1,
+          "max": 3
+        }
+      ],
+      "fertilityTake": 20,
+      "stages": [
+        "crop_rye_0",
+        "crop_rye_1",
+        "crop_rye_2",
+        "crop_rye_3"
+      ],
+      "sow": [
+        "autumn"
+      ],
+      "sowNote": "Autumn: it comes up in spring",
+      "wildNote": "Wild rye (taiga, mountains)"
+    },
+    {
+      "id": "maize",
+      "name": "Maize",
+      "kind": "grain",
+      "seed": "pb:maize",
+      "days": 14,
+      "grows": [
+        12,
+        35
+      ],
+      "frost": "tender",
+      "water": "high",
+      "yields": [
+        {
+          "item": "pb:maize",
+          "min": 2,
+          "max": 4
+        },
+        {
+          "item": "pb:straw",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 30,
+      "stages": [
+        "crop_maize_0",
+        "crop_maize_1",
+        "crop_maize_2",
+        "crop_maize_3"
+      ],
+      "sow": [
+        "spring",
+        "summer"
+      ],
+      "sowNote": "Late spring",
+      "wildNote": "Wild maize (savannah, jungle edges)"
+    },
+    {
+      "id": "carrots",
+      "name": "Carrots",
+      "kind": "root",
+      "seed": "pb:carrot_seeds",
+      "days": 8,
+      "grows": [
+        5,
+        28
+      ],
+      "frost": "hardy",
+      "water": "medium",
+      "yields": [
+        {
+          "item": "pb:carrot",
+          "min": 2,
+          "max": 4
+        },
+        {
+          "item": "pb:carrot_seeds",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 18,
+      "stages": [
+        "crop_carrot_0",
+        "crop_carrot_1",
+        "crop_carrot_2",
+        "crop_carrot_3"
+      ],
+      "sow": [
+        "spring",
+        "summer"
+      ],
+      "sowNote": "Spring and summer",
+      "wildNote": "Wild carrot (grasslands, temperate forest)"
+    },
+    {
+      "id": "potatoes",
+      "name": "Potatoes",
+      "kind": "tuber",
+      "seed": "pb:potato",
+      "days": 10,
+      "grows": [
+        8,
+        28
+      ],
+      "frost": "tender",
+      "water": "medium",
+      "yields": [
+        {
+          "item": "pb:potato",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "fertilityTake": 22,
+      "stages": [
+        "crop_potato_0",
+        "crop_potato_1",
+        "crop_potato_2",
+        "crop_potato_3"
+      ],
+      "sow": [
+        "spring"
+      ],
+      "sowNote": "Spring",
+      "wildNote": "Wild potato (mountains)"
+    },
+    {
+      "id": "onions",
+      "name": "Onions",
+      "kind": "bulb",
+      "seed": "pb:onion_seeds",
+      "days": 10,
+      "grows": [
+        5,
+        30
+      ],
+      "frost": "hardy",
+      "water": "low",
+      "yields": [
+        {
+          "item": "pb:onion",
+          "min": 2,
+          "max": 4
+        },
+        {
+          "item": "pb:onion_seeds",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 18,
+      "stages": [
+        "crop_onion_0",
+        "crop_onion_1",
+        "crop_onion_2",
+        "crop_onion_3"
+      ],
+      "sow": [
+        "spring"
+      ],
+      "sowNote": "Spring",
+      "wildNote": "Wild onion (grasslands, mountains)"
+    },
+    {
+      "id": "cabbages",
+      "name": "Cabbages",
+      "kind": "leaf",
+      "seed": "pb:cabbage_seeds",
+      "days": 9,
+      "grows": [
+        2,
+        25
+      ],
+      "frost": "hardy",
+      "water": "high",
+      "yields": [
+        {
+          "item": "pb:cabbage",
+          "min": 1,
+          "max": 2
+        },
+        {
+          "item": "pb:cabbage_seeds",
+          "min": 1,
+          "max": 2
+        }
+      ],
+      "fertilityTake": 25,
+      "stages": [
+        "crop_cabbage_0",
+        "crop_cabbage_1",
+        "crop_cabbage_2",
+        "crop_cabbage_3"
+      ],
+      "sow": [
+        "spring",
+        "summer"
+      ],
+      "sowNote": "Spring and late summer",
+      "wildNote": "Wild cabbage (coasts)"
+    },
+    {
+      "id": "beans",
+      "name": "Beans",
+      "kind": "legume",
+      "seed": "pb:beans",
+      "days": 8,
+      "grows": [
+        12,
+        32
+      ],
+      "frost": "tender",
+      "water": "medium",
+      "yields": [
+        {
+          "item": "pb:beans",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "fertilityTake": 15,
+      "fertilityGive": 20,
+      "stages": [
+        "crop_beans_0",
+        "crop_beans_1",
+        "crop_beans_2",
+        "crop_beans_3"
+      ],
+      "sow": [
+        "summer"
+      ],
+      "sowNote": "Summer",
+      "wildNote": "Wild beans (jungle)"
+    },
+    {
+      "id": "soybeans",
+      "name": "Soybeans",
+      "kind": "legume",
+      "seed": "pb:soybeans",
+      "days": 10,
+      "grows": [
+        15,
+        32
+      ],
+      "frost": "tender",
+      "water": "medium",
+      "yields": [
+        {
+          "item": "pb:soybeans",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "fertilityTake": 15,
+      "fertilityGive": 20,
+      "stages": [
+        "crop_soybeans_0",
+        "crop_soybeans_1",
+        "crop_soybeans_2",
+        "crop_soybeans_3"
+      ],
+      "sow": [
+        "spring",
+        "summer"
+      ],
+      "sowNote": "Late spring",
+      "wildNote": "Wild soybean (temperate forest edges)"
+    },
+    {
+      "id": "peanuts",
+      "name": "Peanuts",
+      "kind": "legume",
+      "seed": "pb:peanuts",
+      "days": 14,
+      "grows": [
+        18,
+        35
+      ],
+      "frost": "tender",
+      "water": "low",
+      "yields": [
+        {
+          "item": "pb:peanuts",
+          "min": 3,
+          "max": 5
+        }
+      ],
+      "fertilityTake": 15,
+      "fertilityGive": 20,
+      "stages": [
+        "crop_peanuts_0",
+        "crop_peanuts_1",
+        "crop_peanuts_2",
+        "crop_peanuts_3"
+      ],
+      "sow": [
+        "spring",
+        "summer"
+      ],
+      "sowNote": "Late spring",
+      "wildNote": "Wild peanut (savannah, tropical coasts)"
+    }
+  ]
+}

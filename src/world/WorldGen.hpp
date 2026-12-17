@@ -45,8 +45,10 @@ bool biomeFromId(const std::string& id, Biome& out);
 // Terrain materials. Air is 0. The order is saved in world files: only append.
 enum class Mat : std::uint8_t {
   Air, Grass, ForestGrass, DryGrass, JungleGrass, Moss, Snow, Ice, Sand, Dirt, Stone, Gravel, Clay, RedRock, Basalt,
-  Mud, Count
+  Mud, Tilled, TilledWet, Count
 };
+// Earth a hoe has turned: a plot for crops (survival), dry or watered.
+inline constexpr bool tilled(Mat m) { return m == Mat::Tilled || m == Mat::TilledWet; }
 inline constexpr int kMatCount = int(Mat::Count);
 struct MatInfo {
   const char* id;        // "pb:grass"
@@ -123,6 +125,7 @@ struct FeatureDef {
   float seconds = 2;                  // time to harvest with a tier-1 tool of the right kind
   std::vector<FeatureDrop> drops;
   float regrowDays = 0;               // 0 = never comes back
+  bool crop = false;                  // a growth stage of a farmed crop: never scattered; stands on a plot (survival)
 };
 
 class FeatureLibrary {
