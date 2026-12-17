@@ -2036,6 +2036,8 @@ void SurvivalGame::drawHud() {
     };
     if (pl.poison > 0) tag("Poisoned", IM_COL32(70, 120, 30, 200));
     if (pl.sick > 0) tag("Food poisoning", IM_COL32(110, 120, 40, 210));
+    if (pl.tipsy >= survival::kDrunk) tag("Drunk", IM_COL32(120, 50, 90, 210));
+    else if (pl.tipsy >= survival::kTipsyLow) tag("Tipsy", IM_COL32(110, 60, 80, 190));
     const survival::DietState ds = survival::dietState(pl.needs);
     if (ds.wellFed) tag("Well fed", IM_COL32(150, 110, 30, 200));
     for (int i = 0; i < survival::kNutrients; ++i)
@@ -2913,7 +2915,11 @@ void SurvivalGame::drawHelp() {
            "oranges in winter, lemons in winter and spring, limes most of the year (in the tropics, any season). Apples need "
            "a freezing night between crops; a freezing night in the fortnight before summer takes the peach and apricot "
            "blossom; citrus dies in a frost. A grown tree doesn't die of thirst but sets no fruit while it's dry. A hoe grubs "
-           "up a tree or bush that isn't in fruit. Skills (in your pack) rise by doing: digging, farming, "
+           "up a tree or bush that isn't in fruit.\n\nBrewing: a crock ferments six grapes and a pot of water into three jugs of "
+           "wine, apples into cider, barley into ale, rye bread into kvass, berries or peaches into fruit wine. A barrel (planks "
+           "and cord at a workbench) brews by the batch and ages wine into aged wine, which keeps for years. A drink quenches "
+           "some thirst and warms you, but goes to your head: tipsy, your hands are slow and the ground sways; drunk, more so; "
+           "one too many and you're sick with it. It wears off in a few minutes. Skills (in your pack) rise by doing: digging, farming, "
            "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "

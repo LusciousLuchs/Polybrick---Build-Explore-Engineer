@@ -216,6 +216,7 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   w.endArray()
       .key("dead").value(player_.dead);
   if (player_.sick > 0) w.key("sick").value(double(player_.sick)).key("retch").value(double(player_.retch));
+  if (player_.tipsy > 0) w.key("tipsy").value(double(player_.tipsy));
   w.key("skills").beginObject();
   for (int i = 0; i < kSkills; ++i) w.key(skillId(Skill(i))).value(double(player_.skills[std::size_t(i)]));
   w.endObject();
@@ -409,6 +410,7 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   player_.dead = p.get("dead").asBool(false);
   player_.sick = std::max(0.0f, float(p.number("sick", 0)));
   player_.retch = float(p.number("retch", 0));
+  player_.tipsy = std::clamp(float(p.number("tipsy", 0)), 0.0f, 100.0f);
   player_.skills = {};
   const json::Value sk = p.get("skills");
   for (int i = 0; i < kSkills; ++i) player_.skills[std::size_t(i)] = std::max(0.0f, float(sk.number(skillId(Skill(i)), 0)));

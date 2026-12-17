@@ -282,7 +282,7 @@ Result SurvivalWorld::canTill(CellPos c, float* seconds) const {
   float s = kTillSeconds / t.speed;
   if (!grub.empty()) s *= 2;
   if (player_.needs.stamina < 5) s *= 1.5f;
-  s /= dietState(player_.needs).work;
+  s /= dietState(player_.needs).work * tipsyWork(player_.tipsy);
   if (seconds) *seconds = s;
   if (!grub.empty()) return Result::yes("Grub up the " + grub + " (" + fmtSecs(s) + ")");
   return Result::yes("Till a plot (" + fmtSecs(s) + ")");
@@ -491,7 +491,7 @@ Result SurvivalWorld::canReap(std::uint64_t id, float* seconds) const {
     s /= rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed * 1.25f;
   }
   if (player_.needs.stamina < 5) s *= 1.5f;
-  s /= dietState(player_.needs).work;
+  s /= dietState(player_.needs).work * tipsyWork(player_.tipsy);
   if (seconds) *seconds = s;
   std::string what;
   if (p->dead) what = "Clear the dead " + lowerName(crop.name);

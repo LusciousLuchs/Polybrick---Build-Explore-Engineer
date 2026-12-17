@@ -483,12 +483,17 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   placeAt("pb:threshing_floor", 10.6, 0.6);
   placeAt("pb:quern", 10.2, 2.8);
   placeAt("pb:crock", 10.2, 4.0);
+  if (const std::uint32_t barrel = placeAt("pb:barrel", 10.4, 5.6)) {
+    give("pb:wine", 4);
+    queueAt(barrel, "age_wine", 1);
+  }
   placeAt("pb:compost_heap", 10.6, -4.6);
   give("pb:flint_sickle", 1);
   give("pb:flail", 1);
   give("pb:wheat_sheaf", 6);
   give("pb:compost", 3);
   give("pb:bread", 2);
+  give("pb:cider", 2);
   give("pb:apple_sapling", 2);
   give("pb:strawberry_runner", 4);
   give("pb:ice", 3);

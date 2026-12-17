@@ -355,21 +355,21 @@ built parts at altitude, so it's cheap.
 
 ## 9. Alcohol and potions
 
-- **Fermenting:**
-  - Fruit, grain or honey goes in a **crock** (pottery) or, later, a **barrel** with water, for 3–6 days.
-  - Drinks:
-    - grape wine and fruit wines (berries, peaches);
-    - cider (apples);
-    - ale (malted barley);
-    - kvass (rye bread);
-    - mead (honey, once there are bees).
-  - Warm speeds it up, but above 30 °C it sours.
-- **Ageing.** Wine in a barrel in a cellar gains quality for 24 days. The older it is, the more villagers pay.
+- **Fermenting (built, 0.20.1):**
+  - Fruit or grain and a pot of water go in a **crock** (three jugs, 2.5–5 minutes) or a **barrel** (eight planks and
+    two cords at a workbench; eight jugs). The pot comes back.
+  - Drinks: grape wine, berry wine and peach wine; cider (apples); ale (barley); kvass (rye bread). Later: mead
+    (honey, once there are bees), malting.
+  - Later: warm speeds it up, but above 30 °C it sours.
+- **Ageing (built, 0.20.1).** Four jugs of wine in a barrel become aged wine in ten minutes: it keeps for years and
+  is a little healthful. Later: quality by age, cellars, and what villagers pay.
 - **Distilling.** A copper **still** over a fire turns wine into brandy and ale into spirits: strong alcohol for
   tinctures, and the best price at market.
-- **Drinking:**
-  - It quenches some thirst and warms you a little.
-  - Too much makes you tipsy (the view sways, aim worsens), then drunk.
+- **Drinking (built, 0.20.1):**
+  - It quenches some thirst and warms you a little (up to 4 C at the top of the scale).
+  - Each drink adds its strength to a tipsy scale (wine 25, cider and ale 15, kvass 5) that fades over eight minutes:
+    tipsy from 20 (your hands are slower, up to 30% at the top), drunk from 60, and past 100 you're sick with it for a
+    minute (as food poisoning) and drop back to 60. The HUD shows Tipsy and Drunk. Later: the view sways, aim worsens.
   - It wears off over a few minutes.
 - **Selling.** Innkeepers, cooks and nobles buy drink for coins. Brewing is a way to earn money.
 - **Potions are tinctures.** Alcohol extracts herbs, as real tinctures do.
@@ -483,7 +483,7 @@ something sooner.
 | 0.19 Farming (built) | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops in four stages; watering, fertility, frost, overwintering grains; crops that go over and rot |
 | 0.19.1 From field to table (built) | Compost heaps and compost on plots; sickles that reap a 3 × 3 of grain plots; sheaves, the threshing floor and flail; quern, flour and cornmeal; the bread oven and four breads; crock and sauerkraut; salt flats; straw to hay for the animals (thatch waits for building parts) |
 | 0.20 Orchards (built) | Strawberries, blueberries, grapes and six fruit trees as perennial crops: planted from runners, cuttings and saplings off the wild plants; grown in 10–18 days, then fruit in season year after year; apples need a cold night between crops, a late frost takes the peach and apricot blossom, citrus dies in a frost; grubbing up with a hoe |
-| 0.20.1 Brewing | Crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
+| 0.20.1 Brewing (built) | Wine, berry and peach wine, cider, ale and kvass fermented in a crock; a barrel that brews by the batch and ages wine; drinks warm you and make you tipsy, then drunk, then sick (distilling and mead wait for the still and for bees) |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
 | 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
 | 0.23 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |

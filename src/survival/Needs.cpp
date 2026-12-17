@@ -110,7 +110,8 @@ void addMeal(FoodFatigue& f, const std::string& foodId, float hunger, Difficulty
 
 float feltTemperature(const Exposure& e) {
   // Wet clothes keep little warmth.
-  return e.airC + e.fireC + e.clothingC * (e.swimming ? 0.3f : 1.0f) - (e.swimming ? 8.0f : 0.0f);
+  return e.airC + e.fireC + e.clothingC * (e.swimming ? 0.3f : 1.0f) - (e.swimming ? 8.0f : 0.0f) +
+         kTipsyWarmC * std::clamp(e.tipsy, 0.0f, 100.0f) / 100.0f;
 }
 
 void updateNeeds(Needs& n, Difficulty d, const Exposure& e, float dt) {

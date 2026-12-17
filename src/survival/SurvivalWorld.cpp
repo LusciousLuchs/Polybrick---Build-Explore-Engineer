@@ -353,6 +353,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     e.load = load();
     e.blocking = player_.blocking;
     e.sick = player_.sick > 0;
+    e.tipsy = player_.tipsy;
     updateNeeds(player_.needs, info_.difficulty, e, dt);
     fadeFatigue(player_.fatigue, info_.difficulty, dt);
     if (!player_.needs.alive()) player_.dead = true;
@@ -419,6 +420,12 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     player_.poison -= p;
     hurt(p, "venom");
   }
+  // Drink wears off.
+  if (player_.tipsy > 0 && !player_.dead) {
+    const float before = player_.tipsy;
+    player_.tipsy = std::max(0.0f, player_.tipsy - dt * 100.0f / kTipsyFadeSeconds);
+    if (before >= kTipsyLow && player_.tipsy < kTipsyLow) notices_.push_back({0, "Your head clears", false});
+  }
   // Food poisoning: now and then you lose some of what you've eaten, until it passes.
   if (player_.sick > 0 && !player_.dead) {
     player_.sick = std::max(0.0f, player_.sick - dt);
@@ -465,6 +472,7 @@ void SurvivalWorld::respawn() {
   player_.poison = 0;
   player_.sick = 0;
   player_.retch = 0;
+  player_.tipsy = 0;
   player_.swing = 0;
   player_.blocking = false;
   player_.killedBy.clear();
@@ -561,7 +569,7 @@ Result SurvivalWorld::canHarvest(std::uint64_t id, float* seconds) const {
     s /= rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed * 1.25f;  // a blade helps cut plants
   }
   if (player_.needs.stamina < 5) s *= 1.5f;  // tired
-  s /= dietState(player_.needs).work;        // short of protein
+  s /= dietState(player_.needs).work * tipsyWork(player_.tipsy);  // short of protein, or drink
   if (seconds) *seconds = s;
   return Result::yes(d.name + " (" + fmtSeconds(s) + ")");
 }
@@ -747,7 +755,7 @@ Result SurvivalWorld::canDig(CellPos c, Dir face, bool one, float* seconds, std:
   }
   s /= 1.0f + kMiningSpeed * skillFraction(Skill::Mining);  // a practised digger
   if (player_.needs.stamina < 5) s *= 1.5f;
-  s /= dietState(player_.needs).work;
+  s /= dietState(player_.needs).work * tipsyWork(player_.tipsy);
   if (seconds) *seconds = s;
   std::string msg = world::matInfo(m).name;
   if (area.size() > 1) msg += ": " + std::to_string(area.size()) + " studs";
@@ -1176,12 +1184,30 @@ Result SurvivalWorld::consume(int slot) {
       player_.retch = std::min(player_.retch > 0 ? player_.retch : 20.0f, 20.0f);
     }
   }
+  // Drink: it warms you and goes to your head; past the top you're sick with it.
+  std::string drunk;
+  if (d.food.strength > 0) {
+    const float before = player_.tipsy;
+    player_.tipsy = std::min(100.0f, player_.tipsy + d.food.strength * q);
+    if (player_.tipsy >= 99.5f) {
+      player_.tipsy = kDrunk;
+      player_.sick = std::max(player_.sick, 60.0f);
+      player_.retch = std::min(player_.retch > 0 ? player_.retch : 8.0f, 8.0f);
+      drunk = ". That was one too many: you're sick with it";
+    } else if (player_.tipsy >= kDrunk && before < kDrunk) {
+      drunk = ". You're drunk: the ground sways and your hands are slow";
+    } else if (player_.tipsy >= kTipsyLow && before < kTipsyLow) {
+      drunk = ". It goes to your head: you're tipsy";
+    } else {
+      drunk = ". It warms you";
+    }
+  }
   const ItemIndex ret = d.returns;
   const std::string name = lowerName(d.name);
   const bool ill = d.food.health < 0;
   if (--s.count <= 0) s = {};
   if (ret != kNoItem && player_.inv.add(ret, 1) > 0) player_.handOutput.items[ret] += 1;
-  std::string msg = (d.food.hunger > 0 || d.food.nourishes() || d.melts() ? "Ate " : "Drank ");
+  std::string msg = (d.food.strength <= 0 && (d.food.hunger > 0 || d.food.nourishes() || d.melts()) ? "Ate " : "Drank ");
   if (stage == FreshStage::Stale) msg += "stale ";
   else if (stage == FreshStage::Spoiled) msg += "spoiled ";
   msg += name;
@@ -1190,6 +1216,7 @@ Result SurvivalWorld::consume(int slot) {
   else if (v < 0.99f) msg += " (" + std::to_string(int(std::lround(v * 100))) + "%: you've had a lot of it lately)";
   if (poisoned) msg += ". Your stomach turns: food poisoning";
   else if (ill) msg += ". You feel queasy";
+  msg += drunk;
   if (d.food.thirst < 0) msg += ". It's salty: you're thirstier";
   const DietState after = dietState(n);
   if (after.wellFed && !before.wellFed) msg += ". You're well fed";
@@ -1717,7 +1744,7 @@ Result SurvivalWorld::drawWeapon(float dt) {
   }
   const WeaponStats w = rules_.weapon(player_.inv.slots[std::size_t(player_.hotbar)].item);
   // Tired arms draw slower.
-  const float rate = player_.needs.stamina < 5 ? 0.6f : dietState(player_.needs).work;
+  const float rate = (player_.needs.stamina < 5 ? 0.6f : dietState(player_.needs).work) * tipsyWork(player_.tipsy);
   player_.draw = std::min(std::max(0.0f, player_.draw) + dt * rate, w.draw * 4);
   return r;
 }

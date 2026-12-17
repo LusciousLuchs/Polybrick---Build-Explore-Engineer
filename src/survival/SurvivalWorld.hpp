@@ -141,6 +141,7 @@ struct Player {
   bool blocking = false;          // shield raised
   DVec3 facing{0, 0, 1};          // where you look, for what a raised shield covers
   float sick = 0;                 // seconds of food poisoning left
+  float tipsy = 0;                // drink in you, 0..100: fades over kTipsyFadeSeconds
   float retch = 0;                // seconds until you next lose some of what you've eaten
   std::array<float, kSkills> skills{};  // experience in each skill (by Skill)
 };

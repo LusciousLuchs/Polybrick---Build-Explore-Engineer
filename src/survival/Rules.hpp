@@ -87,6 +87,7 @@ struct ShieldInfo {
 
 struct FoodInfo {
   float hunger = 0, thirst = 0, health = 0;
+  float strength = 0;       // drink: how tipsy it makes you (0..100 added; wine 25, ale 15, kvass 5)
   NutrientSet nutrients{};  // what it adds to each food group
   bool nourishes() const { return nutrients[0] + nutrients[1] + nutrients[2] + nutrients[3] > 0; }
 };

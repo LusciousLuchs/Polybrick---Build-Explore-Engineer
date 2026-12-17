@@ -786,6 +786,12 @@ def station_crock():                        # 2 x 2, 5 plates
     return [("", clay, True), ("lid", lid, True)]
 
 
+def station_barrel():                       # 3 x 3, 9 plates
+    hoops = box(-1, 1, -1, 3, 1, 3) | box(-1, 6, -1, 3, 1, 3)
+    staves = (box(-1, 0, -1, 3, 8, 3) - hoops) | {(0, 8, 0)}   # a bung on the head
+    return [("", staves, True), ("hoops", hoops, True)]
+
+
 # A salt flat: a crust of salt on dry ground, scattered in deserts and badlands.
 def salt_flat():
     crust = disc(0, 0, 3, 0, 1) | {(1, 1, 0), (-1, 1, -1), (0, 1, 2), (-2, 1, 1)}
@@ -804,7 +810,7 @@ MODELS_DEF = {
     "station_drying_rack": station_drying_rack, "station_salt_pan": station_salt_pan,
     "station_compost_heap": station_compost_heap, "station_threshing_floor": station_threshing_floor,
     "station_quern": station_quern, "station_bread_oven": station_bread_oven, "station_crock": station_crock,
-    "salt_flat": salt_flat,
+    "station_barrel": station_barrel, "salt_flat": salt_flat,
 }
 
 # Output names the game data refers to: (model, group) -> file stem.
@@ -834,7 +840,7 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "brine": "#e2e6e8", "heads": "#6e4a2e",
            "station_compost_heap": "#54402a", "straw": "#ceb66e", "station_threshing_floor": "#a09e96",
            "grain": "#d6ba70", "station_quern": "#8a8884", "handle": "#966e46", "station_bread_oven": "#b07654",
-           "station_crock": "#965c42", "salt_flat": "#ece9e0"}
+           "station_crock": "#965c42", "salt_flat": "#ece9e0", "station_barrel": "#966e46", "hoops": "#4a4642"}
 
 # Crops (farming): their stages and produce, from crops.py beside this script.
 import sys

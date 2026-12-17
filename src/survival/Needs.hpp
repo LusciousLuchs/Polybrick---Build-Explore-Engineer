@@ -9,6 +9,7 @@
 // while. Together they stop any one food being enough.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <map>
@@ -98,7 +99,15 @@ struct Exposure {
   float load = 0;         // weight worn: you tire sooner and get your breath back slower
   bool blocking = false;  // holding a shield up: stamina comes back slowly
   bool sick = false;      // food poisoning: hunger and thirst drain twice as fast, stamina comes back at half speed
+  float tipsy = 0;        // drink: 0..100; feels warmer (kTipsyWarmC at 100), works slower
 };
+inline constexpr float kTipsyWarmC = 4;      // how much warmer you feel at tipsy 100
+inline constexpr float kTipsyWork = 0.3f;    // how much slower you work at tipsy 100
+inline constexpr float kTipsyLow = 20;       // tipsy from here ...
+inline constexpr float kDrunk = 60;          // ... drunk from here
+inline constexpr float kTipsyFadeSeconds = 480;  // 100 tipsy fades in this long
+// How much slower work goes for this much tipsiness (1 = normal).
+inline float tipsyWork(float tipsy) { return 1.0f - kTipsyWork * std::clamp(tipsy, 0.0f, 100.0f) / 100.0f; }
 
 // Felt temperature: air plus nearby fires and what you wear, less a chill while wet.
 float feltTemperature(const Exposure& e);

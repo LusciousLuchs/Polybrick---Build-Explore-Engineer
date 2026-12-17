@@ -87,7 +87,7 @@ static int slotOf(SurvivalWorld& w, ItemIndex it) {
 
 static void testRules() {
   CHECK(g_rules.items().size() > 30);
-  CHECK(g_rules.stations().size() == 18);
+  CHECK(g_rules.stations().size() == 19);
   // Every catalog brick can be made from wood and from stone; boat parts from wood, by recipes of their own.
   const MaterialIndex wood = g_parts.findMaterial("pb:wood"), stone = g_parts.findMaterial("pb:stone");
   for (PartIndex p = 0; p < g_parts.parts().size(); ++p) {
@@ -3203,6 +3203,95 @@ static void testOrchards() {
   }
 }
 
+// Brewing (0.20.1): drinks from a crock and a barrel; drink goes to your head, warms you and slows your hands.
+static void testBrewing() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  Player& pl = w.player();
+  for (ItemStack& s : pl.inv.slots) s = {};
+  w.setTime(w.daySeconds() * (info.seasonDays * 1.5 + 0.4));
+  // Every drink is a food with a strength that quenches some thirst, and nourishes something.
+  int drinks = 0;
+  for (const ItemDef& d : g_rules.items())
+    if (d.isFood && d.food.strength > 0) {
+      ++drinks;
+      CHECK(d.food.thirst > 0 && d.food.nourishes() && d.shelf > 0);
+    }
+  CHECK(drinks == 7);
+  // The crock ferments wine; the pot comes back.
+  pl.inv.add(item("pb:crock"), 1);
+  const std::uint32_t crock = placeNearby(w, slotOf(w, item("pb:crock")));
+  CHECK(crock != 0);
+  if (!crock) return;
+  pl.inv.add(item("pb:grapes"), 6);
+  pl.inv.add(item("pb:pot_of_water"), 1);
+  CHECK(w.queue(crock, proc("ferment_wine"), 1).ok);
+  runFor(w, 300 / w.stationSpeed(*w.station(crock)) + 2);
+  CHECK(w.takeOutput(crock).ok);
+  const ItemIndex wine = item("pb:wine");
+  CHECK(pl.inv.count(wine) == 3 && pl.inv.count(item("pb:fired_pot")) == 1 && pl.inv.count(item("pb:grapes")) == 0);
+  // A barrel (planks and cord at a workbench) ages it.
+  const ProcessDef& bb = g_rules.process(proc("build_barrel"));
+  CHECK(bb.station == g_rules.findStation("pb:workbench") && bb.outputs.size() == 1 && bb.outputs[0].item == item("pb:barrel"));
+  pl.inv.add(item("pb:barrel"), 1);
+  const std::uint32_t barrel = placeNearby(w, slotOf(w, item("pb:barrel")));
+  CHECK(barrel != 0);
+  if (!barrel) return;
+  pl.inv.add(wine, 1);
+  CHECK(w.queue(barrel, proc("age_wine"), 1).ok);
+  runFor(w, 600 / w.stationSpeed(*w.station(barrel)) + 2);
+  CHECK(w.takeOutput(barrel).ok);
+  const ItemIndex aged = item("pb:aged_wine");
+  CHECK(pl.inv.count(aged) == 4 && pl.inv.count(wine) == 0 && g_rules.item(aged).shelf > g_rules.item(wine).shelf);
+  CHECK(g_rules.findProcess("barrel_wine") < g_rules.processes().size() && g_rules.findProcess("brew_ale") < g_rules.processes().size() &&
+        g_rules.findProcess("ferment_cider") < g_rules.processes().size() && g_rules.findProcess("brew_kvass") < g_rules.processes().size());
+  // Drinking: warmer, tipsy, then drunk, then sick with it; it wears off.
+  pl.needs = Needs{};
+  pl.needs.thirst = 50;
+  CHECK(pl.tipsy == 0);
+  Exposure e;
+  e.airC = 10;
+  const float feltSober = feltTemperature(e);
+  e.tipsy = 100;
+  CHECK(feltTemperature(e) > feltSober + 3);
+  CHECK(tipsyWork(0) == 1 && tipsyWork(100) < 0.8f && tipsyWork(50) > tipsyWork(100));
+  pl.inv.add(item("pb:wooden_hoe"), 1);
+  Result r = w.consume(slotOf(w, aged));
+  CHECK(r.ok && r.message.find("Drank aged wine") == 0 && r.message.find("tipsy") != std::string::npos);
+  CHECK(pl.tipsy > kTipsyLow && pl.tipsy < kDrunk && pl.needs.thirst > 50);
+  const float t1 = pl.tipsy;
+  r = w.consume(slotOf(w, aged));  // two jugs: 56, still short of drunk
+  CHECK(r.ok && pl.tipsy > t1 && pl.tipsy < kDrunk && pl.sick == 0);
+  r = w.consume(slotOf(w, aged));  // three: drunk
+  CHECK(r.ok && r.message.find("drunk") != std::string::npos && pl.tipsy >= kDrunk && pl.sick == 0);
+  r = w.consume(slotOf(w, aged));  // four: past the top, and sick with it
+  CHECK(r.ok && r.message.find("one too many") != std::string::npos && pl.sick > 0 && pl.tipsy == kDrunk);
+  CHECK(pl.inv.count(aged) == 0);
+  (void)t1;
+  // Saved and loaded, you're still drunk.
+  {
+    const std::string dir = "build/test_brew";
+    std::filesystem::remove_all(dir);
+    std::string errors;
+    CHECK(w.save(dir, errors));
+    WorldInfo info2;
+    double t2 = 0;
+    CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+    SurvivalWorld w2(g_rules, g_features, info2, &g_species);
+    CHECK(w2.load(dir, errors));
+    CHECK(std::abs(w2.player().tipsy - pl.tipsy) < 0.01f);
+  }
+  // It wears off: well under half in a couple of minutes, gone in eight.
+  pl.sick = 0;
+  runFor(w, 120);
+  CHECK(pl.tipsy < kDrunk && pl.tipsy > 0);
+  runFor(w, kTipsyFadeSeconds);
+  CHECK(pl.tipsy == 0);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -3235,6 +3324,7 @@ int main() {
   testFarming();
   testFieldToTable();
   testOrchards();
+  testBrewing();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

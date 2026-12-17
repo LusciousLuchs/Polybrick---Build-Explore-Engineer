@@ -34,6 +34,7 @@ their release order.
 | Area digging: a shovel, a pick or an axe on ice breaks a patch up to 5 × 5 studs across the aimed face; sneak for one stud | Built (`SurvivalWorld::digCells`, section 13) |
 | Farming: hoes turn 2 × 2 plots; seeds from eleven wild plants; wheat, barley, rye, maize, carrots, potatoes, onions, cabbages, beans, soybeans and peanuts in four stages; water, fertility, frost, overwintering grains; crops that go over and rot | Built (`survival/Farming`, `data/survival/crops.json`, `art/nature/crops.py`, section 13) |
 | Skills: Mining, Farming, Husbandry, Crafting and Survival rise by doing, to level 10, and quicken or enrich what they cover; a Skills panel in the pack | Built (`survival/Farming`, section 13) |
+| Brewing: wine, fruit wines, cider, ale and kvass from a crock; a barrel that brews by the batch and ages wine; drinks warm you and make you tipsy, drunk, then sick | Built (`survival/Needs`, `SurvivalWorld::consume`, `data/survival/processes.json`, section 13) |
 | Orchards: strawberries, blueberries, grapes and six fruit trees as perennial crops that grow, then bear in season year after year; chill, late frost and frost-tender citrus; picking leaves the plant; grubbing up | Built (`survival/Farming`, `data/survival/crops.json`, section 13) |
 | From field to table: sickles reap a 3 × 3 of grain plots; sheaves threshed with a flail on a threshing floor; a quern for flour and cornmeal; a bread oven for four breads; a crock for sauerkraut; compost heaps and compost that feeds a plot; hay; salt flats | Built (`survival/Farming`, `data/survival/{items,processes,stations}.json`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
@@ -850,6 +851,15 @@ needs copper for basalt, and a shovel digs at 0.4 × hardness / speed, a pick at
 - **Client.** The hoe outlines the plot it would turn (green) and the target line says why not; the aimed plot or crop
   shows its state ("Wheat, ripe, dry 1 day, poor earth"); Use with seeds in hand sows, with a pot of water waters;
   the hoe has a held pose; the F1 help has a Farming paragraph.
+
+**Brewing (built, 0.20.1; `FoodInfo::strength`, `Player::tipsy`, `Exposure::tipsy`, `tipsyWork`).**
+- A drink is a food with `strength`: `consume` adds strength × freshness to `Player::tipsy` (0..100, saved), which
+  fades at 100 per kTipsyFadeSeconds in `tick`. `Exposure::tipsy` warms `feltTemperature` by up to kTipsyWarmC, and
+  `tipsyWork` scales every work time (digging, harvesting, tilling, reaping, hand crafting) down to 1 − kTipsyWork.
+  Thresholds kTipsyLow (tipsy) and kDrunk (drunk) pick the HUD tag and the messages; reaching 100 sets food
+  poisoning for a minute and drops tipsy to kDrunk. Processes: ferment_wine/berry_wine/peach_wine, ferment_cider,
+  brew_ale, brew_kvass at the crock; barrel_wine/cider/ale and age_wine at the barrel (`station_barrel` in
+  `art/nature`, staves and rope hoops as groups).
 
 **Orchards (built, 0.20.0; `CropDef::perennial`, `Plot::fruit`, `SurvivalWorld::updatePlots/perennialNote`).**
 - **Perennials.** A crop with `perennial: true` (strawberries, blueberries, grapes, apple, peach, apricot, orange,
