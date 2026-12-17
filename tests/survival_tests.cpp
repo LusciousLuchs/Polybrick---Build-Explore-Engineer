@@ -2556,6 +2556,165 @@ static void testVesselsInWorld() {
 }
 
 // A tool digs a patch up to 5x5 across the face: the cells the same tool digs, open on that side.
+static void testFarming() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info);
+  w.startNew();
+  Player& pl = w.player();
+  world::Terrain& t = w.terrain();
+  using world::Mat;
+  for (ItemStack& s : pl.inv.slots) s = {};
+  // Skill levels: the first comes quickly, the tenth takes long.
+  CHECK(skillLevel(0) == 0 && skillLevel(19.9f) == 0 && skillLevel(20) == 1 && skillLevel(500) == 5 && skillLevel(2000) == 10 && skillLevel(1e6f) == 10);
+  CHECK(skillNextLevelXp(0) == 20 && skillNextLevelXp(4) == 500);
+  // A plot's crop has an id of its own, never a scattered feature's.
+  CHECK(SurvivalWorld::isCropFeature(SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(10, 12))));
+  CHECK(SurvivalWorld::isCropFeature(SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(-10, -12))));
+  CHECK(SurvivalWorld::isCropFeature(SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(-1, 300000000))));
+  CHECK(!SurvivalWorld::isCropFeature(SurvivalWorld::plotKey(10, 12)));
+  CHECK(!SurvivalWorld::isCropFeature((std::uint64_t(std::uint32_t(-5)) << 32) | std::uint32_t(7)));
+  CHECK(SurvivalWorld::plotKey(7, -3) == SurvivalWorld::plotKey(6, -4));
+
+  // A level patch of dirt, raised clear of the ground, in high summer.
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+  const std::int64_t cx = px + 6, cz = pz, top = std::int64_t(std::floor(pl.pos.y / kPlateM)) + 12;
+  for (std::int64_t x = cx - 5; x <= cx + 5; ++x)
+    for (std::int64_t z = cz - 5; z <= cz + 5; ++z)
+      for (std::int64_t y = top - 4; y <= top + 3; ++y)
+        t.setCell(x, y, z, std::abs(x - cx) <= 4 && std::abs(z - cz) <= 4 && y <= top && y >= top - 3 ? Mat::Dirt : Mat::Air);
+  w.setTime(w.daySeconds() * (info.seasonDays * 1.5 + 0.4));
+  pl.pos = {(cx - 3 + 0.5) * world::kCellM, (top + 1) * kPlateM, (cz + 0.5) * world::kCellM};
+  const CellPos aim{cx, top, cz};
+  const DVec3 mid{(cx + 1) * world::kCellM, (top + 1) * kPlateM, (cz + 1) * world::kCellM};
+  const int today = int(std::floor(w.time() / w.daySeconds()));
+  const float mean = w.dailyMeanAt(mid, today);
+  std::printf("  farm: summer day mean %.1f C (low %.1f)\n", mean, w.dailyLowAt(mid, today));
+
+  // Tilling needs a hoe; it turns the even-aligned 2 x 2 round the aimed cell.
+  CHECK(!w.canTill(aim).ok && w.canTill(aim).message == "Needs a hoe");
+  pl.inv.add(item("pb:wooden_hoe"), 1);
+  float secs = 0;
+  CHECK(w.canTill(aim, &secs).ok && secs > 1 && secs < 6);
+  CHECK(!w.canTill({cx, top - 1, cz}).ok);  // not the top of the ground
+  CHECK(w.till(aim).ok);
+  const Plot* plot = w.plotAt(aim);
+  CHECK(plot != nullptr);
+  if (!plot) return;
+  const CellPos corner = plot->cell;
+  CHECK(corner.y == top && corner.x % 2 == 0 && corner.z % 2 == 0 && corner.x <= cx && corner.x + 1 >= cx);
+  for (int dx = 0; dx < 2; ++dx)
+    for (int dz = 0; dz < 2; ++dz) CHECK(t.cell(corner.x + dx, top, corner.z + dz) == Mat::Tilled);
+  CHECK(plot->bare() && std::abs(plot->fertility - 60) < 0.01f && !plot->nearWater);
+  CHECK(w.plotAt({corner.x + 1, top + 1, corner.z + 1}) == plot);  // the layer above counts too
+  CHECK(!w.canTill(aim).ok && w.canTill(aim).message == "Already tilled");
+  CHECK(w.skillXp(Skill::Farming) == 3);
+  CHECK(w.plotText(*plot).find("Tilled earth") == 0);
+
+  // Sowing: a seed, on tilled earth, when it's warm enough.
+  const ItemIndex wheat = item("pb:wheat");
+  pl.inv.add(wheat, 3);
+  const int seedSlot = slotOf(w, wheat);
+  CHECK(!w.canSow({cx + 3, top, cz + 3}, seedSlot).ok);  // not tilled
+  CHECK(!w.canSow(aim, pl.inv.bestTool("hoe")).ok);      // a hoe isn't a seed
+  CHECK(w.canSow(aim, seedSlot).ok);
+  CHECK(w.sow(aim, seedSlot).ok);
+  CHECK(pl.inv.count(wheat) == 2);
+  CHECK(!plot->bare() && g_rules.crop(plot->crop).id == "wheat");
+  CHECK(!w.canSow(aim, seedSlot).ok);  // taken
+  // The crop stands as a feature of the plot: found by id, listed with the chunk, not yet reapable.
+  const std::uint64_t cropId = SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(cx, cz));
+  world::Feature cf;
+  CHECK(w.findFeature(cropId, cf) && cf.id == cropId && g_features.def(cf.def).crop && g_features.def(cf.def).id == "crop_wheat_0");
+  CHECK(std::abs(cf.x - mid.x) < 1e-6 && std::abs(cf.z - mid.z) < 1e-6);
+  {
+    std::vector<world::Feature> fs;
+    w.standingFeatures(floorDiv(cx, world::kChunkCells), floorDiv(cz, world::kChunkCells), fs);
+    CHECK(std::count_if(fs.begin(), fs.end(), [&](const world::Feature& f) { return f.id == cropId; }) == 1);
+  }
+  const Result unripe = w.canHarvest(cropId);
+  CHECK(!unripe.ok && unripe.message.find("days to go") != std::string::npos);
+
+  // Dry earth grows nothing; a pot of water wets it for two days (wheat).
+  runFor(w, float(w.daySeconds()) + 1);
+  pl.needs = Needs{};
+  CHECK(plot->growth == 0 && plot->dryDays == 1);
+  const ItemIndex pot = item("pb:pot_of_water"), emptyPot = item("pb:fired_pot");
+  pl.inv.add(pot, 1);
+  CHECK(!w.canWater(aim, seedSlot).ok);
+  CHECK(w.canWater(aim, slotOf(w, pot)).ok);
+  CHECK(w.water(aim, slotOf(w, pot)).ok);
+  CHECK(plot->water == 2 && plot->dryDays == 0 && t.cell(corner.x, top, corner.z) == Mat::TilledWet);
+  CHECK(pl.inv.count(pot) == 0 && pl.inv.count(emptyPot) == 1);
+  CHECK(w.plotText(*plot).find("watered") != std::string::npos);
+
+  // Watered every day, it ripens in its twelve days (when the days are warm enough).
+  const int days = g_rules.crop(plot->crop).days;
+  int warm = 0;
+  for (int d = 0; d < days + 4 && !plot->ripe(); ++d) {
+    pl.inv.add(pot, 1);
+    w.water(aim, slotOf(w, pot));
+    const int di = int(std::floor(w.time() / w.daySeconds()));
+    if (w.dailyMeanAt(mid, di) >= 5) ++warm;
+    runFor(w, float(w.daySeconds()) + 1);
+    pl.needs = Needs{};
+  }
+  std::printf("  farm: wheat ripe after %d warm days: growth %.2f, %s\n", warm, plot->growth, w.plotText(*plot).c_str());
+  CHECK(plot->ripe());
+  CHECK(warm <= days + 1);
+  CHECK(w.findFeature(cropId, cf) && g_features.def(cf.def).id == "crop_wheat_3");
+  CHECK(w.canHarvest(cropId).ok);
+  const int before = pl.inv.count(wheat), straw = pl.inv.count(item("pb:straw"));
+  const float fert = plot->fertility;
+  CHECK(w.harvest(cropId).ok);
+  CHECK(pl.inv.count(wheat) >= before + 3 && pl.inv.count(wheat) <= before + 5);
+  CHECK(pl.inv.count(item("pb:straw")) >= straw + 1);
+  CHECK(plot->bare() && plot->fertility < fert && plot->fertility > fert - 26);
+  CHECK(!w.findFeature(cropId, cf));
+  CHECK(w.skillXp(Skill::Farming) >= 9);
+
+  // Left dry, a crop dies in three days; a dead crop is cleared by hand and the plot can be sown again.
+  for (ItemStack& s : pl.inv.slots)
+    if (!s.empty() && s.item == pot) s = {};
+  CHECK(w.sow(aim, slotOf(w, wheat)).ok);
+  for (int d = 0; d < 4; ++d) {
+    runFor(w, float(w.daySeconds()) + 1);
+    pl.needs = Needs{};
+  }
+  CHECK(plot->dead);
+  CHECK(w.findFeature(cropId, cf) && cf.leaves == world::LeafStage::Bare);
+  const Result clear = w.canHarvest(cropId);
+  CHECK(clear.ok && clear.message.find("Clear the dead") == 0);
+  const int had = pl.inv.count(wheat);
+  CHECK(w.harvest(cropId).ok && pl.inv.count(wheat) == had && plot->bare());
+
+  // Saving keeps plots and skills.
+  CHECK(w.sow(aim, slotOf(w, wheat)).ok);
+  const std::string dir = "build/test_farm";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo info2;
+  double t2 = 0;
+  CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+  SurvivalWorld w2(g_rules, g_features, info2);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("farm load: %s\n", errors.c_str());
+  CHECK(w2.plots().size() == 1);
+  const Plot* p2 = w2.plotAt(aim);
+  CHECK(p2 && !p2->bare() && g_rules.crop(p2->crop).id == "wheat" && std::abs(p2->fertility - plot->fertility) < 0.01f && p2->day == plot->day);
+  CHECK(std::abs(w2.skillXp(Skill::Farming) - w.skillXp(Skill::Farming)) < 0.01f);
+  CHECK(w2.terrain().cell(corner.x, top, corner.z) == Mat::Tilled);
+
+  // Digging a plot out ends it; what's left of its earth is dirt again.
+  pl.inv.add(item("pb:wooden_shovel"), 1);
+  CHECK(w.dig({corner.x, top, corner.z}, Dir::PosY, true).ok);
+  CHECK(w.plotAt(aim) == nullptr && w.plots().empty());
+  CHECK(t.cell(corner.x, top, corner.z) == Mat::Air && t.cell(corner.x + 1, top, corner.z + 1) == Mat::Dirt);
+  CHECK(w.skillXp(Skill::Mining) > 0);
+}
+
 static void testAreaDig() {
   WorldInfo info;
   info.gen.seed = 4;
@@ -2684,6 +2843,7 @@ int main() {
   testIceAndPreserving();
   testVesselsInWorld();
   testAreaDig();
+  testFarming();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

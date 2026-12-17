@@ -1,4 +1,5 @@
-"""Builds PolyBrick's nature and workstation models: brick-built trees, bushes, rocks, ores and workstations.
+"""Builds PolyBrick's nature and workstation models: brick-built trees, bushes, rocks, ores, workstations and
+(from crops.py beside it) the growth stages of farmed crops.
 
     blender -b -P art/nature/build_nature.py
 
@@ -783,6 +784,13 @@ PREVIEW = {"trunk": "#704e34", "leaves": "#4a843a", "berries": "#b0283e", "rock"
            "station_icebox": "#c4aa80", "frost": "#d6e8f4", "station_icehouse": "#806246", "stone": "#8c8a86",
            "thatch": "#c4aa68", "station_drying_rack": "#96704a", "strips": "#964034", "station_salt_pan": "#b2704f",
            "brine": "#e2e6e8", "heads": "#6e4a2e"}
+
+# Crops (farming): their stages and produce, from crops.py beside this script.
+import sys
+sys.path.insert(0, HERE)
+import crops
+MODELS_DEF.update(crops.models(globals()))
+PREVIEW.update(crops.PREVIEW)
 
 
 # ---------------------------------------------------------------- meshing

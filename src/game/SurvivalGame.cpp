@@ -548,20 +548,51 @@ void SurvivalGame::updateActions(float dt) {
       can = world_->canHarvest(target_.feature.id, &seconds);
       targetText_ = d.name;
       key = "f" + std::to_string(target_.feature.id);
+      if (const survival::Plot* plot = world_->plotOfFeature(target_.feature.id)) {
+        targetText_ = world_->plotText(*plot);
+        const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
+        if (!h.empty() && rules_.item(h.item).id == "pb:pot_of_water" && !plot->nearWater)
+          targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": water it";
+        else if (!plot->dead && !plot->ripe() && plot->water <= 0 && !plot->nearWater)
+          targetHint_ = "Dry: water it with a pot of water";
+      }
       break;
     }
     case TargetKind::Terrain: {
       const world::Mat m = world_->terrain().cell(target_.cell.x, target_.cell.y, target_.cell.z);
       targetText_ = world::matInfo(m).name;
-      // A tool breaks a patch across the face; sneaking, just the one stud.
-      const bool one = walk_.sneaking;
-      can = world_->canDig(target_.cell, target_.face, one, &seconds, &digArea_);
-      if (digArea_.size() > 1) {
-        targetText_ += "  (" + std::to_string(digArea_.size()) + " studs)";
-        targetHint_ = actionKeys(settings_.controls, Act::Sneak) + ": dig a single stud";
+      const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
+      const survival::Plot* plot = world_->plotAt(target_.cell);
+      if (plot) targetText_ = world_->plotText(*plot);
+      const std::string cellKey = std::to_string(target_.cell.x) + "," + std::to_string(target_.cell.y) + "," + std::to_string(target_.cell.z);
+      // A hoe in hand over earth tills a plot; elsewhere a tool breaks a patch across the face (sneaking, one stud).
+      tilling_ = !h.empty() && rules_.item(h.item).isTool && rules_.item(h.item).tool.kind == "hoe" && SurvivalWorld::tillable(m);
+      if (tilling_) {
+        can = world_->canTill(target_.cell, &seconds);
+        constexpr int span = SurvivalWorld::kPlotSpan;
+        const std::int64_t px = floorDiv(target_.cell.x, span) * span, pz = floorDiv(target_.cell.z, span) * span;
+        digArea_.push_back(target_.cell);
+        for (int dx = 0; dx < span; ++dx)
+          for (int dz = 0; dz < span; ++dz)
+            if (px + dx != target_.cell.x || pz + dz != target_.cell.z) digArea_.push_back({px + dx, target_.cell.y, pz + dz});
+        key = "h" + cellKey;
+        if (can.ok) targetHint_ = actionKeys(settings_.controls, Act::Work) + ": " + lowerFirst(can.message);
+      } else {
+        const bool one = walk_.sneaking;
+        can = world_->canDig(target_.cell, target_.face, one, &seconds, &digArea_);
+        if (digArea_.size() > 1) {
+          targetText_ += "  (" + std::to_string(digArea_.size()) + " studs)";
+          targetHint_ = actionKeys(settings_.controls, Act::Sneak) + ": dig a single stud";
+        }
+        key = "t" + cellKey + "/" + std::to_string(int(target_.face)) + (one ? "s" : "");
       }
-      key = "t" + std::to_string(target_.cell.x) + "," + std::to_string(target_.cell.y) + "," + std::to_string(target_.cell.z) +
-            "/" + std::to_string(int(target_.face)) + (one ? "s" : "");
+      if (plot) {
+        const std::string use = actionKeys(settings_.controls, Act::UseItem);
+        const survival::CropIndex ci = h.empty() ? survival::kNoCrop : rules_.cropForSeed(h.item);
+        if (ci != survival::kNoCrop && plot->bare()) targetHint_ = use + ": sow " + lowerFirst(rules_.crop(ci).name);
+        else if (!h.empty() && rules_.item(h.item).id == "pb:pot_of_water" && !plot->nearWater) targetHint_ = use + ": water it";
+        else if (plot->bare()) targetHint_ = "Hold seeds and press " + use + " to sow; a pot of water wets it";
+      }
       break;
     }
     case TargetKind::Part: {
@@ -726,7 +757,7 @@ void SurvivalGame::updateActions(float dt) {
         featureCache_.erase(world::chunkKey(std::int64_t(std::floor(target_.feature.x / kChunkM)),
                                             std::int64_t(std::floor(target_.feature.z / kChunkM))));
       } else if (target_.kind == TargetKind::Terrain) {
-        r = world_->dig(target_.cell, target_.face, walk_.sneaking);
+        r = tilling_ ? world_->till(target_.cell) : world_->dig(target_.cell, target_.face, walk_.sneaking);
         for (const CellPos& c : digArea_)
           featureCache_.erase(world::chunkKey(floorDiv(c.x, world::kChunkCells), floorDiv(c.z, world::kChunkCells)));
         featureCache_.erase(world::chunkKey(floorDiv(target_.cell.x, world::kChunkCells), floorDiv(target_.cell.z, world::kChunkCells)));
@@ -814,6 +845,19 @@ void SurvivalGame::updateActions(float dt) {
       say(r.message, !r.ok);
     }
   }
+  // The plot you aim at: its tilled earth, or the crop standing on it.
+  const auto plotCell = [&](CellPos& out) {
+    if (target_.kind == TargetKind::Terrain && world_->plotAt(target_.cell)) {
+      out = target_.cell;
+      return true;
+    }
+    if (target_.kind == TargetKind::Feature)
+      if (const survival::Plot* p = world_->plotOfFeature(target_.feature.id)) {
+        out = p->cell;
+        return true;
+      }
+    return false;
+  };
   if (buildMode_ ? pc_.pressed(Act::PlacePart) : pc_.pressed(Act::UseItem)) {
     Result r;
     bool acted = true;
@@ -842,6 +886,11 @@ void SurvivalGame::updateActions(float dt) {
       } else {
         r = Result::no("Aim at the ground");
       }
+    } else if (CellPos pc; handDef && (rules_.cropForSeed(hand.item) != survival::kNoCrop || handDef->id == "pb:pot_of_water") &&
+                           plotCell(pc)) {
+      // Seeds sow the plot you aim at; a pot of water waters it.
+      r = handDef->id == "pb:pot_of_water" ? world_->water(pc, pl.hotbar) : world_->sow(pc, pl.hotbar);
+      featureCache_.erase(world::chunkKey(floorDiv(pc.x, world::kChunkCells), floorDiv(pc.z, world::kChunkCells)));
     } else if (const std::uint32_t eater = !handDef || !handDef->isFood || !world_->life()
                                                ? 0
                                                : animalInFront([&](const life::Creature& c) {
@@ -1230,8 +1279,9 @@ void SurvivalGame::drawWorld() {
                          {(c.x + 1) * kTicksPerStud, (c.y + 1) * kTicksPerPlate, (c.z + 1) * kTicksPerStud}},
                         col);
     };
-    for (std::size_t i = 1; i < digArea_.size(); ++i) outline(digArea_[i], Color{60, 60, 60, 200});
-    outline(target_.cell, Color{20, 20, 20, 255});
+    const Color rest = tilling_ ? Color{80, 190, 50, 230} : Color{60, 60, 60, 200};
+    for (std::size_t i = 1; i < digArea_.size(); ++i) outline(digArea_[i], rest);
+    outline(target_.cell, tilling_ ? Color{40, 140, 20, 255} : Color{20, 20, 20, 255});
   }
   if (target_.kind == TargetKind::Feature && !buildMode_) {
     const world::FeatureDef& d = features_.def(target_.feature.def);
@@ -1716,12 +1766,12 @@ void SurvivalGame::drawHeld() {
   if (kind == "knife") { right = 0.26f; down = 0.28f; ahead = 0.42f; tilt = 1.0f; lean = 0.25f; scale = 1; }
   else if (kind == "sword") { down = 0.36f; ahead = 0.45f; tilt = 0.95f; lean = 0.35f; turn = 1.1f; }
   else if (kind == "spear") { right = 0.26f; down = 0.28f; ahead = -0.1f; tilt = 1.32f; lean = 0.1f; turn = 0; }
-  else if (kind == "shovel") { right = 0.3f; down = 0.18f; ahead = 0.40f; tilt = -0.5f; lean = 0.15f; turn = 0.3f; }
+  else if (kind == "shovel" || kind == "hoe") { right = 0.3f; down = 0.18f; ahead = 0.40f; tilt = -0.5f; lean = 0.15f; turn = 0.3f; }
   else if (model == "arrow") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 1.3f; lean = 0.1f; turn = 0; scale = 1; }
   else if (model == "stone" || model == "item") { right = 0.26f; down = 0.26f; ahead = 0.45f; tilt = 0.2f; lean = 0; scale = 1; }
   Vector3 y = v3n(v3a(v3a(v3s(u, std::cos(tilt)), v3s(f, std::sin(tilt))), v3s(r, -lean)));
   Vector3 x = v3n(v3a(f, v3s(y, -v3d(f, y))));
-  if (kind == "shovel") x = v3s(x, -1);  // the blade below the hand faces forward
+  if (kind == "shovel" || kind == "hoe") x = v3s(x, -1);  // the blade below the hand faces forward
   x = v3a(v3s(x, std::cos(turn)), v3s(v3x(y, x), std::sin(turn)));
   const Vector3 z = v3x(x, y);
   fr.origin = place(right, down + sway, ahead);
@@ -2211,7 +2261,8 @@ void SurvivalGame::drawInventory() {
   const float s = settings_.uiScale;
   survival::Player& pl = world_->player();
   ImGui::SetNextWindowPos(ImGui::GetMainViewport()->GetCenter(), ImGuiCond_Appearing, ImVec2(0.5f, 0.5f));
-  ImGui::SetNextWindowSize(ImVec2(980 * s, 560 * s), ImGuiCond_FirstUseEver);
+  // Taller on a tall screen, so the pack, worn gear, diet and skills show without scrolling.
+  ImGui::SetNextWindowSize(ImVec2(980 * s, std::min(680 * s, float(GetScreenHeight()) - 160)), ImGuiCond_FirstUseEver);
   if (!ImGui::Begin("Inventory", &showInventory_, ImGuiWindowFlags_NoCollapse)) {
     ImGui::End();
     return;
@@ -2252,6 +2303,7 @@ void SurvivalGame::drawInventory() {
   }
   drawWorn();
   drawDiet();
+  drawSkills();
   ImGui::SeparatorText("Parts");
   if (pl.inv.parts.empty()) ImGui::TextDisabled("No parts yet. Make them at a workbench (wood) or other workstations.");
   for (auto& [k, n] : pl.inv.parts) {
@@ -2808,6 +2860,21 @@ void SurvivalGame::drawDiet() {
   }
 }
 
+void SurvivalGame::drawSkills() {
+  ImGui::SeparatorText("Skills");
+  for (int i = 0; i < survival::kSkills; ++i) {
+    const auto s = survival::Skill(i);
+    const int lv = world_->skillLevel(s);
+    const float xp = world_->skillXp(s);
+    const float lo = lv > 0 ? survival::skillNextLevelXp(lv - 1) : 0.0f, hi = survival::skillNextLevelXp(lv);
+    char lab[64];
+    std::snprintf(lab, sizeof lab, "%s %d", survival::skillName(s), lv);
+    ImGui::ProgressBar(lv >= survival::kSkillMax ? 1.0f : std::clamp((xp - lo) / std::max(1.0f, hi - lo), 0.0f, 1.0f), ImVec2(-1, 0), lab);
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("%s", survival::skillBlurb(s));
+  }
+  ImGui::TextDisabled("Skills rise by doing. Hover one to see what it changes.");
+}
+
 void SurvivalGame::drawHelp() {
   auto survivalOnly = [](Act a) { return a != Act::Fly; };
   // The animals, from the species file: enemies, neutrals, and what tames which.
@@ -2816,7 +2883,15 @@ void SurvivalGame::drawHelp() {
            "pick, then a workbench. Keep fed, watered and warm.\n\nDigging: a shovel (earth, sand, clay, snow) or a "
            "pick (stone, ice) breaks a patch up to 5 x 5 studs across the face you aim at, as outlined; it takes "
            "what that tool digs and leaves what's under other ground, built on or growing. A patch takes as long, "
-           "and tires you and wears the tool as much, as five single digs. Sneak to dig a single stud.\n\nFood: what you eat matters as much as how much. "
+           "and tires you and wears the tool as much, as five single digs. Sneak to dig a single stud.\n\nFarming: wild wheat, "
+           "barley, rye, carrots, onions, cabbages, potatoes, beans and the rest grow by biome and drop seeds in season. Make a "
+           "hoe (planks and a stick at a workbench, or cast one) and hold it: Work on grass or earth turns a 2 x 2 plot, as "
+           "outlined. Use seeds on the plot to sow. A pot of water keeps it wet for a few days (a plot by the water's edge "
+           "stays wet); three days dry and the crop dies. Each crop has its days to ripen and the warmth it needs: too cold and "
+           "it waits, a hard frost kills tender crops (wheat and rye sown in autumn sleep through winter). Reap a ripe crop "
+           "with Work; left standing too long it goes over, then rots. Each harvest takes from the earth; beans, soybeans and "
+           "peanuts give some back, and a fallow plot recovers. Skills (in your pack) rise by doing: digging, farming, "
+           "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
            "well fed: you heal and recover faster. Let one run low and it costs you (weak, no energy, no healing, or the "

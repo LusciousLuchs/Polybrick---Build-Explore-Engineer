@@ -991,7 +991,8 @@ void Ecosystem::thinkTame(Creature& c, const Habitat& h, const Observer& player)
   pastime(1);
 }
 
-FeedResult Ecosystem::feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock) {
+FeedResult Ecosystem::feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock,
+                           float tameScale) {
   FeedResult r;
   Creature* c = findMut(id);
   if (!c || !c->alive() || c->mode == Mode::Burrowed) return r;
@@ -1023,8 +1024,10 @@ FeedResult Ecosystem::feed(std::uint32_t id, const std::string& item, const Obse
     r.what = Feed::Scared;
     return r;
   }
-  if (c->feedsNeeded <= 0)
-    c->feedsNeeded = std::clamp(d.tameMin + int(rand(*c) * float(d.tameMax - d.tameMin + 1)), d.tameMin, d.tameMax);
+  if (c->feedsNeeded <= 0) {
+    const int rolled = std::clamp(d.tameMin + int(rand(*c) * float(d.tameMax - d.tameMin + 1)), d.tameMin, d.tameMax);
+    c->feedsNeeded = std::max(1, int(std::lround(float(rolled) * std::clamp(tameScale, 0.1f, 1.0f))));
+  }
   ++c->fed;
   r.fed = c->fed;
   r.needed = c->feedsNeeded;

@@ -9,6 +9,8 @@
 //   --at X,Z            (survival) stand on the ground here, in metres
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox and a drying rack
+//   --farm DAYS         (survival) level a field east of you, till a plot of every crop at four stages and water it
+//                       for DAYS days (16 ripens them all), then stand at its edge; needs warm weather
 //   --station           open the last placed workstation's window   --open STATION   the last one of these (pb:icebox)
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
 //   --sprint            --walk, sprinting
@@ -36,11 +38,13 @@
 //   --update-self-test  check for an update and download it (without installing), print what happened, and quit
 //   --boat MODE         (survival) a launched boat on open water nearby: deck, swim, helm (sails set), row, sail or turn
 #include <cmath>
+#include <cstdint>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <string>
 #include <utility>
@@ -230,6 +234,108 @@ bool launchTestBoat(pb::SurvivalGame& g, const pb::PartLibrary& lib, const pb::s
   return true;
 }
 
+// --farm DAYS: a field for pictures, east of where the player stands: a plot of every crop at every stage, the
+// ground levelled, tilled, sown in turn and watered every day for DAYS days (16 ripens them all). Needs a warm day.
+void demoFarm(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, int days) {
+  using namespace pb::survival;
+  Player& pl = w.player();
+  pb::world::Terrain& t = w.terrain();
+  const auto even = [](std::int64_t v) { return v - (v % 2 + 2) % 2; };
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / pb::world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / pb::world::kCellM));
+  const int crops = int(rules.crops().size());
+  const std::int64_t x0 = even(px + 22), x1 = x0 + 16, z0 = even(pz - 2 * crops), z1 = z0 + 4 * crops;
+  // Level the field just below the lowest ground in it: every cell that was a top cell becomes air, so what grew there
+  // goes.
+  std::int64_t lo = INT64_MAX, hi = INT64_MIN;
+  for (std::int64_t x = x0 - 3; x <= x1 + 1; ++x)
+    for (std::int64_t z = z0 - 1; z <= z1 + 1; ++z) {
+      lo = std::min(lo, std::int64_t(t.surfaceY(x, z)));
+      hi = std::max(hi, std::int64_t(t.surfaceY(x, z)));
+    }
+  const std::int64_t top = lo - 2;
+  for (std::int64_t x = x0 - 3; x <= x1 + 1; ++x)
+    for (std::int64_t z = z0 - 1; z <= z1 + 1; ++z) {
+      for (std::int64_t y = top + 1; y <= hi + 1; ++y) t.setCell(x, y, z, pb::world::Mat::Air);
+      t.setCell(x, top, z, pb::world::Mat::Grass);
+    }
+  const auto home = pl.pos;
+  auto give = [&](const char* id, int n) {
+    const ItemIndex i = rules.findItem(id);
+    if (i != kNoItem) pl.inv.add(i, n);
+  };
+  auto slotOf = [&](ItemIndex it) {
+    for (int i = 0; i < Inventory::kSlots; ++i)
+      if (pl.inv.slots[std::size_t(i)].item == it && !pl.inv.slots[std::size_t(i)].empty()) return i;
+    return -1;
+  };
+  // Work from an empty pack, so every seed and pot has room; the player's own comes back after.
+  const Inventory keep = pl.inv;
+  pl.inv = Inventory{&rules};
+  give("pb:iron_hoe", 1);
+  if (pl.inv.bestTool("hoe") < 0) give("pb:copper_hoe", 1);
+  const ItemIndex pot = rules.findItem("pb:pot_of_water"), emptyPot = rules.findItem("pb:fired_pot");
+  struct Sown {
+    pb::world::CellPos cell;
+    CropIndex crop;
+    int start;
+  };
+  std::vector<Sown> sown;
+  for (int c = 0; c < crops; ++c) {
+    const CropDef& cd = rules.crop(CropIndex(c));
+    for (int k = 0; k < 4; ++k) {
+      const int start = k == 0 ? days - 1 : k == 1 ? days - int(std::lround(cd.days * 0.45)) : k == 2 ? days - int(std::lround(cd.days * 0.8)) : 0;
+      sown.push_back({{x0 + 1 + 4 * k, top, z0 + 1 + 4 * c}, CropIndex(c), std::max(0, start)});
+    }
+  }
+  int failed = 0;
+  std::map<std::string, int> why;  // what went wrong, how often
+  for (int d = 0; d <= days; ++d) {
+    for (const Sown& s : sown) {
+      pl.pos = {(s.cell.x - 2.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (s.cell.z + 0.5) * pb::world::kCellM};
+      pl.needs = Needs{};
+      if (!w.plotAt(s.cell)) {
+        if (pl.inv.bestTool("hoe") < 0) give("pb:iron_hoe", 1);
+        const Result r = w.till(s.cell);
+        if (!r.ok) {
+          ++failed;
+          ++why["till: " + r.message];
+          continue;
+        }
+      }
+      if (d == s.start) {
+        pl.inv.add(rules.crop(s.crop).seed, 1);
+        const Result r = w.sow(s.cell, slotOf(rules.crop(s.crop).seed));
+        if (!r.ok) {
+          ++failed;
+          ++why["sow " + rules.crop(s.crop).id + ": " + r.message + (w.player().dead ? " (dead)" : "")];
+        }
+      }
+      if (pot != kNoItem) {
+        pl.inv.add(pot, 1);
+        w.water(s.cell, slotOf(pot));
+        pl.inv.remove(pot, pl.inv.count(pot));
+        if (emptyPot != kNoItem) pl.inv.remove(emptyPot, pl.inv.count(emptyPot));
+      }
+    }
+    if (d < days) {
+      w.setTime(w.time() + w.daySeconds());
+      w.tick(0.5f, {});
+    }
+  }
+  // Stand at the west edge of the field, on the middle crop's row, looking along it (yaw 90 looks east).
+  pl.pos = {(x0 - 1.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (z0 + 1 + 4 * (crops / 2)) * pb::world::kCellM};
+  pl.spawn = home;
+  pl.needs = Needs{};
+  pl.inv = keep;
+  int unlevel = 0;
+  for (std::int64_t x = x0 - 3; x <= x1 + 1; ++x)
+    for (std::int64_t z = z0 - 1; z <= z1 + 1; ++z)
+      if (t.surfaceY(x, z) != top + 1) ++unlevel;
+  std::fprintf(stderr, "farm: %zu plots, %d days, %d steps failed; field x %lld..%lld, z %lld..%lld at y %lld, %d cells not level\n",
+               sown.size(), days, failed, (long long)x0, (long long)x1, (long long)z0, (long long)z1, (long long)top, unlevel);
+  for (const auto& [what, n] : why) std::fprintf(stderr, "  %d x %s\n", n, what.c_str());
+}
+
 void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, const pb::PartLibrary& lib) {
   pb::survival::Inventory& inv = w.player().inv;
   auto give = [&](const char* id, int n) {
@@ -264,6 +370,11 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:campfire", 1);
   give("pb:workbench", 1);
   give("pb:copper_shovel", 1);
+  give("pb:copper_hoe", 1);
+  give("pb:wheat", 8);
+  give("pb:carrot_seeds", 6);
+  give("pb:beans", 6);
+  give("pb:pot_of_water", 3);
   const pb::MaterialIndex wood = lib.findMaterial("pb:wood");
   for (const char* part : {"pb:brick_2x4", "pb:brick_2x2", "pb:plate_2x4", "pb:brick_1x4"})
     if (lib.findPart(part) != pb::kNoPart) inv.addPart(lib.findPart(part), wood, 12);
@@ -371,6 +482,7 @@ int main(int argc, char** argv) {
        openInv = false, demo = false, openStation = false, walk = false, work = false, openSettings = false,
        sprint = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
+  int farmDays = -1;
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem, openDef;
@@ -409,6 +521,7 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%lf,%lf", &atXZ[0], &atXZ[1]) == 2;
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
+    else if (!std::strcmp(argv[i], "--farm")) farmDays = std::atoi(next());
     else if (!std::strcmp(argv[i], "--boat")) boatMode = next();
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
     else if (!std::strcmp(argv[i], "--slot")) slot = std::atoi(next()) - 1;
@@ -638,6 +751,7 @@ int main(int argc, char** argv) {
       pl.pos = {atXZ[0], std::max(0, int(game->world().terrain().surfaceY(gx, gz))) * pb::kPlateM, atXZ[1]};
     }
     if (dayArg >= 1) game->world().setTime((std::floor(dayArg) - 1 + game->world().timeOfDay()) * game->world().daySeconds());
+    if (farmDays >= 0) demoFarm(game->world(), rules, farmDays);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (slot >= 0 && slot < 9) game->world().player().hotbar = slot;
     for (const std::string& id : wearItems) {
@@ -819,7 +933,7 @@ int main(int argc, char** argv) {
   }
   if (game) {
     parts = game->world().scene().partCount();
-    if (walk || work) {
+    if (walk || work || farmDays >= 0) {
       const pb::survival::Player& pl = game->world().player();
       std::printf("player at %.2f %.2f %.2f\n", pl.pos.x, pl.pos.y, pl.pos.z);
       for (const pb::survival::ItemStack& st : pl.inv.slots)

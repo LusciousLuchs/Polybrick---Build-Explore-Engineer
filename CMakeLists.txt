@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24)
-project(PolyBrick VERSION 0.18.2 LANGUAGES CXX)
+project(PolyBrick VERSION 0.19.0 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
@@ -47,7 +47,7 @@ target_link_libraries(pb_life PUBLIC pb_world)
 # pb_survival: survival rules and world state (items, crafting, needs, saves). No rendering.
 add_library(pb_survival STATIC src/survival/Rules.cpp src/survival/Inventory.cpp src/survival/Needs.cpp src/survival/Sky.cpp src/survival/Spoilage.cpp
   src/survival/SurvivalWorld.cpp src/survival/SurvivalSave.cpp src/survival/Vessel.cpp
-  src/survival/SurvivalVessels.cpp)
+  src/survival/SurvivalVessels.cpp src/survival/Farming.cpp)
 target_link_libraries(pb_survival PUBLIC pb_world pb_life)
 
 # pb_editor: editor logic with no rendering (snapping, settings), so it builds and tests anywhere.

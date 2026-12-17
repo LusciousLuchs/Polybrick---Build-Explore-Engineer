@@ -77,6 +77,40 @@ struct Station {
   double updated = 0;             // world time its food (and tray) last caught up on spoiling
 };
 
+// ---- Skills ----
+// Five skills rise by doing (see docs/ARCHITECTURE.md): the level, 0..kSkillMax, is the square root of a tenth of the
+// experience, so the first levels come quickly and the last take long. What each changes is in SurvivalWorld.
+enum class Skill : std::uint8_t { Mining, Farming, Husbandry, Crafting, Survival, Count };
+inline constexpr int kSkills = int(Skill::Count);
+inline constexpr int kSkillMax = 10;
+const char* skillId(Skill s);     // "mining", for saves
+const char* skillName(Skill s);   // "Mining"
+const char* skillBlurb(Skill s);  // what it rises from and changes, for the Skills page
+int skillLevel(float xp);
+float skillNextLevelXp(int level);  // experience needed for the next level (the whole of it, from 0)
+
+// ---- Farming ----
+// A plot is 2 x 2 studs of earth a hoe has turned (its corner cell is even in x and z, so plots tile), with at most
+// one crop growing on it. A crop grows a share of the way to ripe each day the plot is wet and the day's mean
+// temperature suits it; it dies in a frost (unless it overwinters), after kDryDaysToDie days dry, or left standing
+// long after it ripened. Water within kPlotWaterCells of a low plot keeps it wet on its own; otherwise a pot of water
+// wets it for the crop's wetDays. Fertility (0..100) starts from the earth that was turned, drops with each harvest
+// (legumes give some back), halves growth and yield when low, and recovers slowly on a fallow plot.
+struct Plot {
+  world::CellPos cell;            // the lowest x, z corner of its cells; y is the tilled cells' y
+  CropIndex crop = kNoCrop;
+  float growth = 0;               // 0..1 of the way to ripe
+  float water = 0;                // days of water left in the earth
+  int dryDays = 0;                // whole days the crop has stood dry
+  float fertility = 60;           // 0..100
+  int ripeDays = 0;               // days it has stood ripe
+  bool dead = false;              // killed by frost, drought or age: harvest it to clear the plot
+  bool nearWater = false;         // water close by keeps it wet
+  int day = 0;                    // the last whole day it was brought up to (0-based day index)
+  bool bare() const { return crop == kNoCrop; }
+  bool ripe() const { return crop != kNoCrop && !dead && growth >= 1; }
+};
+
 struct Player {
   DVec3 pos;                      // metres, at the feet
   float yaw = 0, pitch = 0;
@@ -97,6 +131,7 @@ struct Player {
   DVec3 facing{0, 0, 1};          // where you look, for what a raised shield covers
   float sick = 0;                 // seconds of food poisoning left
   float retch = 0;                // seconds until you next lose some of what you've eaten
+  std::array<float, kSkills> skills{};  // experience in each skill (by Skill)
 };
 
 // An arrow or sling stone in flight, or lying where it came down.
@@ -202,6 +237,55 @@ class SurvivalWorld {
   Result canPlaceTerrain(world::CellPos c, int slot) const;
   Result placeTerrain(world::CellPos c, int slot);
   bool waterAt(DVec3 posM) const;
+
+  // ---- Skills ----
+  int skillLevel(Skill s) const { return survival::skillLevel(player_.skills[std::size_t(s)]); }
+  float skillXp(Skill s) const { return player_.skills[std::size_t(s)]; }
+  float skillFraction(Skill s) const { return float(skillLevel(s)) / float(kSkillMax); }  // 0..1
+  // Adds experience; the message, if any, says a level was gained ("Farming 3").
+  std::string gainSkill(Skill s, float xp);
+  // How each skill tells: Mining digs quicker (up to kMiningSpeed more), Farming grows crops a little quicker and
+  // reaps more (kFarmingYield) with less taken from the earth, Husbandry tames with fewer feeds (kHusbandryFeeds
+  // fewer), Crafting works through hand and station jobs quicker (kCraftingSpeed), Survival gets more from wild
+  // plants (kSurvivalDrops) and dries and salts quicker in the sun (kSurvivalSun).
+  static constexpr float kMiningSpeed = 0.3f, kFarmingYield = 0.3f, kFarmingGrowth = 0.15f, kHusbandryFeeds = 0.3f,
+                         kCraftingSpeed = 0.25f, kSurvivalDrops = 0.3f, kSurvivalSun = 0.25f;
+
+  // ---- Farming (survival/Farming.cpp) ----
+  static constexpr int kPlotSpan = 2;
+  static constexpr int kPlotWaterCells = 13;    // water this close (and no higher than kPlotWaterRise) keeps a plot wet
+  static constexpr int kPlotWaterRise = 4;      // plates above sea level, at most
+  static constexpr int kDryDaysToDie = 3;
+  static constexpr int kOverripeDays = 4;       // ripe this long and the yield halves ...
+  static constexpr int kRotDays = 10;           // ... this long and it's dead
+  static constexpr float kTillSeconds = 3.0f;   // one plot with a tier-0 hoe
+  static constexpr float kReapSeconds = 2.5f;
+  const std::unordered_map<std::uint64_t, Plot>& plots() const { return plots_; }
+  static bool tillable(world::Mat m);           // earth or grass a hoe turns (or has turned)
+  // The plot a cell belongs to: its tilled cells, or the layer above them (where the crop stands). Null if none.
+  const Plot* plotAt(world::CellPos c) const;
+  static std::uint64_t plotKey(std::int64_t x, std::int64_t z);  // of the plot holding cell (x, z)
+  // The feature id of the crop standing on a plot (never one of the generator's), and back.
+  static std::uint64_t cropFeatureId(std::uint64_t plotKey);
+  static bool isCropFeature(std::uint64_t featureId);
+  const Plot* plotOfFeature(std::uint64_t featureId) const;
+  // Till the ground you aim at (a hoe in the pack): the 2 x 2 plot round it, level, of earth or grass, with nothing
+  // built on it and no tree or rock in it; small plants are cleared. Re-tilling a plot with a dead crop clears it.
+  Result canTill(world::CellPos c, float* seconds = nullptr) const;
+  Result till(world::CellPos c);
+  // Sow one seed from a pack slot on the plot you aim at, when the day's mean temperature suits the crop.
+  Result canSow(world::CellPos c, int slot) const;
+  Result sow(world::CellPos c, int slot);
+  // Water the plot from a pot of water in a pack slot (the pot comes back).
+  Result canWater(world::CellPos c, int slot) const;
+  Result water(world::CellPos c, int slot);
+  // Reaping is harvest() on the crop's feature: ripe crops yield, unripe ones say how long, dead ones are cleared.
+  // What the HUD says about a plot: "Wheat, 4 of 12 days, watered, fertile".
+  std::string plotText(const Plot& p) const;
+  int cropStage(const Plot& p) const;           // 0..3 (the feature stages)
+  // The day's mean (noon and midnight averaged) and low (midnight) at a spot: what crops go by.
+  float dailyMeanAt(DVec3 posM, int dayIndex) const;
+  float dailyLowAt(DVec3 posM, int dayIndex) const;
 
   // ---- Stations ----
   // The cells a station would cover.
@@ -466,6 +550,14 @@ class SurvivalWorld {
   mutable std::array<world::Feature, 8> foundFeatures_{};  // findFeature's last answers
   mutable std::size_t foundNext_ = 0, foundCount_ = 0;
   std::unordered_map<std::uint64_t, double> harvested_;  // feature id -> time it was harvested
+  std::unordered_map<std::uint64_t, Plot> plots_;        // by plotKey
+  std::vector<std::array<std::uint16_t, 4>> cropDefs_;   // each crop's stage feature defs (by CropIndex)
+  void updatePlots();                                    // brings every plot up to today
+  void cropFeature(const Plot& p, world::Feature& out) const;
+  void setPlotCells(const Plot& p);                      // the plot's cells to tilled, wet or dry
+  void dropPlot(std::uint64_t key);                      // tilled no more (dug out, buried)
+  Result canReap(std::uint64_t featureId, float* seconds) const;
+  Result reap(std::uint64_t featureId);
   double time_ = 0;
   std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls
   std::unique_ptr<life::Ecosystem> life_;

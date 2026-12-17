@@ -129,6 +129,15 @@ SurvivalWorld::SurvivalWorld(const Rules& rules, const world::FeatureLibrary& fe
   info_.seasonDays = clampSeasonDays(info_.seasonDays);
   scene_.setGround(&ground_);
   player_.inv.setRules(&rules_);
+  // Each crop's growth stages, as feature defs.
+  for (const CropDef& c : rules_.crops()) {
+    std::array<std::uint16_t, 4> st{};
+    for (std::size_t i = 0; i < 4; ++i) {
+      const int d = features_.find(c.stages[i]);
+      st[i] = std::uint16_t(d < 0 ? 0 : d);
+    }
+    cropDefs_.push_back(st);
+  }
   if (species && species->size() > 0) {
     life_ = std::make_unique<life::Ecosystem>(*species);
     life_->setSeed(info_.gen.seed);
@@ -152,6 +161,7 @@ void SurvivalWorld::startNew() {
   vessels_.clear();
   nextVessel_ = 1;
   helm_ = aboard_ = 0;
+  plots_.clear();
 }
 
 const Station* SurvivalWorld::station(std::uint32_t id) const {
@@ -201,6 +211,7 @@ life::Clock SurvivalWorld::clock() const {
 }
 
 void SurvivalWorld::seasonLook(Feature& f) const {
+  if (features_.def(f.def).crop) return;  // a crop's look is its plot's doing (dead or green), whatever the season
   // The feature carries its own climate: no need to make the ground it stands on.
   world::Column col;
   col.biome = f.biome;
@@ -248,7 +259,7 @@ float SurvivalWorld::fireWarmth(DVec3 p) const {
 
 void SurvivalWorld::advance(std::deque<Job>& q, Tray& out, float dt, bool working, bool toPack) {
   if (!working) return;
-  float left = dt;
+  float left = dt * (1.0f + kCraftingSpeed * skillFraction(Skill::Crafting));  // practised hands
   while (!q.empty() && left > 0) {
     Job& j = q.front();
     const ProcessDef& p = rules_.process(j.process);
@@ -269,6 +280,7 @@ void SurvivalWorld::advance(std::deque<Job>& q, Tray& out, float dt, bool workin
       }
     }
     j.progress = 0;
+    gainSkill(Skill::Crafting, 1.5f);
     if (--j.batches <= 0) q.pop_front();
   }
 }
@@ -304,7 +316,7 @@ float SurvivalWorld::stationSpeed(const Station& s) const {
   const float t = storageTemperatureAt(s, time_, 0, true);
   const float m = terrain_.column(std::int64_t(std::floor(c.x / kCellM)), std::int64_t(std::floor(c.z / kCellM))).moisture;
   const float warm = (t + 5.0f) / 30.0f, dry = 1.3f - 0.6f * m;
-  return std::clamp(warm * dry, kSunSpeedMin, kSunSpeedMax);
+  return std::clamp(warm * dry, kSunSpeedMin, kSunSpeedMax) * (1.0f + kSurvivalSun * skillFraction(Skill::Survival));
 }
 
 void SurvivalWorld::tick(float dt, const Activity& act) {
@@ -423,6 +435,7 @@ void SurvivalWorld::tick(float dt, const Activity& act) {
     }
   }
   spoil(dt);
+  if (!plots_.empty()) updatePlots();
 
   // Forget harvests that have grown back, now and then.
   if (std::fmod(time_, 30.0) < dt) {
@@ -480,15 +493,29 @@ void SurvivalWorld::standingFeatures(std::int64_t cx, std::int64_t cz, std::vect
     world::Mat m;
     if (f.y > 0) {
       const CellPos c = cellAt({f.x, f.y - 0.01, f.z});
-      if (terrain_.editAt(c.x, c.y, c.z, m) && m == world::Mat::Air) continue;
+      if (terrain_.editAt(c.x, c.y, c.z, m) && (m == world::Mat::Air || world::tilled(m))) continue;  // dug, or hoed
     }
     out[w] = f;
     seasonLook(out[w++]);
   }
   out.resize(w);
+  // The crops standing on this chunk's plots.
+  for (const auto& [key, p] : plots_) {
+    if (p.bare()) continue;
+    if (floorDiv(p.cell.x, world::kChunkCells) != cx || floorDiv(p.cell.z, world::kChunkCells) != cz) continue;
+    Feature f;
+    cropFeature(p, f);
+    out.push_back(f);
+  }
 }
 
 bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
+  if (isCropFeature(id)) {
+    const Plot* p = plotOfFeature(id);
+    if (!p) return false;
+    cropFeature(*p, out);
+    return true;
+  }
   // The game asks about the same tree every frame while you aim at it; features never move, so remember the last few.
   for (std::size_t i = 0; i < foundCount_; ++i)
     if (foundFeatures_[i].id == id) {
@@ -518,6 +545,7 @@ bool SurvivalWorld::findFeature(std::uint64_t id, Feature& out) const {
 
 Result SurvivalWorld::canHarvest(std::uint64_t id, float* seconds) const {
   if (player_.dead) return Result::no("");
+  if (isCropFeature(id)) return canReap(id, seconds);
   Feature f;
   if (!findFeature(id, f) || !featureAvailable(f)) return Result::no("Nothing there");
   const FeatureDef& d = features_.def(f.def);
@@ -539,6 +567,7 @@ Result SurvivalWorld::canHarvest(std::uint64_t id, float* seconds) const {
 }
 
 Result SurvivalWorld::harvest(std::uint64_t id) {
+  if (isCropFeature(id)) return reap(id);
   Result r = canHarvest(id);
   if (!r.ok) return r;
   Feature f;
@@ -564,6 +593,9 @@ Result SurvivalWorld::harvest(std::uint64_t id) {
     int n = dr.min + int(pb::noise::unit(h) * double(dr.max - dr.min + 1));
     n = std::clamp(n, dr.min, dr.max);
     if (n <= 0) continue;
+    // A practised forager finds more: up to kSurvivalDrops as much, the odd one rolled.
+    const float more = float(n) * kSurvivalDrops * skillFraction(Skill::Survival);
+    n += int(more) + (pb::noise::unit(pb::noise::mix64(h)) < double(more - std::floor(more)) ? 1 : 0);
     const int over = player_.inv.add(item, n);
     if (over > 0) player_.handOutput.items[item] += over;
     if (!got.empty()) got += ", ";
@@ -574,6 +606,7 @@ Result SurvivalWorld::harvest(std::uint64_t id) {
   habitat_.forgetChunk(world::chunkKey(floorDiv(std::int64_t(std::floor(f.x / kCellM)), world::kChunkCells),
                                        floorDiv(std::int64_t(std::floor(f.z / kCellM)), world::kChunkCells)));
   r.message += got.empty() ? "Nothing useful" : "+ " + got;
+  if (const std::string up = gainSkill(Skill::Survival, got.empty() ? 0.5f : 2.0f); !up.empty()) r.message += ". " + up;
   return r;
 }
 
@@ -712,6 +745,7 @@ Result SurvivalWorld::canDig(CellPos c, Dir face, bool one, float* seconds, std:
     for (const CellPos& p : area) sum += digSeconds(terrain_.cell(p.x, p.y, p.z));
     s = sum / std::sqrt(float(area.size()));
   }
+  s /= 1.0f + kMiningSpeed * skillFraction(Skill::Mining);  // a practised digger
   if (player_.needs.stamina < 5) s *= 1.5f;
   s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
@@ -756,6 +790,8 @@ Result SurvivalWorld::dig(CellPos c, Dir face, bool one) {
   for (std::size_t i = 0; i < area.size(); ++i) {
     const CellPos& p = area[i];
     const Mat m = terrain_.cell(p.x, p.y, p.z);
+    if (world::tilled(m))  // a plot dug out is a plot no more
+      if (auto it = plots_.find(plotKey(p.x, p.z)); it != plots_.end() && it->second.cell.y == p.y) dropPlot(it->first);
     terrain_.setCell(p.x, p.y, p.z, Mat::Air);
     gain(rules_.digItem(m));
     if (snowTop[i]) gain(snow);
@@ -770,6 +806,7 @@ Result SurvivalWorld::dig(CellPos c, Dir face, bool one) {
     r.message += (i == 0 ? "+ " : ", ") + std::to_string(n) + " " + rules_.item(it).name;
   }
   if (holeInIce) r.message += ". A hole in the ice: water to drink and fill pots (it freezes over again tomorrow)";
+  if (const std::string up = gainSkill(Skill::Mining, 0.5f * float(area.size())); !up.empty()) r.message += ". " + up;
   return r;
 }
 
@@ -802,6 +839,7 @@ Result SurvivalWorld::placeTerrain(CellPos c, int slot) {
   Result r = canPlaceTerrain(c, slot);
   if (!r.ok) return r;
   ItemStack& s = player_.inv.slots[std::size_t(slot)];
+  if (const Plot* p = plotAt(c); p && c.y == p->cell.y + 1) dropPlot(plotKey(c.x, c.z));  // buried
   terrain_.setCell(c.x, c.y, c.z, rules_.item(s.item).terrain);
   if (--s.count <= 0) s = {};
   return r;
@@ -1626,9 +1664,11 @@ Result SurvivalWorld::strike(std::uint32_t id, DVec3 eye, DVec3 dir) {
   }
   for (life::HitEvent& h : life_->takeHits()) {
     if (h.killed && h.attacker == life::kPlayer)
-      if (const life::Creature* v = life_->find(h.victim))
+      if (const life::Creature* v = life_->find(h.victim)) {
         r.message += (h.victim == id ? "" : " ") + std::string("You killed the ") +
                      lowerName(h.victim == id ? sd.name : life_->species().def(v->species).name) + ".";
+        if (const std::string up = gainSkill(Skill::Survival, 8); !up.empty()) r.message += " " + up;
+      }
     hits_.push_back(h);
   }
   return r;
@@ -1841,7 +1881,10 @@ void SurvivalWorld::updateProjectiles(float dt) {
           life_->hit(cid, dmg, p.type, at, dn, clock);
           if (p.stagger > 0) life_->stagger(cid, p.stagger);
           for (life::HitEvent& e : life_->takeHits()) {
-            if (e.killed && e.victim == cid) notices_.push_back({cid, "You killed the " + name + ".", true});
+            if (e.killed && e.victim == cid) {
+              notices_.push_back({cid, "You killed the " + name + ".", true});
+              if (const std::string up = gainSkill(Skill::Survival, 8); !up.empty()) notices_.push_back({cid, up, true});
+            }
             hits_.push_back(e);
           }
         }
@@ -1919,6 +1962,7 @@ Result SurvivalWorld::butcher(std::uint32_t id) {
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 4.0f);
   life_->remove(id);
   r.message += got.empty() ? "Nothing useful" : "+ " + got;
+  if (const std::string up = gainSkill(Skill::Survival, 6); !up.empty()) r.message += ". " + up;
   return r;
 }
 
@@ -1947,7 +1991,7 @@ Result SurvivalWorld::feed(std::uint32_t id) {
   life::Observer o;
   o.pos = player_.pos;
   o.present = true;
-  const life::FeedResult f = life_->feed(id, foodId, o, clock());
+  const life::FeedResult f = life_->feed(id, foodId, o, clock(), 1.0f - kHusbandryFeeds * skillFraction(Skill::Husbandry));
   const life::Creature* c = life_->find(id);
   const std::string species = c ? lowerName(life_->species().def(c->species).name) : "animal";
   switch (f.what) {
@@ -1964,6 +2008,7 @@ Result SurvivalWorld::feed(std::uint32_t id) {
     default: return Result::no("It won't take food from you");
   }
   if (--hand.count <= 0) hand = {};
+  if (const std::string up = gainSkill(Skill::Husbandry, f.what == life::Feed::Tamed ? 15.0f : 3.0f); !up.empty()) r.message += " " + up;
   return r;
 }
 

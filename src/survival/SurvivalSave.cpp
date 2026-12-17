@@ -216,6 +216,9 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
   w.endArray()
       .key("dead").value(player_.dead);
   if (player_.sick > 0) w.key("sick").value(double(player_.sick)).key("retch").value(double(player_.retch));
+  w.key("skills").beginObject();
+  for (int i = 0; i < kSkills; ++i) w.key(skillId(Skill(i))).value(double(player_.skills[std::size_t(i)]));
+  w.endObject();
   w.newline().key("slots").beginArray();
   for (const ItemStack& s : player_.inv.slots) writeStack(w, rules_, s);
   w.endArray().newline().key("parts").beginArray();
@@ -275,6 +278,16 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
 
   w.newline().key("harvested").beginArray();
   for (auto& [id, t] : harvested_) w.beginArray().value(std::to_string(id)).value(t).endArray();
+  w.endArray();
+  // Tilled plots and what grows on them.
+  w.newline().key("plots").beginArray();
+  for (auto& [key, p] : plots_) {
+    w.newline().beginObject().key("cell").beginArray().value(p.cell.x).value(p.cell.y).value(p.cell.z).endArray();
+    if (!p.bare()) w.key("crop").value(rules_.crop(p.crop).id);
+    w.key("growth").value(double(p.growth)).key("water").value(double(p.water)).key("dryDays").value(p.dryDays)
+        .key("fertility").value(double(p.fertility)).key("ripeDays").value(p.ripeDays).key("dead").value(p.dead)
+        .key("nearWater").value(p.nearWater).key("day").value(p.day).endObject();
+  }
   w.endArray();
   if (life_) {
     w.newline().key("life");
@@ -393,6 +406,9 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   player_.dead = p.get("dead").asBool(false);
   player_.sick = std::max(0.0f, float(p.number("sick", 0)));
   player_.retch = float(p.number("retch", 0));
+  player_.skills = {};
+  const json::Value sk = p.get("skills");
+  for (int i = 0; i < kSkills; ++i) player_.skills[std::size_t(i)] = std::max(0.0f, float(sk.number(skillId(Skill(i)), 0)));
   player_.worn = {};
   player_.blocking = false;
   {
@@ -473,6 +489,27 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
   harvested_.clear();
   for (json::Value h : r.get("harvested").items())
     harvested_[std::strtoull(std::string(h.at(0).asString()).c_str(), nullptr, 10)] = h.at(1).asNumber();
+  plots_.clear();
+  for (json::Value pv : r.get("plots").items()) {
+    const json::Value c = pv.get("cell");
+    if (!c.isArray() || c.size() < 3) continue;
+    Plot pl;
+    pl.cell = {c.at(0).asInt(), c.at(1).asInt(), c.at(2).asInt()};
+    pl.cell.x = floorDiv(pl.cell.x, kPlotSpan) * kPlotSpan;
+    pl.cell.z = floorDiv(pl.cell.z, kPlotSpan) * kPlotSpan;
+    const std::string cropId = pv.str("crop", "");
+    pl.crop = cropId.empty() ? kNoCrop : rules_.findCrop(cropId);
+    if (!cropId.empty() && pl.crop == kNoCrop) warnings += "plot: unknown crop " + cropId + " dropped\n";
+    pl.growth = std::clamp(float(pv.number("growth", 0)), 0.0f, 1.0f);
+    pl.water = std::max(0.0f, float(pv.number("water", 0)));
+    pl.dryDays = int(pv.integer("dryDays", 0));
+    pl.fertility = std::clamp(float(pv.number("fertility", 60)), 0.0f, 100.0f);
+    pl.ripeDays = int(pv.integer("ripeDays", 0));
+    pl.dead = pv.get("dead").asBool(false);
+    pl.nearWater = pv.get("nearWater").asBool(false);
+    pl.day = int(pv.integer("day", 0));
+    plots_[plotKey(pl.cell.x, pl.cell.z)] = pl;
+  }
   if (life_) {
     life_->clear();
     life_->read(r.get("life"), warnings);

@@ -149,6 +149,7 @@ class SurvivalGame {
   void drawHotbar();
   void drawNeeds();
   void drawDiet();
+  void drawSkills();
   void drawShield();                                                 // the shield you wear, down or raised
   void drawWorn();                                                   // the inventory's shield, helmet and body slots
   void wearTooltip(survival::ItemIndex item, float durability) const;                                   // the diet section of the inventory
@@ -223,6 +224,7 @@ class SurvivalGame {
   std::string workKey_;
   std::string targetText_, targetWhy_, targetHint_;
   std::vector<world::CellPos> digArea_;  // the cells a dig at the aimed cell would break (outlined)
+  bool tilling_ = false;                 // a hoe in hand over earth: Work tills the plot (digArea_) instead of digging
   unsigned targetColour_ = 0xEBFFFFFFu;  // ImU32 of the aim text
 
   // Building mode

@@ -93,6 +93,13 @@ def shovel():
                               B(-34, 34, -720, -690, -14, 14, studs=True)]
 
 
+def hoe():
+    # A draw hoe: the blade hangs forward off the end of the handle, square to it, with a turned-down lip.
+    return grip(-700, 280) + [B(-62, 62, 280, 300, -14, 14, "grip"), B(-14, 14, -760, -700, -14, 14),
+                              B(-80, 80, -775, -745, -10, 150), B(-80, 80, -815, -775, 125, 150),
+                              B(-34, 34, -745, -715, 40, 100, studs=True)]
+
+
 def spear():
     return grip(-900, 1000, 26) + [B(-18, 18, 975, 1010, -18, 18, "grip", True), B(-22, 22, 1010, 1120, -6, 6),
                                    B(-12, 12, 1120, 1160, -5, 5), B(-5, 5, 1160, 1180, -4, 4)]
@@ -184,7 +191,7 @@ def item():
 
 
 MODELS_DEF = {"knife": knife, "sword": sword, "axe": axe, "war_axe": war_axe, "pick": pick, "hammer": hammer,
-              "shovel": shovel, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
+              "shovel": shovel, "hoe": hoe, "spear": spear, "club": club, "mace": mace, "bow": bow, "sling": sling,
               "javelin": javelin, "atlatl": atlatl, "slingshot": slingshot, "shield": shield,
               "arrow": arrow, "dart": dart, "stone": stone, "item": item}
 

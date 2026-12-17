@@ -32,6 +32,8 @@ their release order.
 | Boats: built from wood bricks in any shape and launched from a rudder; buoyancy, flooding, oars, sails, rudder, anchor, waves, wind and currents; walking, building and workstations aboard | Built (`survival/Vessel`, `survival/SurvivalVessels`, `art/boat`, section 13) |
 | Sun shadows: the sun (and a bright moon) shades the ground, trees, rocks, animals, boats and builds round you, in survival and the editor; Off, Short or Long | Built (`render/BrickRenderer`, Foundry's shadow map, section 15) |
 | Area digging: a shovel, a pick or an axe on ice breaks a patch up to 5 × 5 studs across the aimed face; sneak for one stud | Built (`SurvivalWorld::digCells`, section 13) |
+| Farming: hoes turn 2 × 2 plots; seeds from eleven wild plants; wheat, barley, rye, maize, carrots, potatoes, onions, cabbages, beans, soybeans and peanuts in four stages; water, fertility, frost, overwintering grains; crops that go over and rot | Built (`survival/Farming`, `data/survival/crops.json`, `art/nature/crops.py`, section 13) |
+| Skills: Mining, Farming, Husbandry, Crafting and Survival rise by doing, to level 10, and quicken or enrich what they cover; a Skills panel in the pack | Built (`survival/Farming`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
@@ -816,6 +818,46 @@ needs copper for basalt, and a shovel digs at 0.4 × hardness / speed, a pick at
   ("+ 25 Dirt, 25 Snow"); snow lying on top of each column comes too.
 - **Client:** the patch is outlined round the aimed cell, the target line gives its size, and the hint offers Sneak for
   a single stud. `canDig(c, seconds)` and `dig(c)` still dig the one cell.
+
+**Farming (built, 0.19.0; `survival/Farming.cpp`, `SurvivalWorld::till/sow/water/reap`, `data/survival/crops.json`).**
+- **Plots.** A hoe (wood, copper, bronze or iron; kind "hoe", also a weak blunt weapon) held while you Work on grass,
+  earth, moss or mud turns a 2 × 2-stud plot (`kPlotSpan`), its corner even in x and z so plots tile. The four cells
+  must be the top of their columns, level, dry, not snowed on, not frozen (the day's mean temperature above 0 °C) and
+  carry nothing built, no tree and no rock; small plants are cleared by the hoe. The cells become `Mat::Tilled`
+  (`TilledWet` while watered), which a shovel digs as dirt. Tilling takes `kTillSeconds` / tool speed and 4 stamina.
+- **Growth.** `CropDef`s come from `crops.json`: days to ripen, the daily-mean range it grows in, frost (tender dies
+  below 0 °C, hardy below −8, very hardy below −12; `overwinters` lies dormant instead), days a watering lasts (low 3,
+  medium 2, high 1.5), yields, fertility taken and given back, four stage feature ids and sowing notes. Each whole
+  game day (`updatePlots`, by the plot's `day`) a wet plot whose mean (`dailyMeanAt`, the noon air temperature) is in
+  range grows `1 / days` × (1 + Farming × `kFarmingGrowth`), halved when fertility is under 30. Dry plots wait, and
+  the crop dies after `kDryDaysToDie` (3) dry days. Ripe crops stand `kOverripeDays` (4) at full yield, then go over
+  at half, and rot after `kRotDays` (10). A dead crop shows withered, and is cleared by reaping or tilling it.
+- **Water.** Water within `kPlotWaterCells` (13 studs) of a plot no higher than `kPlotWaterRise` keeps it wet; otherwise
+  Use a pot of water on it (the pot comes back empty). Fertility starts from the earth turned (grass 70, forest 80,
+  jungle 75, dry grass 50, moss 40, dirt 60, mud 70), drops by the crop's take at harvest (less with Farming), rises by
+  the legumes' give-back, and recovers 3 a day up to 60 on a bare plot.
+- **Crops as features.** A growing crop is a `Feature` with id `cropFeatureId(plotKey)` (a bit pattern no grid feature
+  can have), its def the crop's stage by growth (`cropStage`: under 0.25, 0.6, 1, ripe). `standingFeatures` appends them
+  and drops the wild plants on tilled cells, so the nature renderer, aiming and harvesting see them like any plant;
+  `canHarvest`/`harvest` route crop ids to `canReap`/`reap`, which rolls each yield × (1 + Farming × `kFarmingYield`),
+  halved over-ripe or on poor earth. Seeds come from the eleven wild plants (`wild_wheat` … `wild_peanut`, by biome,
+  seeds in season) and from the harvest of grains, legumes and potatoes themselves.
+- **Saving.** `plots` in the world file: cell, crop id, growth, water, dry and ripe days, fertility, dead, nearWater and
+  day. Digging a tilled cell out, or burying it, drops the plot. `--farm DAYS` on the command line levels and plants a
+  demonstration field.
+- **Client.** The hoe outlines the plot it would turn (green) and the target line says why not; the aimed plot or crop
+  shows its state ("Wheat, ripe, dry 1 day, poor earth"); Use with seeds in hand sows, with a pot of water waters;
+  the hoe has a held pose; the F1 help has a Farming paragraph.
+
+**Skills (built, 0.19.0; `Skill`, `SurvivalWorld::gainSkill/skillLevel`).** Five skills rise by doing, each to level
+10 (`skillLevel` = √(xp / 20), so each level costs more): Mining (every stud dug), Farming (tilling 3, sowing 1,
+reaping 5), Husbandry (feeding 3, taming 15), Crafting (1.5 a batch, by hand or at a station) and Survival (gathering,
+butchering 6, kills 8). What they change, each as a fraction of level 10: Mining digs up to `kMiningSpeed` (30%) quicker;
+Farming reaps `kFarmingYield` (30%) more, grows `kFarmingGrowth` (15%) quicker and takes that much less from the earth;
+Husbandry tames with `kHusbandryFeeds` (30%) fewer feeds; Crafting works through hand and station jobs `kCraftingSpeed`
+(25%) quicker; Survival gets `kSurvivalDrops` (30%) more from wild plants and dries and salts `kSurvivalSun` (25%)
+quicker in the sun. A level-up is announced ("Farming 3!"). The pack's Skills panel draws each with a bar to the next
+level and a tooltip of what it does. Saved in the player's `skills`.
 
 **Weapons (built, 0.9.0; `Rules::weapon`, `SurvivalWorld`).** A weapon is a tool item whose kind sets how it fights;
 any value can be overridden per item in `items.json`.

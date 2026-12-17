@@ -212,7 +212,9 @@ class Ecosystem {
   // Would this animal come for the food in the player's hand?
   bool lured(const Creature& c, const Observer& player) const;
   // The player feeds an animal `item` from their hand (the caller takes the item away if it ate).
-  FeedResult feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock);
+  // tameScale: fewer feeds to tame (a skilled hand), 0..1 of the species' usual count.
+  FeedResult feed(std::uint32_t id, const std::string& item, const Observer& player, const Clock& clock,
+                  float tameScale = 1);
   // Makes it the player's at once (feed() calls this on the last feed; tests and scripted runs call it directly).
   void makeTame(std::uint32_t id, double time);
   void setStay(std::uint32_t id, bool stay);

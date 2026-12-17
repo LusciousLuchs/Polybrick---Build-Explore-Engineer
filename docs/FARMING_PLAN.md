@@ -473,7 +473,8 @@ something sooner.
 | 0.18 Sun shadows (built) | Shadows from the sun and a bright moon on the ground, trees, rocks, animals, boats and builds, in survival and the editor; things out of view still shade what you see; Off, Short and Long |
 | 0.18.1 Leaves and grass (built) | Leafy trees and bushes, grass blades and reeds from Blender, shaded dark inside and light at the tips; aiming no longer walks the terrain far ahead |
 | 0.18.2 Area digging (built) | Shovels, picks and axes on ice break a patch up to 5 × 5 studs across the face you dig, outlined before you dig; sneak for one stud |
-| 0.19 Farming | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops; watering, fertility, frost; compost heaps; sickle, threshing, quern, flour, bread oven; sauerkraut; salt flats |
+| 0.19 Farming (built) | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops in four stages; watering, fertility, frost, overwintering grains; crops that go over and rot |
+| 0.19.1 From field to table | Compost heaps; sickle; threshing floor and flail; quern and flour; bread oven and bread; sauerkraut; salt flats; straw for hay and thatch |
 | 0.20 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
 | 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
