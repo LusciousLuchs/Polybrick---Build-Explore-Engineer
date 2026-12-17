@@ -286,7 +286,10 @@ bool SurvivalWorld::save(const std::string& dir, std::string& errors) {
     if (!p.bare()) w.key("crop").value(rules_.crop(p.crop).id);
     w.key("growth").value(double(p.growth)).key("water").value(double(p.water)).key("dryDays").value(p.dryDays)
         .key("fertility").value(double(p.fertility)).key("ripeDays").value(p.ripeDays).key("dead").value(p.dead)
-        .key("nearWater").value(p.nearWater).key("day").value(p.day).endObject();
+        .key("nearWater").value(p.nearWater).key("day").value(p.day);
+    if (p.perennial)
+      w.key("fruit").value(p.fruit).key("fruitedDay").value(p.fruitedDay).key("chilled").value(p.chilled).key("blightDay").value(p.blightDay);
+    w.endObject();
   }
   w.endArray();
   if (life_) {
@@ -508,6 +511,13 @@ bool SurvivalWorld::load(const std::string& dir, std::string& errors) {
     pl.dead = pv.get("dead").asBool(false);
     pl.nearWater = pv.get("nearWater").asBool(false);
     pl.day = int(pv.integer("day", 0));
+    pl.perennial = pl.crop != kNoCrop && rules_.crop(pl.crop).perennial;
+    if (pl.perennial) {
+      pl.fruit = pv.get("fruit").asBool(false);
+      pl.fruitedDay = int(pv.integer("fruitedDay", -1));
+      pl.chilled = pv.get("chilled").asBool(true);
+      pl.blightDay = int(pv.integer("blightDay", -1));
+    }
     plots_[plotKey(pl.cell.x, pl.cell.z)] = pl;
   }
   if (life_) {

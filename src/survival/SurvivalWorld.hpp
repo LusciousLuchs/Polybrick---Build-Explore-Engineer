@@ -96,6 +96,11 @@ float skillNextLevelXp(int level);  // experience needed for the next level (the
 // long after it ripened. Water within kPlotWaterCells of a low plot keeps it wet on its own; otherwise a pot of water
 // wets it for the crop's wetDays. Fertility (0..100) starts from the earth that was turned, drops with each harvest
 // (legumes give some back), halves growth and yield when low, and recovers slowly on a fallow plot.
+// A perennial (a berry bush, a vine, a fruit tree) grows the same way to grown, then stays: each of its fruit seasons,
+// on a wet day that's warm enough, it sets fruit (once a season at most), which hangs for kRotDays and then drops.
+// Picking takes the fruit and leaves the plant. Once grown it doesn't die of drought (it just won't set fruit dry),
+// but frost kills it like any crop. Apples need a freezing night between crops; a freezing night in the kBlossomDays
+// before a peach's or apricot's season takes that crop. A hoe grubs up a perennial that isn't in fruit.
 struct Plot {
   world::CellPos cell;            // the lowest x, z corner of its cells; y is the tilled cells' y
   CropIndex crop = kNoCrop;
@@ -107,8 +112,14 @@ struct Plot {
   bool dead = false;              // killed by frost, drought or age: harvest it to clear the plot
   bool nearWater = false;         // water close by keeps it wet
   int day = 0;                    // the last whole day it was brought up to (0-based day index)
+  bool perennial = false;         // (from the crop) stays after picking and bears in season
+  bool fruit = false;             // a perennial with fruit on it
+  int fruitedDay = -1;            // the day a perennial last set fruit (-1: never)
+  bool chilled = true;            // a perennial has had a freezing night since it last bore
+  int blightDay = -1;             // the day a late frost last took a perennial's blossom (-1: never)
   bool bare() const { return crop == kNoCrop; }
-  bool ripe() const { return crop != kNoCrop && !dead && growth >= 1; }
+  bool grown() const { return crop != kNoCrop && !dead && growth >= 1; }
+  bool ripe() const { return grown() && (!perennial || fruit); }  // something to reap or pick
 };
 
 struct Player {
@@ -257,7 +268,8 @@ class SurvivalWorld {
   static constexpr int kPlotWaterRise = 4;      // plates above sea level, at most
   static constexpr int kDryDaysToDie = 3;
   static constexpr int kOverripeDays = 4;       // ripe this long and the yield halves ...
-  static constexpr int kRotDays = 10;           // ... this long and it's dead
+  static constexpr int kRotDays = 10;           // ... this long and it's dead (a perennial's fruit drops)
+  static constexpr int kBlossomDays = 12;       // a freezing night this close before a late-frost crop's season takes it
   static constexpr float kTillSeconds = 3.0f;   // one plot with a tier-0 hoe
   static constexpr float kReapSeconds = 2.5f;
   static constexpr float kCompostFertility = 25;  // what one compost adds to a plot's fertility
@@ -567,6 +579,8 @@ class SurvivalWorld {
   void reapPlot(std::uint64_t key, std::map<ItemIndex, int>& got, bool& over, std::string& levelUp);
   // How many plots beside this one a sickle in the pack would take with it (their keys appended to `keys`).
   int sickleNeighbours(const Plot& p, std::vector<std::uint64_t>* keys) const;
+  // Why a grown perennial has no fruit on it today ("bears in autumn", "needs a freezing night before it bears again").
+  std::string perennialNote(const Plot& p) const;
   double time_ = 0;
   std::uint64_t rolls_ = 0;                              // harvest counter, for drop rolls
   std::unique_ptr<life::Ecosystem> life_;

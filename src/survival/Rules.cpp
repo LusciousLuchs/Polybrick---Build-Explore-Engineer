@@ -550,6 +550,20 @@ bool Rules::loadCrops(const std::string& path, std::string& errors) {
     }
     d.sowNote = v.str("sowNote");
     d.wildNote = v.str("wildNote");
+    d.perennial = v.get("perennial").asBool(false);
+    json::Value fruit = v.get("fruit");
+    if (fruit.isArray()) {
+      static const char* const kNames[4] = {"spring", "summer", "autumn", "winter"};
+      for (json::Value n : fruit.items())
+        for (int i = 0; i < 4; ++i)
+          if (n.asString() == kNames[i]) d.fruitSeasons |= std::uint8_t(1 << i);
+    }
+    if (d.perennial && d.fruitSeasons == 0) {
+      errors += path + ": perennial crop " + d.id + " bears in no season (fruit: [\"autumn\", ...])\n";
+      ok = false;
+    }
+    d.chill = v.get("chill").asBool(false);
+    d.lateFrost = v.get("lateFrost").asBool(false);
     crops_.push_back(std::move(d));
   }
   return ok;

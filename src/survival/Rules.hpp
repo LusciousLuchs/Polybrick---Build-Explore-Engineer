@@ -195,9 +195,9 @@ struct CropYield {
   int min = 1, max = 1;
 };
 struct CropDef {
-  std::string id, name, kind;            // kind: grain, root, tuber, bulb, leaf, legume
-  ItemIndex seed = kNoItem;
-  int days = 10;                         // days from sowing to ripe with everything right
+  std::string id, name, kind;            // kind: grain, root, tuber, bulb, leaf, legume; bush, vine, tree (perennials)
+  ItemIndex seed = kNoItem;              // what sows (or plants) it
+  int days = 10;                         // days from sowing to ripe (a perennial: to grown and able to bear)
   float tempMin = 5, tempMax = 30;       // daily mean, degrees C
   float killBelow = 0;                   // a night this cold kills it (tender 0, hardy -8, very hardy -12)
   bool overwinters = false;              // never killed by cold: it lies dormant until it's warm enough
@@ -208,6 +208,12 @@ struct CropDef {
   std::string stages[4];                 // feature ids of its four growth stages (data/world/features.json)
   std::uint8_t sowSeasons = 15;          // when to sow (for the help; the temperatures decide)
   std::string sowNote, wildNote;         // "Spring; or autumn as winter wheat", "Wild wheat (grasslands)"
+  // Perennials (bushes, vines, fruit trees): the plant stays after picking and sets fruit once a season, in its fruit
+  // seasons, once it's grown; the fruit hangs for kRotDays and then drops.
+  bool perennial = false;
+  std::uint8_t fruitSeasons = 0;         // season bits (spring 1, summer 2, autumn 4, winter 8)
+  bool chill = false;                    // sets fruit only after a freezing night since it last bore (apples)
+  bool lateFrost = false;                // a freezing night just before its fruit season takes that crop (peaches)
 };
 using CropIndex = std::uint16_t;
 inline constexpr CropIndex kNoCrop = 0xFFFF;

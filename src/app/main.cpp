@@ -10,8 +10,9 @@
 //   --day N             go to day N of the world (day 1 is the first of spring; with 12-day seasons, 13 is summer)
 //   --inventory         open the survival inventory          --demo   (new world) a starter kit, a lit campfire, containers, an icebox, a drying
 //                                                                    rack, and the field-to-table stations with a bread oven at work
-//   --farm DAYS         (survival) level a field east of you, till a plot of every crop at four stages and water it
-//                       for DAYS days (16 ripens them all), then stand at its edge; needs warm weather
+//   --farm DAYS[,CROP]  (survival) level a field east of you, till a plot of every crop at four stages and water it
+//                       for DAYS days (16 ripens them all; perennials need 18), then stand at its edge, on the wheat
+//                       row or CROP's (a crop id: apple); needs warm weather
 //   --station           open the last placed workstation's window   --open STATION   the last one of these (pb:icebox)
 //   --walk, --work      hold W / the left mouse button the whole run (prints where you ended up and what you carry)
 //   --sprint            --walk, sprinting
@@ -237,7 +238,7 @@ bool launchTestBoat(pb::SurvivalGame& g, const pb::PartLibrary& lib, const pb::s
 
 // --farm DAYS: a field for pictures, east of where the player stands: a plot of every crop at every stage, the
 // ground levelled, tilled, sown in turn and watered every day for DAYS days (16 ripens them all). Needs a warm day.
-void demoFarm(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, int days) {
+void demoFarm(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, int days, const std::string& row) {
   using namespace pb::survival;
   Player& pl = w.player();
   pb::world::Terrain& t = w.terrain();
@@ -323,8 +324,12 @@ void demoFarm(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rules, 
       w.tick(0.5f, {});
     }
   }
-  // Stand at the west edge of the field, on the middle crop's row, looking along it (yaw 90 looks east).
-  pl.pos = {(x0 - 1.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (z0 + 1) * pb::world::kCellM};  // the wheat row
+  // Stand at the west edge of the field, on the wheat row (or the crop named after the days: --farm 20,apple), looking
+  // along it (yaw 90 looks east).
+  int standRow = 0;
+  for (int c = 0; c < crops; ++c)
+    if (rules.crop(CropIndex(c)).id == row) standRow = c;
+  pl.pos = {(x0 - 1.5) * pb::world::kCellM, (top + 1) * pb::kPlateM, (z0 + 1 + 4 * standRow) * pb::world::kCellM};
   pl.spawn = home;
   pl.needs = Needs{};
   pl.inv = keep;
@@ -484,6 +489,8 @@ void giveDemoKit(pb::survival::SurvivalWorld& w, const pb::survival::Rules& rule
   give("pb:wheat_sheaf", 6);
   give("pb:compost", 3);
   give("pb:bread", 2);
+  give("pb:apple_sapling", 2);
+  give("pb:strawberry_runner", 4);
   give("pb:ice", 3);
   give("pb:salt", 4);
   give("pb:jerky", 6);
@@ -508,6 +515,7 @@ int main(int argc, char** argv) {
        sprint = false;
   float cx = 0, cy = 0, cam[6] = {0, 0, 0, 0, 0, 0}, look[2] = {0, 0}, timeOfDay = -1, dayArg = -1, stand[6] = {0, 0, 0, 0, 0, 0};
   int farmDays = -1;
+  std::string farmRow = "wheat";
   float diet[4] = {0, 0, 0, 0};
   bool hasDiet = false;
   std::string handItem, openDef;
@@ -546,7 +554,11 @@ int main(int argc, char** argv) {
     else if (!std::strcmp(argv[i], "--at")) hasAt = std::sscanf(next(), "%lf,%lf", &atXZ[0], &atXZ[1]) == 2;
     else if (!std::strcmp(argv[i], "--inventory")) openInv = true;
     else if (!std::strcmp(argv[i], "--demo")) demo = true;
-    else if (!std::strcmp(argv[i], "--farm")) farmDays = std::atoi(next());
+    else if (!std::strcmp(argv[i], "--farm")) {
+      const std::string v = next();
+      farmDays = std::atoi(v.c_str());
+      if (const auto comma = v.find(','); comma != std::string::npos) farmRow = v.substr(comma + 1);
+    }
     else if (!std::strcmp(argv[i], "--boat")) boatMode = next();
     else if (!std::strcmp(argv[i], "--animals")) animals = next();
     else if (!std::strcmp(argv[i], "--slot")) slot = std::atoi(next()) - 1;
@@ -776,7 +788,7 @@ int main(int argc, char** argv) {
       pl.pos = {atXZ[0], std::max(0, int(game->world().terrain().surfaceY(gx, gz))) * pb::kPlateM, atXZ[1]};
     }
     if (dayArg >= 1) game->world().setTime((std::floor(dayArg) - 1 + game->world().timeOfDay()) * game->world().daySeconds());
-    if (farmDays >= 0) demoFarm(game->world(), rules, farmDays);
+    if (farmDays >= 0) demoFarm(game->world(), rules, farmDays, farmRow);
     if (timeOfDay >= 0) game->setTimeOfDay(timeOfDay);
     if (slot >= 0 && slot < 9) game->world().player().hotbar = slot;
     for (const std::string& id : wearItems) {

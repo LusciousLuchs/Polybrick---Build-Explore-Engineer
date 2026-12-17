@@ -556,7 +556,9 @@ void SurvivalGame::updateActions(float dt) {
         else if (!h.empty() && rules_.item(h.item).id == "pb:compost" && plot->fertility < 99.5f)
           targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": feed the earth";
         else if (!plot->dead && !plot->ripe() && plot->water <= 0 && !plot->nearWater)
-          targetHint_ = "Dry: water it with a pot of water";
+          targetHint_ = plot->perennial && plot->grown() ? "Dry: it sets no fruit until it's watered" : "Dry: water it with a pot of water";
+        else if (plot->perennial && plot->grown() && !plot->fruit && pl.inv.bestTool("hoe") >= 0)
+          targetHint_ = "A hoe grubs it up";
       }
       break;
     }
@@ -591,10 +593,10 @@ void SurvivalGame::updateActions(float dt) {
       if (plot) {
         const std::string use = actionKeys(settings_.controls, Act::UseItem);
         const survival::CropIndex ci = h.empty() ? survival::kNoCrop : rules_.cropForSeed(h.item);
-        if (ci != survival::kNoCrop && plot->bare()) targetHint_ = use + ": sow " + lowerFirst(rules_.crop(ci).name);
+        if (ci != survival::kNoCrop && plot->bare()) targetHint_ = use + (rules_.crop(ci).perennial ? ": plant " : ": sow ") + lowerFirst(rules_.crop(ci).name);
         else if (!h.empty() && rules_.item(h.item).id == "pb:pot_of_water" && !plot->nearWater) targetHint_ = use + ": water it";
         else if (!h.empty() && rules_.item(h.item).id == "pb:compost" && plot->fertility < 99.5f) targetHint_ = use + ": feed the earth";
-        else if (plot->bare()) targetHint_ = "Hold seeds and press " + use + " to sow; a pot of water wets it; compost feeds it";
+        else if (plot->bare()) targetHint_ = "Hold seeds (or a sapling) and press " + use + " to sow; a pot of water wets it; compost feeds it";
       }
       break;
     }
@@ -2903,7 +2905,15 @@ void SurvivalGame::drawHelp() {
            "the one you aim at. Wheat, barley and rye come in as sheaves: thresh them with a flail on a threshing floor for "
            "grain and straw, grind grain or maize at a quern, and bake flour with a pot of water in a bread oven. Cabbage "
            "and salt ferment to sauerkraut in a crock; salt flats in deserts and badlands give salt by hand; straw bundles "
-           "into hay for your animals. Skills (in your pack) rise by doing: digging, farming, "
+           "into hay for your animals.\n\nOrchards: wild strawberries, blueberries, grape vines and apple, peach, apricot, "
+           "orange, lemon and lime trees grow by biome; picking them in season gives fruit and, with luck, a runner, cutting "
+           "or sapling. Plant it on a tilled plot like a seed: it grows for a while (water it like any crop), then stays, "
+           "and each year in its season sets fruit on a wet, warm day; pick it with Work and the plant bears again next "
+           "year. Strawberries bear in spring, blueberries, peaches and apricots in summer, grapes and apples in autumn, "
+           "oranges in winter, lemons in winter and spring, limes most of the year (in the tropics, any season). Apples need "
+           "a freezing night between crops; a freezing night in the fortnight before summer takes the peach and apricot "
+           "blossom; citrus dies in a frost. A grown tree doesn't die of thirst but sets no fruit while it's dry. A hoe grubs "
+           "up a tree or bush that isn't in fruit. Skills (in your pack) rise by doing: digging, farming, "
            "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "

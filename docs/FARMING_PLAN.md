@@ -219,28 +219,35 @@ These already exist:
   - Each crop has 4 growth stages, modelled in Blender (`art/farming/build_crops.py`) and drawn merged per chunk like
     nature.
 
-## 5. Perennials: bushes, vines and fruit trees
+## 5. Perennials: bushes, vines and fruit trees (built, 0.20.0)
 
-- **Planting.**
-  - Bushes are planted from runners or seedlings.
-  - Trees are planted from saplings, dug up with a shovel from wild trees or bought from farmers.
-  - A tree takes 18 days (one and a half seasons) to bear, then fruits once a year over about 6 days.
-- **Climate matters:**
-  - Apples need a cold winter to fruit, so they won't fruit in the jungle.
+- **Planting (built).**
+  - Bushes are planted from runners or seedlings, vines from cuttings, trees from saplings: picking a wild plant in
+    season gives its fruit and, with luck, one. They go on a tilled plot like seeds (`perennial: true` in
+    `crops.json`).
+  - A tree takes 18 days (one and a half seasons) to grow, strawberries 10, blueberries 14; watered like any crop
+    until then, and a young plant dies of thirst. Then it stays: each of its fruit seasons it sets fruit on the first
+    wet day that's warm enough (once a season, so lemons bear twice a year and limes in every season), and the fruit
+    hangs for kRotDays before it drops. Picking takes the fruit and leaves the plant. A grown plant doesn't die of
+    thirst; it just sets no fruit while it's dry. A hoe grubs up a plant that isn't in fruit.
+  - Later: saplings bought from farmers; grafting; pruning for yield.
+- **Climate matters (built):**
+  - Apples need a freezing night between crops, so they won't fruit in the jungle.
   - Citrus dies in frost, so it only grows where it never freezes.
-  - Peaches and apricots blossom early, so a late spring frost can take a year's crop.
+  - Peaches and apricots blossom early, so a freezing night in the twelve days before summer takes that year's crop.
+  - In the tropics every season counts as a fruit season.
 
 | Plant | Fruits | Climate | Wild in |
 |---|---|---|---|
-| Strawberries | Late spring | Temperate | Grasslands, temperate forest edges |
-| Blueberries | Mid to late summer | Cool, acid soil | Taiga, temperate forest |
-| Grape vine | Late summer to autumn | Warm temperate, dry summers | Coastal grasslands; villagers. Needed for wine; not in the spec's list, added for it |
-| Apple | Autumn | Needs a cold winter | Temperate forest |
-| Peach | Midsummer | Mild winter, some cold | Villagers |
-| Apricot | Early summer | Dry, mild; blossoms early | Mountains |
-| Orange | Winter | Frost-free | Tropical coast, jungle edge |
-| Lemon | Winter to spring | Frost-free | Tropical coast; villagers |
-| Lime | Most of the year | Frost-free, hot | Jungle, tropical coast |
+| Strawberries | Spring | Temperate (5–30 C), hardy | Grasslands, temperate forest |
+| Blueberries | Summer | Cool (2–28 C), very hardy | Taiga, temperate forest, tundra |
+| Grape vine | Autumn | Warm (8–36 C), dry summers, hardy | Grasslands, warm coasts, savannah. Needed for wine |
+| Apple | Autumn | 2–30 C, very hardy; needs a freezing night between crops | Temperate forest, grasslands |
+| Peach | Summer | 5–34 C, hardy; a late frost takes the blossom | Grasslands, savannah |
+| Apricot | Summer | 4–34 C, dry, hardy; a late frost takes the blossom | Mountains, badlands |
+| Orange | Winter | 10–38 C, frost-free | Tropical coast, jungle edge |
+| Lemon | Winter and spring | 10–38 C, frost-free | Tropical coast |
+| Lime | All year | 14–40 C, frost-free, hot | Jungle, tropical coast |
 
 ## 6. Animals: birds and livestock
 
@@ -475,7 +482,8 @@ something sooner.
 | 0.18.2 Area digging (built) | Shovels, picks and axes on ice break a patch up to 5 × 5 studs across the face you dig, outlined before you dig; sneak for one stud |
 | 0.19 Farming (built) | Skills (all five); the hoe, plots, seeds from wild plants; the eleven crops in four stages; watering, fertility, frost, overwintering grains; crops that go over and rot |
 | 0.19.1 From field to table (built) | Compost heaps and compost on plots; sickles that reap a 3 × 3 of grain plots; sheaves, the threshing floor and flail; quern, flour and cornmeal; the bread oven and four breads; crock and sauerkraut; salt flats; straw to hay for the animals (thatch waits for building parts) |
-| 0.20 Orchards and brewing | Strawberries, blueberries, grapes, six fruit trees; crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
+| 0.20 Orchards (built) | Strawberries, blueberries, grapes and six fruit trees as perennial crops: planted from runners, cuttings and saplings off the wild plants; grown in 10–18 days, then fruit in season year after year; apples need a cold night between crops, a late frost takes the peach and apricot blossom, citrus dies in a frost; grubbing up with a hoe |
+| 0.20.1 Brewing | Crocks and barrels; wine, cider, ale, kvass; ageing; tipsy |
 | 0.21 Birds | Flying and swimming; the eight birds; eggs from nests; seagulls stealing, geese and swans guarding |
 | 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
 | 0.23 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |

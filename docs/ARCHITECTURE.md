@@ -34,6 +34,7 @@ their release order.
 | Area digging: a shovel, a pick or an axe on ice breaks a patch up to 5 × 5 studs across the aimed face; sneak for one stud | Built (`SurvivalWorld::digCells`, section 13) |
 | Farming: hoes turn 2 × 2 plots; seeds from eleven wild plants; wheat, barley, rye, maize, carrots, potatoes, onions, cabbages, beans, soybeans and peanuts in four stages; water, fertility, frost, overwintering grains; crops that go over and rot | Built (`survival/Farming`, `data/survival/crops.json`, `art/nature/crops.py`, section 13) |
 | Skills: Mining, Farming, Husbandry, Crafting and Survival rise by doing, to level 10, and quicken or enrich what they cover; a Skills panel in the pack | Built (`survival/Farming`, section 13) |
+| Orchards: strawberries, blueberries, grapes and six fruit trees as perennial crops that grow, then bear in season year after year; chill, late frost and frost-tender citrus; picking leaves the plant; grubbing up | Built (`survival/Farming`, `data/survival/crops.json`, section 13) |
 | From field to table: sickles reap a 3 × 3 of grain plots; sheaves threshed with a flail on a threshing floor; a quern for flour and cornmeal; a bread oven for four breads; a crock for sauerkraut; compost heaps and compost that feeds a plot; hay; salt flats | Built (`survival/Farming`, `data/survival/{items,processes,stations}.json`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
 | Wildlife: 13 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects | Built (`pb_life`, `art/creatures`, section 11) |
@@ -849,6 +850,28 @@ needs copper for basalt, and a shovel digs at 0.4 × hardness / speed, a pick at
 - **Client.** The hoe outlines the plot it would turn (green) and the target line says why not; the aimed plot or crop
   shows its state ("Wheat, ripe, dry 1 day, poor earth"); Use with seeds in hand sows, with a pot of water waters;
   the hoe has a held pose; the F1 help has a Farming paragraph.
+
+**Orchards (built, 0.20.0; `CropDef::perennial`, `Plot::fruit`, `SurvivalWorld::updatePlots/perennialNote`).**
+- **Perennials.** A crop with `perennial: true` (strawberries, blueberries, grapes, apple, peach, apricot, orange,
+  lemon, lime) is planted from its `seed` item (a runner, cutting or sapling, dropped now and then by the wild
+  plant) and grows to `growth` 1 like an annual, in `days`. Then it stays. Its `Plot` carries `perennial`, `fruit`,
+  `fruitedDay`, `chilled` and `blightDay` (saved when perennial). Each day in `updatePlots`, a grown perennial without
+  fruit sets fruit when the season is in the crop's `fruit` seasons (any season in a tropical biome), it last set
+  fruit at least a season ago, the plot is wet and the day's mean is in the crop's range; `chill` crops also need a
+  freezing night since their last crop (`chilled`, set by any night below 0 C), `lateFrost` crops none in the
+  kBlossomDays before their season (`blightDay`, which blocks fruit set until that season has passed). Fruit hangs
+  for kRotDays (half yield after kOverripeDays), then drops. `Plot::ripe()` is "in fruit" for a perennial, so the
+  client's reap path picks it: `reapPlot` takes the yields (a smaller `fertilityTake`) and clears `fruit`, leaving
+  the plant. A grown perennial doesn't die of drought (drought only stops fruit set); a young one does. `canTill` on
+  a live perennial that isn't in fruit grubs it up (twice the tilling time); in fruit it says "Pick the fruit first".
+  `cropStage` for a perennial: planted (< 0.35), young, grown, in fruit; the stage features carry the plant's
+  `foliage` so `cropFeature` gives deciduous trees their bare winter look through `world::leafStage`.
+- **Models.** `art/nature/crops.py` builds each perennial's four stages (a shared `crop_sapling` for trees): dwarf
+  trees from a lathe trunk and limbs (`_wood`), a `canopy` crown and fruit balls over its surface (`_fruit`); the
+  blueberry a shrub of stems; the grape vine a stake, a wound trunk and a cross-arm with a hedge of leaves and
+  bunches; strawberries rosettes with runners and berries. Wild `wild_strawberry`, `wild_blueberry`,
+  `wild_grapevine`, `apple_tree`, `peach_tree`, `apricot_tree`, `orange_tree`, `lemon_tree` and `lime_tree` reuse
+  the stage-3 models, their fruit group shown only in season.
 
 **From field to table (built, 0.19.1; `SurvivalWorld::reap/sickleNeighbours/fertilize`, `data/survival/processes.json`).**
 - **Sheaves.** Wheat, barley and rye yield sheaves (2–3) and a little loose grain to sow (1–2); maize stays cobs. A

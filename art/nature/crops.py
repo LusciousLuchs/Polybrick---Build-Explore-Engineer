@@ -7,8 +7,9 @@ over it, so a field of plots reads as rows. Every group is free-form (leaves, st
 detail: the near one in full, the middle one with fewer, broader pieces, and the far one just two crossed sheets in
 the group's colour, so a distant field is still a carpet of the right colour and height.
 
-Stage 0 is shared by every crop (sprouts), stage 1 by crops of a kind (grain, maize, leafy, bush), stages 2 and 3
-are each crop's own. Produce that shows (cobs, roots, bulbs, heads, pods, flowers) is a second group so the game can
+Stage 0 is shared by every crop (sprouts; a sapling for the fruit trees), stage 1 by annual crops of a kind (grain,
+maize, leafy, bush), stages 2 and 3 are each crop's own. Perennials (strawberries, blueberries, a grape vine on a stake,
+dwarf fruit trees) have four stages of their own: planted, young, grown and in fruit, their wood and fruit as groups. Produce that shows (cobs, roots, bulbs, heads, pods, flowers) is a second group so the game can
 colour it on its own.
 """
 import math
@@ -407,6 +408,263 @@ def models(ns):
                 g.lathe(at, prof, 5, smooth=False)
         return g
 
+    # ------------------------------------------------------------ perennials: berries, a vine, fruit trees (0.20)
+    canopy, clumps_m, fib_sphere, SIMPLE = ns["canopy"], ns["clumps_m"], ns["fib_sphere"], ns["SIMPLE"]
+
+    def merge(g, e, at, rot=None):
+        """Appends e's pieces to g, moved to `at` (and turned by rot)."""
+        base = len(g.v)
+        g.v.extend(((at + (rot @ q if rot is not None else q)), sh) for (q, sh) in e.v)
+        g.f.extend((tuple(i + base for i in idx), sm) for idx, sm in e.f)
+
+    def rod(g, base, d, length, r0, r1, segs=5, shade=(0.5, 0.72)):
+        """A tapering stick from base along d: a trunk, a limb, a cane, a stake. Returns its far end."""
+        d = d.normalized()
+        e = Geo()
+        e.lathe(Vector((0, 0, 0)), [(length, r1, shade[1]), (length * 0.5, (r0 + r1) * 0.5, (shade[0] + shade[1]) * 0.5),
+                                    (0.0, r0, shade[0])], segs, smooth=True)
+        merge(g, e, base, UP.rotation_difference(d).to_matrix())
+        return base + d * length
+
+    def ball(g, at, r, segs, stretch=1.0, shade=(0.55, 1.0)):
+        """A fruit: a lathe sphere, stretched along its axis for lemons."""
+        prof = [(r * stretch, 0.0, shade[1]), (r * 0.5 * stretch, r * 0.87, shade[1] * 0.92),
+                (-r * 0.5 * stretch, r * 0.87, shade[0] + 0.12), (-r * stretch, 0.0, shade[0])]
+        g.lathe(at, prof, segs, smooth=True)
+
+    def crown_clumps(crown, top, k):
+        """Crown ellipsoids given in metres above the trunk top -> canopy's cells, scaled by k."""
+        return [((x * k) / CELL - 0.5, (top + y * k) / PLATE - 0.5, (z * k) / CELL - 0.5,
+                 rx * k / CELL, ry * k / PLATE, rz * k / CELL) for (x, y, z, rx, ry, rz) in crown]
+
+    def crown_m(crown, top, k):
+        return [(Vector((x * k, top + y * k, z * k)), Vector((rx * k, ry * k, rz * k))) for (x, y, z, rx, ry, rz) in crown]
+
+    # Dwarf orchard trees, about 2.3 m grown: trunk height and radius, crown clumps (x, y, z, rx, ry, rz in metres,
+    # y above the trunk top), leaf length and width, leaf density, fruit (radius, stretch, count per clump).
+    TREES = {
+        "apple": dict(trunk=1.0, r=0.06, leaf=(0.2, 0.11), density=30, fruit=(0.036, 1.0, 9),
+                      crown=[(0, 0.5, 0, 0.62, 0.5, 0.62), (0.3, 0.3, -0.25, 0.4, 0.35, 0.4), (-0.3, 0.35, 0.25, 0.4, 0.35, 0.4)]),
+        "peach": dict(trunk=0.9, r=0.055, leaf=(0.24, 0.07), density=32, fruit=(0.036, 1.0, 7),
+                      crown=[(0.3, 0.45, 0, 0.45, 0.4, 0.45), (-0.3, 0.5, 0.15, 0.45, 0.4, 0.45), (0, 0.6, -0.3, 0.4, 0.4, 0.4)]),
+        "apricot": dict(trunk=0.9, r=0.055, leaf=(0.18, 0.13), density=32, fruit=(0.03, 1.0, 9),
+                        crown=[(0, 0.5, 0, 0.55, 0.45, 0.55), (0.3, 0.35, 0.3, 0.35, 0.3, 0.35)]),
+        "orange": dict(trunk=0.7, r=0.06, leaf=(0.18, 0.1), density=40, fruit=(0.038, 1.0, 8),
+                       crown=[(0, 0.6, 0, 0.6, 0.6, 0.6), (0.25, 0.3, 0.25, 0.4, 0.4, 0.4), (-0.25, 0.35, -0.2, 0.4, 0.4, 0.4)]),
+        "lemon": dict(trunk=0.7, r=0.055, leaf=(0.19, 0.1), density=38, fruit=(0.03, 1.35, 8),
+                      crown=[(0, 0.55, 0, 0.55, 0.55, 0.55), (0.3, 0.3, -0.2, 0.38, 0.38, 0.38)]),
+        "lime": dict(trunk=0.6, r=0.05, leaf=(0.16, 0.09), density=42, fruit=(0.026, 1.0, 9),
+                     crown=[(0, 0.55, 0, 0.55, 0.5, 0.55), (-0.25, 0.3, 0.25, 0.36, 0.36, 0.36)]),
+    }
+
+    def young(stage):
+        return 0.5 if stage == 1 else 1.0
+
+    def tree_wood(kind, stage):
+        P = TREES[kind]
+        k = young(stage)
+
+        def build(detail):
+            rng = random.Random(zlib.crc32(f"{kind}/wood/{stage}".encode()) % 10000 + detail)
+            g = Geo()
+            th, r = P["trunk"] * k, P["r"] * (0.6 if stage == 1 else 1.0)
+            segs = 7 if detail == 0 else 5 if detail == 1 else 4
+            top = rod(g, Vector((0, 0, 0)), UP + Vector((rng.uniform(-0.04, 0.04), 0, rng.uniform(-0.04, 0.04))), th, r, r * 0.7, segs)
+            if detail == 2:
+                return g
+            # A limb into each crown clump, and a few more poking out of the leaves.
+            for (x, y, z, rx, ry, rz) in P["crown"]:
+                d = Vector((x * k, (y + ry * 0.25) * k, z * k))
+                if d.length < 0.05:
+                    d = Vector((rng.uniform(-0.15, 0.15), 0.4 * k, rng.uniform(-0.15, 0.15)))
+                rod(g, top - UP * (0.1 * k), d, d.length, r * 0.55, r * 0.2, 5 if detail == 0 else 4, (0.52, 0.7))
+            if detail == 0:
+                for _ in range(3):
+                    a = rng.uniform(0, 2 * math.pi)
+                    d = Vector((math.cos(a), rng.uniform(0.6, 1.2), math.sin(a)))
+                    rod(g, top - UP * rng.uniform(0.05, 0.25) * k, d, rng.uniform(0.3, 0.5) * k, r * 0.35, r * 0.1, 4, (0.5, 0.68))
+            return g
+        return build
+
+    def tree_leaves(kind, stage):
+        P = TREES[kind]
+        k = young(stage)
+        L, W = P["leaf"]
+
+        def build(detail):
+            clumps = crown_clumps(P["crown"], P["trunk"] * k, k)
+            return canopy(clumps, zlib.crc32(f"{kind}/leaves".encode()) % 1000 + stage, detail, density=P["density"],
+                          core=(0.3, 0.46), core_scale=0.8, skip_below=-0.6, length=L * (0.85 if stage == 1 else 1.0),
+                          width=W * (0.85 if stage == 1 else 1.0), spread=0.9, bend=0.5, lift=0.3)
+        return build
+
+    def tree_fruit(kind):
+        P = TREES[kind]
+        fr, stretch, per = P["fruit"]
+
+        def build(detail):
+            rng = random.Random(zlib.crc32(f"{kind}/fruit".encode()) % 10000 + detail)
+            g = Geo()
+            if detail == 2:
+                return g
+            for c, r in crown_m(P["crown"], P["trunk"], 1.0):
+                for u in fib_sphere(per if detail == 0 else max(3, per // 2), rng):
+                    u = (u + Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3)))).normalized()
+                    if u.y > 0.7 or u.y < -0.9:
+                        continue
+                    at = c + Vector((u.x * r.x, u.y * r.y, u.z * r.z)) * 0.98
+                    ball(g, at, fr * rng.uniform(0.9, 1.1) * (1.0 if detail == 0 else 1.3), 6 if detail == 0 else 4, stretch, (0.6, 1.0))
+            return g
+        return build
+
+    def sapling(detail):
+        """Stage 0 of every tree: a whip with a few leaves."""
+        rng = random.Random(777 + detail)
+        g = Geo()
+        if detail == 2:
+            return cross(g, 0.35, 0.25, (0.5, 0.9))
+        d = (UP + Vector((0.08, 0, 0.05))).normalized()
+        top = rod(g, Vector((0, 0, 0)), d, 0.4, 0.012, 0.006, 4, (0.45, 0.62))
+        spray(g, top, UP, Vector((1, 0, 0)), rng, n=5 if detail == 0 else 3, length=0.1, width=0.05, spread=1.2, bend=0.3,
+              lift=0.5, shade=(0.6, 1.0), profile=SMALL, crease=detail == 0)
+        spray(g, d * 0.24, Vector((1, 0, 0.2)).normalized(), UP, rng, n=3 if detail == 0 else 2, length=0.08, width=0.045,
+              spread=1.0, bend=0.3, lift=0.4, shade=(0.55, 0.95), profile=SMALL, crease=detail == 0)
+        return g
+
+    # Blueberries: a woody shrub of several stems.
+    BLUEBERRY = dict(crown=[(0, 0.08, 0, 0.3, 0.26, 0.3), (0.12, -0.02, 0.1, 0.2, 0.18, 0.2)], stems=6, h=0.62)
+
+    def blueberry_wood(stage):
+        k = young(stage)
+
+        def build(detail):
+            rng = random.Random(3100 + stage * 10 + detail)
+            g = Geo()
+            n = BLUEBERRY["stems"] if detail == 0 else 4 if detail == 1 else 2
+            for i in range(n):
+                a = 2 * math.pi * i / n + rng.uniform(-0.3, 0.3)
+                base = Vector((math.cos(a) * 0.05, 0, math.sin(a) * 0.05))
+                d = Vector((math.cos(a) * rng.uniform(0.25, 0.45), 1, math.sin(a) * rng.uniform(0.25, 0.45)))
+                rod(g, base, d, BLUEBERRY["h"] * k * rng.uniform(0.8, 1.0), 0.012 * (0.7 if stage == 1 else 1.0), 0.004, 4, (0.45, 0.65))
+            return g
+        return build
+
+    def blueberry_leaves(stage):
+        k = young(stage)
+
+        def build(detail):
+            return canopy(crown_clumps(BLUEBERRY["crown"], BLUEBERRY["h"] * k, k), 31 + stage, detail, density=110,
+                          core=(0.3, 0.45), core_scale=0.75, skip_below=-0.5, length=0.085, width=0.045, spread=1.0, bend=0.4,
+                          lift=0.3, profile=SMALL)
+        return build
+
+    def blueberry_fruit(detail):
+        rng = random.Random(3133 + detail)
+        g = Geo()
+        if detail == 2:
+            return g
+        for c, r in crown_m(BLUEBERRY["crown"], BLUEBERRY["h"], 1.0):
+            for u in fib_sphere(26 if detail == 0 else 10, rng):
+                if u.y < -0.6:
+                    continue
+                at = c + Vector((u.x * r.x, u.y * r.y, u.z * r.z)) * 1.02
+                for _ in range(3 if detail == 0 else 1):
+                    ball(g, at + Vector((rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02), rng.uniform(-0.02, 0.02))),
+                         0.011 * (1.0 if detail == 0 else 1.6), 5 if detail == 0 else 4, 1.0, (0.55, 0.95))
+        return g
+
+    # Grapes: a vine trained along a cross-arm on a stake.
+    STAKE_H, CORDON_H = 1.35, 1.0
+
+    def grape_wood(stage):
+        def build(detail):
+            rng = random.Random(3200 + stage * 10 + detail)
+            g = Geo()
+            rod(g, Vector((0, 0, 0)), UP, STAKE_H, 0.022, 0.018, 4, (0.5, 0.66))                 # the stake
+            if detail == 2 and stage == 1:
+                return g
+            if stage == 1:
+                # A rooted cutting beside the stake, a short cane up it.
+                rod(g, Vector((0.05, 0, 0.02)), UP + Vector((-0.1, 0, -0.05)), 0.35, 0.012, 0.007, 4, (0.4, 0.6))
+                return g
+            # The trunk winds up the stake to the cross-arm; cordons run along x.
+            at = Vector((0.05, 0, 0.03))
+            for i in range(4):
+                a = i * 1.7
+                nxt = Vector((0.045 * math.cos(a), (i + 1) * CORDON_H / 4, 0.045 * math.sin(a)))
+                rod(g, at, nxt - at, (nxt - at).length, 0.02 - i * 0.002, 0.016 - i * 0.002, 5 if detail == 0 else 4, (0.42, 0.6))
+                at = nxt
+            rod(g, Vector((-0.27, CORDON_H, 0)), Vector((1, 0, 0)), 0.54, 0.014, 0.014, 4, (0.45, 0.62))  # the cross-arm
+            if detail < 2:
+                for x in (-0.22, -0.08, 0.08, 0.22):
+                    rod(g, Vector((x, CORDON_H, 0)), UP + Vector((rng.uniform(-0.2, 0.2), 0, rng.uniform(-0.25, 0.25))),
+                        rng.uniform(0.2, 0.32), 0.007, 0.003, 4, (0.45, 0.62))  # this year's shoots
+            return g
+        return build
+
+    def grape_leaves(stage):
+        def build(detail):
+            rng = random.Random(3250 + stage * 10 + detail)
+            g = Geo()
+            if stage == 1:
+                if detail == 2:
+                    return cross(g, 0.45, 0.2, (0.5, 0.9))
+                for h in (0.2, 0.3, 0.36):
+                    spray(g, Vector((0.02, h, 0.0)), Vector((1, 0.2, 0.3)).normalized(), UP, rng, n=2 if detail == 0 else 1,
+                          length=0.09, width=0.085, spread=1.0, bend=0.2, lift=0.3, shade=(0.55, 1.0), profile=BROAD, crease=detail == 0)
+                return g
+            # A hedge of leaves along the cross-arm, drooping outward.
+            return canopy([(-0.5, (CORDON_H + 0.12) / PLATE - 0.5, -0.5, 0.33 / CELL, 0.2 / PLATE, 0.16 / CELL)], 32 + stage, detail,
+                          density=120, core=(0.3, 0.45), core_scale=0.7, skip_below=-0.95, length=0.13, width=0.12, spread=1.0,
+                          bend=0.45, lift=0.15, profile=BROAD)
+        return build
+
+    def grape_fruit(detail):
+        rng = random.Random(3283 + detail)
+        g = Geo()
+        if detail == 2:
+            return g
+        for x in (-0.24, -0.13, -0.02, 0.09, 0.2) if detail == 0 else (-0.2, 0, 0.2):
+            at = Vector((x + rng.uniform(-0.02, 0.02), CORDON_H - 0.07, rng.uniform(-0.09, 0.09)))
+            r = Vector((0.03, 0.055, 0.03)) * rng.uniform(0.9, 1.15)
+            g.ellipsoid(at, r, 4 if detail == 0 else 3, 7 if detail == 0 else 5, lambda y: 0.55 + 0.4 * (y * 0.5 + 0.5), rng,
+                        0.22 if detail == 0 else 0.1, smooth=True)
+        return g
+
+    # Strawberries: low rosettes, runners, fruit at the edges.
+    def strawberry(stage):
+        def build(detail):
+            rng = random.Random(3300 + stage * 10 + detail)
+            g = Geo()
+            size = (0.07, 0.11, 0.12)[stage - 1]
+            if detail == 2:
+                return cross(g, size * 1.3, 0.5, (0.5, 0.95))
+            for p in spots("5" if stage == 1 else "6", rng, 0.03):
+                rosette(g, p, (7, 4)[detail], size, size * 0.55, BROAD, rng, detail, lift=0.9, bend=-0.5, fold=0.35)
+                if stage >= 2 and detail == 0:
+                    # Runners: thin strands along the ground to a small daughter plant.
+                    a = rng.uniform(0, 2 * math.pi)
+                    out = Vector((math.cos(a), 0, math.sin(a)))
+                    leaf(g, p + UP * 0.01, out, UP, 0.14, 0.006, (1.0, 1.0), 0.0, 0.0, (0.5, 0.7), False)
+                    rosette(g, p + out * 0.14, 3, size * 0.5, size * 0.3, SMALL, rng, detail, lift=0.9, bend=-0.4)
+            return g
+        return build
+
+    def strawberry_fruit(detail):
+        rng = random.Random(3333 + detail)
+        g = Geo()
+        if detail == 2:
+            return g
+        for p in spots("6", rng, 0.03):
+            for _ in range(3 if detail == 0 else 1):
+                a = rng.uniform(0, 2 * math.pi)
+                at = p + Vector((math.cos(a) * 0.07, 0.02, math.sin(a) * 0.07))
+                ball(g, at, 0.014 * (1.0 if detail == 0 else 1.5), 5 if detail == 0 else 4, 1.25, (0.6, 1.0))
+        return g
+
+    def three(build, h, wood, fruit, hw):
+        return lambda: [("", cells_for(h), free(build)), ("wood", cells_for(hw), free(wood)), ("fruit", cells_for(h), free(fruit))]
+
     # ------------------------------------------------------------ the models
     def one(build, h):
         return lambda: [("", cells_for(h), free(build))]
@@ -434,7 +692,21 @@ def models(ns):
         "crop_soybeans_3": two(soybeans(3), 0.5, "pods", pods(2133, 4, 0.045, 0.011, 0.6, 0.12, 0.38), 0.4),
         "crop_peanuts_2": one(peanuts(2), 0.3),
         "crop_peanuts_3": two(peanuts(3), 0.3, "flowers", peanut_flowers, 0.15),
+        # Perennials (0.20)
+        "crop_sapling": one(sapling, 0.45),
+        "crop_strawberry_1": one(strawberry(1), 0.12), "crop_strawberry_2": one(strawberry(2), 0.16),
+        "crop_strawberry_3": two(strawberry(3), 0.18, "fruit", strawberry_fruit, 0.06),
+        "crop_blueberry_1": two(blueberry_leaves(1), 0.45, "wood", blueberry_wood(1), 0.35),
+        "crop_blueberry_2": two(blueberry_leaves(2), 0.85, "wood", blueberry_wood(2), 0.65),
+        "crop_blueberry_3": three(blueberry_leaves(3), 0.85, blueberry_wood(3), blueberry_fruit, 0.65),
+        "crop_grape_1": two(grape_leaves(1), 0.5, "wood", grape_wood(1), 1.35),
+        "crop_grape_2": two(grape_leaves(2), 1.4, "wood", grape_wood(2), 1.35),
+        "crop_grape_3": three(grape_leaves(3), 1.4, grape_wood(3), grape_fruit, 1.35),
     }
+    for kind in TREES:
+        out[f"crop_{kind}_1"] = two(tree_leaves(kind, 1), 1.0, "wood", tree_wood(kind, 1), 0.6)
+        out[f"crop_{kind}_2"] = two(tree_leaves(kind, 2), 2.3, "wood", tree_wood(kind, 2), 1.2)
+        out[f"crop_{kind}_3"] = three(tree_leaves(kind, 3), 2.3, tree_wood(kind, 3), tree_fruit(kind), 1.2)
     return out
 
 
@@ -452,4 +724,14 @@ PREVIEW = {
     "crop_beans_2": "#5c9a42", "crop_beans_3": "#5a9640", "pods": "#7cb454",
     "crop_soybeans_2": "#629644", "crop_soybeans_3": "#609242",
     "crop_peanuts_2": "#6aa248", "crop_peanuts_3": "#68a046",
+    "crop_sapling": "#6aa848", "fruit": "#c83c3c",
+    "crop_strawberry_1": "#60a046", "crop_strawberry_2": "#5e9c44", "crop_strawberry_3": "#5c9a42",
+    "crop_blueberry_1": "#548854", "crop_blueberry_2": "#528652", "crop_blueberry_3": "#508450",
+    "crop_grape_1": "#5c9642", "crop_grape_2": "#5a9440", "crop_grape_3": "#58923e",
+    "crop_apple_1": "#5c9c48", "crop_apple_2": "#5a9a46", "crop_apple_3": "#589844",
+    "crop_peach_1": "#62a04e", "crop_peach_2": "#609e4c", "crop_peach_3": "#5e9c4a",
+    "crop_apricot_1": "#649e4c", "crop_apricot_2": "#629c4a", "crop_apricot_3": "#609a48",
+    "crop_orange_1": "#3c783c", "crop_orange_2": "#3a763a", "crop_orange_3": "#387438",
+    "crop_lemon_1": "#468040", "crop_lemon_2": "#447e3e", "crop_lemon_3": "#427c3c",
+    "crop_lime_1": "#427e3a", "crop_lime_2": "#407c38", "crop_lime_3": "#3e7a36",
 }

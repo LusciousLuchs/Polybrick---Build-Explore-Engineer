@@ -2999,6 +2999,210 @@ static void testAreaDig() {
   CHECK(w.dig({cx + 4, top - 1, cz}, Dir::PosX).ok && t.cell(cx + 4, top, cz + 2) == Mat::Air && t.cell(cx + 3, top, cz) == Mat::Dirt);
 }
 
+// Orchards (0.20): perennials grow to grown, then set fruit in season, year after year; picking leaves the plant.
+static void testOrchards() {
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  Player& pl = w.player();
+  world::Terrain& t = w.terrain();
+  using world::Mat;
+  for (ItemStack& s : pl.inv.slots) s = {};
+  // The data: nine perennials, each with a planter that is an item, fruit seasons, and the fruit as its first yield.
+  int perennials = 0;
+  for (const CropDef& c : g_rules.crops()) {
+    if (!c.perennial) continue;
+    ++perennials;
+    CHECK(c.fruitSeasons != 0 && c.seed != kNoItem && !c.yields.empty() && g_rules.item(c.yields.front().item).food.hunger > 0);
+    CHECK(g_features.find(c.stages[0]) >= 0 && g_features.find(c.stages[3]) >= 0);
+  }
+  CHECK(perennials == 9);
+  const CropIndex grape = g_rules.findCrop("grapes"), apple = g_rules.findCrop("apple"), peach = g_rules.findCrop("peach");
+  CHECK(grape != kNoCrop && apple != kNoCrop && peach != kNoCrop);
+  CHECK(g_rules.crop(apple).chill && !g_rules.crop(grape).chill && g_rules.crop(peach).lateFrost);
+  // Wild fruit trees drop their fruit in season and a sapling.
+  const int appleTree = g_features.find("apple_tree");
+  CHECK(appleTree >= 0);
+  if (appleTree >= 0) {
+    const world::FeatureDef& d = g_features.def(appleTree);
+    bool fruit = false, sapling = false;
+    for (const auto& dr : d.drops) {
+      if (dr.item == "pb:apples") fruit = dr.seasons != 0 && dr.seasons != world::kAllSeasons;
+      if (dr.item == "pb:apple_sapling") sapling = true;
+    }
+    CHECK(fruit && sapling && d.tool == "hand" && d.regrowDays > 0);
+  }
+
+  // A level patch of dirt, raised clear of the ground, at the start of summer.
+  const std::int64_t px = std::int64_t(std::floor(pl.pos.x / world::kCellM)), pz = std::int64_t(std::floor(pl.pos.z / world::kCellM));
+  const std::int64_t cx = px + 7, cz = pz, top = std::int64_t(std::floor(pl.pos.y / kPlateM)) + 12;
+  for (std::int64_t x = cx - 7; x <= cx + 7; ++x)
+    for (std::int64_t z = cz - 7; z <= cz + 7; ++z)
+      for (std::int64_t y = top - 4; y <= top + 3; ++y)
+        t.setCell(x, y, z, std::abs(x - cx) <= 6 && std::abs(z - cz) <= 6 && y <= top && y >= top - 3 ? Mat::Dirt : Mat::Air);
+  w.setTime(w.daySeconds() * (info.seasonDays * 1.0 + 0.4));
+  CHECK(w.calendar().season == Season::Summer && w.calendar().dayOfSeason == 1);
+  const std::int64_t x0 = floorDiv(cx, 2) * 2 - 2, z0 = floorDiv(cz, 2) * 2 - 2;
+  const CellPos vineCell{x0, top, z0}, berryCell{x0 + 2, top, z0}, thirstyCell{x0 + 4, top, z0}, peachCell{x0, top, z0 + 2};
+  pl.pos = {(x0 + 3) * world::kCellM, (top + 1) * kPlateM, (z0 + 2) * world::kCellM};  // in reach of all four
+  const ItemIndex cutting = item("pb:grape_cutting"), sapling = item("pb:peach_sapling"), pot = item("pb:pot_of_water"),
+                  grapes = item("pb:grapes");
+  pl.inv.add(item("pb:wooden_hoe"), 1);
+  for (const CellPos& c : {vineCell, berryCell, thirstyCell, peachCell}) CHECK(w.till(c).ok);
+  // Planting: like sowing, with its own words.
+  pl.inv.add(cutting, 3);
+  Result r = w.canSow(vineCell, slotOf(w, cutting));
+  CHECK(r.ok && r.message == "Plant a grape vine");
+  r = w.sow(vineCell, slotOf(w, cutting));
+  CHECK(r.ok && r.message.find("Planted a grape vine: 18 days to grow, then it bears in autumn") == 0);
+  CHECK(w.sow(berryCell, slotOf(w, cutting)).ok);   // a second vine, to lose its fruit
+  CHECK(w.sow(thirstyCell, slotOf(w, cutting)).ok);  // a third, never watered
+  pl.inv.add(sapling, 1);
+  r = w.sow(peachCell, slotOf(w, sapling));
+  CHECK(r.ok && r.message.find("Planted a peach tree: 18 days to grow, then it bears in summer") == 0);
+  const Plot* vine = w.plotAt(vineCell);
+  const Plot* berries = w.plotAt(berryCell);
+  const Plot* thirsty = w.plotAt(thirstyCell);
+  const Plot* peachTree = w.plotAt(peachCell);
+  CHECK(vine && berries && thirsty && peachTree);
+  if (!vine || !berries || !thirsty || !peachTree) return;
+  CHECK(vine->perennial && !vine->fruit && vine->chilled && vine->fruitedDay < 0 && !vine->ripe() && !vine->grown());
+  CHECK(w.cropStage(*vine) == 0 && w.plotText(*vine).find("Grape vine, young, day 1 of 18") == 0);
+  const std::uint64_t vineId = SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(vineCell.x, vineCell.z));
+  r = w.canHarvest(vineId);
+  CHECK(!r.ok && r.message.find("before it can bear") != std::string::npos);
+  // A plot's crop feature wears the perennial's stage models.
+  {
+    world::Feature f;
+    CHECK(w.findFeature(vineId, f) && f.def == g_features.find("crop_grape_0") && f.leaves == world::LeafStage::Green);
+  }
+
+  // Water three of them every day: the vines and the tree are grown after 18 warm days; the unwatered vine is dead.
+  const DVec3 mid{(x0 + 1) * world::kCellM, (top + 1) * kPlateM, (z0 + 1) * world::kCellM};
+  int days = 0;
+  auto waterAll = [&] {
+    for (const CellPos& c : {vineCell, berryCell, peachCell}) {
+      pl.inv.add(pot, 1);
+      w.water(c, slotOf(w, pot));
+    }
+    for (ItemStack& s : pl.inv.slots)
+      if (!s.empty() && (s.item == item("pb:fired_pot") || s.item == pot)) s = {};
+  };
+  auto nextDay = [&] {
+    runFor(w, float(w.daySeconds()) + 1);
+    pl.needs = Needs{};
+    ++days;
+  };
+  for (; days < 30 && !vine->grown(); ) {
+    waterAll();
+    nextDay();
+  }
+  std::printf("  orchard: grape vine grown after %d days (%s); %s\n", days, w.plotText(*vine).c_str(), w.plotText(*berries).c_str());
+  CHECK(vine->grown() && days >= 18 && days <= 24);
+  CHECK(berries->grown() && w.cropStage(*berries) >= 2);
+  CHECK(thirsty->dead && w.plotText(*thirsty).find("Grape vine, dead") == 0);  // a young plant dies of thirst
+  CHECK(peachTree->grown() && !peachTree->fruit && w.cropStage(*peachTree) == 2);
+  CHECK(w.plotText(*peachTree).find("Peach tree, grown, bears in summer") == 0);
+  r = w.canHarvest(SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(peachCell.x, peachCell.z)));
+  CHECK(!r.ok && r.message == "Peach tree: bears in summer");
+  // Autumn now: the vine sets fruit on the first wet, warm day.
+  CHECK(w.calendar().season == Season::Autumn);
+  for (int i = 0; i < 4 && !vine->fruit; ++i) {
+    waterAll();
+    nextDay();
+  }
+  CHECK(vine->fruit && vine->ripe() && w.cropStage(*vine) == 3 && vine->fruitedDay >= 0);
+  CHECK(w.plotText(*vine).find("Grape vine, in fruit") == 0);
+  {
+    world::Feature f;
+    CHECK(w.findFeature(vineId, f) && f.def == g_features.find("crop_grape_3"));
+  }
+  // In fruit: picked by hand (no blade helps), the plant stays; a hoe won't grub it up while the fruit hangs.
+  r = w.canTill(vineCell);
+  CHECK(!r.ok && r.message == "Pick the fruit first");
+  float secs = 0;
+  r = w.canHarvest(vineId, &secs);
+  CHECK(r.ok && r.message.find("Pick the grapes (") == 0 && secs >= 2);
+  const float xp = w.skillXp(Skill::Farming);
+  r = w.harvest(vineId);
+  CHECK(r.ok && r.message.find("Grapes") != std::string::npos);
+  const int got = pl.inv.count(grapes);
+  CHECK(got >= 4 && got <= 8 + 3);
+  CHECK(!vine->bare() && vine->grown() && !vine->fruit && vine->perennial && w.cropStage(*vine) == 2);
+  CHECK(w.skillXp(Skill::Farming) >= xp + 5);
+  CHECK(w.plotText(*vine).find("Grape vine, grown, picked this season") == 0);
+  // It won't bear again this season; a dry grown vine doesn't die, it just sets no fruit.
+  for (int i = 0; i < 5; ++i) nextDay();
+  CHECK(!vine->dead && !vine->fruit && vine->dryDays == SurvivalWorld::kDryDaysToDie && vine->water <= 0);
+  CHECK(w.plotText(*vine).find(", dry,") != std::string::npos && w.plotText(*vine).find("of 3 days") == std::string::npos);
+
+  // Saved and loaded, a perennial keeps its state.
+  {
+    const std::string dir = "build/test_orchard";
+    std::filesystem::remove_all(dir);
+    std::string errors;
+    CHECK(w.save(dir, errors));
+    WorldInfo info2;
+    double t2 = 0;
+    CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+    SurvivalWorld w2(g_rules, g_features, info2, &g_species);
+    CHECK(w2.load(dir, errors));
+    if (!errors.empty()) std::printf("orchard load: %s\n", errors.c_str());
+    const Plot* v2 = w2.plotAt(vineCell);
+    CHECK(v2 && v2->perennial && v2->crop == grape && v2->grown() && !v2->fruit && v2->fruitedDay == vine->fruitedDay &&
+          v2->chilled == vine->chilled && v2->blightDay == vine->blightDay);
+    const Plot* b2 = w2.plotAt(peachCell);
+    CHECK(b2 && b2->perennial && b2->crop == peach && b2->grown() && !b2->fruit);
+  }
+
+  // The chill and the late frost, set as a winter would: an apple needs a freezing night between crops, a peach's blossom
+  // is lost to a frost just before summer.
+  {
+    Plot& mp = const_cast<Plot&>(*peachTree);
+    const int today = int(std::floor(w.time() / w.daySeconds()));
+    mp.blightDay = today;
+    CHECK(w.plotText(*peachTree).find("Peach tree, grown, a late frost took the blossom") == 0);
+    r = w.canHarvest(SurvivalWorld::cropFeatureId(SurvivalWorld::plotKey(peachCell.x, peachCell.z)));
+    CHECK(!r.ok && r.message == "Peach tree: a late frost took the blossom");
+    mp.blightDay = -1;
+    CHECK(w.plotText(*peachTree).find("Peach tree, grown, bears in summer") == 0);
+    // An apple tree, grown and unchilled, in autumn: it waits for the cold.
+    const CellPos appleCell{x0 + 2, top, z0 + 2};
+    pl.inv.add(item("pb:apple_sapling"), 1);
+    if (w.till(appleCell).ok && w.sow(appleCell, slotOf(w, item("pb:apple_sapling"))).ok) {
+      Plot& ap = const_cast<Plot&>(*w.plotAt(appleCell));
+      ap.growth = 1;
+      ap.chilled = false;
+      CHECK(w.plotText(ap).find("Apple tree, grown, needs a freezing night before it bears again") == 0);
+      ap.chilled = true;
+      CHECK(w.plotText(ap).find("Apple tree, grown, ") == 0 && w.plotText(ap).find("freezing") == std::string::npos);
+    } else {
+      std::printf("  orchard: could not plant the apple (%s)\n", w.canSow(appleCell, slotOf(w, item("pb:apple_sapling"))).message.c_str());
+    }
+  }
+
+  // Grubbing up: a hoe clears a perennial that isn't in fruit, in twice the time of tilling.
+  r = w.canTill(vineCell, &secs);
+  CHECK(r.ok && r.message.find("Grub up the grape vine (") == 0 && secs > 4);
+  r = w.till(vineCell);
+  CHECK(r.ok && r.message.find("Grubbed up the grape vine") == 0);
+  CHECK(w.plotAt(vineCell) && w.plotAt(vineCell)->bare() && !w.plotAt(vineCell)->perennial);
+  // Unpicked fruit drops after kRotDays: the second vine, left alone, loses its grapes (if it set them this autumn).
+  {
+    Plot& bp = const_cast<Plot&>(*berries);
+    if (!bp.fruit) {
+      bp.fruit = true;
+      bp.ripeDays = 0;
+      bp.fruitedDay = int(std::floor(w.time() / w.daySeconds()));
+    }
+    CHECK(berries->ripe());
+    for (int i = 0; i <= SurvivalWorld::kRotDays + 1; ++i) nextDay();
+    CHECK(!berries->fruit && !berries->dead && berries->grown() && berries->ripeDays == 0);
+  }
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -3030,6 +3234,7 @@ int main() {
   testAreaDig();
   testFarming();
   testFieldToTable();
+  testOrchards();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

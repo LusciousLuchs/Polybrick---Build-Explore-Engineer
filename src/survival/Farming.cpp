@@ -48,6 +48,30 @@ float fertilityOf(Mat m) {
 
 constexpr std::uint64_t kCropIdMark = 0x4000000040000000ull;
 
+// "an apple tree", "a grape vine", "strawberries".
+std::string withArticle(const std::string& lower) {
+  if (lower.empty()) return lower;
+  if (lower.back() == 's') return lower;
+  const char c = lower.front();
+  return (c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u' ? "an " : "a ") + lower;
+}
+
+// "in autumn", "in winter and spring", "all year".
+std::string seasonList(std::uint8_t mask) {
+  if ((mask & 15) == 15) return "all year";
+  static const char* const kNames[4] = {"spring", "summer", "autumn", "winter"};
+  std::vector<std::string> names;
+  for (int i = 0; i < 4; ++i)
+    if (mask & (1 << i)) names.push_back(kNames[i]);
+  if (names.empty()) return "never";
+  std::string s = "in ";
+  for (std::size_t i = 0; i < names.size(); ++i) {
+    if (i > 0) s += i + 1 == names.size() ? " and " : ", ";
+    s += names[i];
+  }
+  return s;
+}
+
 }  // namespace
 
 // ---- Skills -----------------------------------------------------------------------------------------------------------
@@ -124,6 +148,10 @@ const Plot* SurvivalWorld::plotAt(CellPos c) const {
 }
 
 int SurvivalWorld::cropStage(const Plot& p) const {
+  if (p.perennial) {
+    if (p.growth >= 1) return p.fruit ? 3 : 2;  // grown; in fruit
+    return p.growth >= 0.35f ? 1 : 0;           // planted; young
+  }
   if (p.growth >= 1) return 3;
   if (p.growth >= 0.6f) return 2;
   if (p.growth >= 0.25f) return 1;
@@ -144,6 +172,11 @@ void SurvivalWorld::cropFeature(const Plot& p, Feature& f) const {
   f.biome = col.biome;
   f.temperature = col.temperature;
   f.leaves = p.dead ? world::LeafStage::Bare : world::LeafStage::Green;
+  if (p.perennial && !p.dead) {
+    // A bush or tree keeps its own seasons: bare in winter unless it's evergreen.
+    const Calendar cal = calendar();
+    f.leaves = world::leafStage(features_.def(f.def).foliage, col.biome, world::dailyMeanTemperature(col, cal.dayFraction), int(cal.season));
+  }
   f.inSeason = world::kAllSeasons;
 }
 
@@ -185,12 +218,15 @@ std::string SurvivalWorld::plotText(const Plot& p) const {
     const CropDef& c = rules_.crop(p.crop);
     s = c.name;
     if (p.dead) s += ", dead";
-    else if (p.ripe()) s += p.ripeDays > kOverripeDays ? ", gone over" : ", ripe";
-    else s += ", day " + std::to_string(std::min(c.days, int(std::floor(p.growth * c.days)) + 1)) + " of " + std::to_string(c.days);
+    else if (p.perennial && p.grown()) {
+      if (p.fruit) s += p.ripeDays > kOverripeDays ? ", fruit going over" : ", in fruit";
+      else s += ", grown, " + perennialNote(p);
+    } else if (p.ripe()) s += p.ripeDays > kOverripeDays ? ", gone over" : ", ripe";
+    else s += std::string(p.perennial ? ", young" : "") + ", day " + std::to_string(std::min(c.days, int(std::floor(p.growth * c.days)) + 1)) + " of " + std::to_string(c.days);
   }
   if (p.nearWater) s += ", by water";
   else if (p.water > 0) s += ", watered";
-  else s += p.bare() ? ", dry" : (", dry " + std::to_string(p.dryDays) + " of " + std::to_string(kDryDaysToDie) + " days");
+  else s += p.bare() || (p.perennial && p.grown()) ? ", dry" : (", dry " + std::to_string(p.dryDays) + " of " + std::to_string(kDryDaysToDie) + " days");
   s += p.fertility >= 60 ? ", fertile" : p.fertility >= 30 ? ", middling earth" : ", poor earth";
   return s;
 }
@@ -206,10 +242,15 @@ Result SurvivalWorld::canTill(CellPos c, float* seconds) const {
   if (!inReach({(c.x + 0.5) * kCellM, (c.y + 1) * kPlateM, (c.z + 0.5) * kCellM})) return Result::no("Too far away");
   const std::uint64_t key = plotKey(c.x, c.z);
   const CellPos corner{floorDiv(c.x, kPlotSpan) * kPlotSpan, c.y, floorDiv(c.z, kPlotSpan) * kPlotSpan};
+  std::string grub;  // a live perennial to grub up
   if (auto it = plots_.find(key); it != plots_.end() && it->second.cell.y == c.y) {
     const Plot& p = it->second;
     if (p.bare()) return Result::no("Already tilled");
-    if (!p.dead) return Result::no("Harvest the " + lowerName(rules_.crop(p.crop).name) + " first");
+    if (!p.dead) {
+      if (!p.perennial) return Result::no("Harvest the " + lowerName(rules_.crop(p.crop).name) + " first");
+      if (p.fruit) return Result::no("Pick the fruit first");
+      grub = lowerName(rules_.crop(p.crop).name);
+    }
   }
   if (c.y < 0) return Result::no("Too wet to till");
   // Every cell of the plot: the top of its column, level with the aimed one, of earth or grass.
@@ -239,9 +280,11 @@ Result SurvivalWorld::canTill(CellPos c, float* seconds) const {
       if (blockedBy(b, {corner.x + dx, c.y, corner.z + dz}, &why)) return Result::no(why);
   const ToolInfo& t = rules_.item(player_.inv.slots[std::size_t(slot)].item).tool;
   float s = kTillSeconds / t.speed;
+  if (!grub.empty()) s *= 2;
   if (player_.needs.stamina < 5) s *= 1.5f;
   s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
+  if (!grub.empty()) return Result::yes("Grub up the " + grub + " (" + fmtSecs(s) + ")");
   return Result::yes("Till a plot (" + fmtSecs(s) + ")");
 }
 
@@ -255,13 +298,16 @@ Result SurvivalWorld::till(CellPos c) {
   const CellPos corner{floorDiv(c.x, kPlotSpan) * kPlotSpan, c.y, floorDiv(c.z, kPlotSpan) * kPlotSpan};
   Plot p;
   bool cleared = false;
+  std::string grubbed;
   if (auto it = plots_.find(key); it != plots_.end()) {
-    p = it->second;  // a dead crop: cleared, the earth as it was
+    p = it->second;  // a dead crop (or a perennial grubbed up): cleared, the earth as it was
     cleared = !p.bare();
+    if (cleared && !p.dead) grubbed = lowerName(rules_.crop(p.crop).name);
     p.crop = kNoCrop;
     p.growth = 0;
     p.ripeDays = p.dryDays = 0;
     p.dead = false;
+    p.perennial = p.fruit = false;
   } else {
     p.cell = corner;
     float fert = 0;
@@ -286,7 +332,7 @@ Result SurvivalWorld::till(CellPos c) {
   habitat_.forgetChunk(world::chunkKey(floorDiv(corner.x, world::kChunkCells), floorDiv(corner.z, world::kChunkCells)));
   player_.needs.stamina = std::max(0.0f, player_.needs.stamina - 4.0f);
   const std::string up = gainSkill(Skill::Farming, 3);
-  r.message += cleared ? "Cleared the plot" : (p.nearWater ? "Tilled a plot by the water" : "Tilled a plot");
+  r.message += !grubbed.empty() ? "Grubbed up the " + grubbed : cleared ? "Cleared the plot" : (p.nearWater ? "Tilled a plot by the water" : "Tilled a plot");
   if (!up.empty()) r.message += ". " + up;
   return r;
 }
@@ -309,8 +355,9 @@ Result SurvivalWorld::canSow(CellPos c, int slot) const {
   }
   const DVec3 mid{(p->cell.x + 1) * kCellM, (p->cell.y + 1) * kPlateM, (p->cell.z + 1) * kCellM};
   const float mean = dailyMeanAt(mid, int(std::floor(time_ / daySeconds())));
-  if (mean < crop.tempMin) return Result::no("Too cold to sow " + lowerName(crop.name) + " (" + std::to_string(int(crop.tempMin)) + " C or more by day)");
-  if (mean > crop.tempMax) return Result::no("Too hot to sow " + lowerName(crop.name));
+  if (mean < crop.tempMin) return Result::no("Too cold to " + std::string(crop.perennial ? "plant " : "sow ") + lowerName(crop.name) + " (" + std::to_string(int(crop.tempMin)) + " C or more by day)");
+  if (mean > crop.tempMax) return Result::no("Too hot to " + std::string(crop.perennial ? "plant " : "sow ") + lowerName(crop.name));
+  if (crop.perennial) return Result::yes("Plant " + withArticle(lowerName(crop.name)));
   return Result::yes("Sow " + lowerName(crop.name));
 }
 
@@ -320,14 +367,21 @@ Result SurvivalWorld::sow(CellPos c, int slot) {
   ItemStack& s = player_.inv.slots[std::size_t(slot)];
   const CropIndex ci = rules_.cropForSeed(s.item);
   Plot& p = plots_[plotKey(c.x, c.z)];
+  const CropDef& crop = rules_.crop(ci);
   p.crop = ci;
   p.growth = 0;
   p.ripeDays = p.dryDays = 0;
   p.dead = false;
+  p.perennial = crop.perennial;
+  p.fruit = false;
+  p.fruitedDay = p.blightDay = -1;
+  p.chilled = true;  // a sapling from the nursery has had its winter
   if (--s.count <= 0) s = {};
   habitat_.forgetChunk(world::chunkKey(floorDiv(p.cell.x, world::kChunkCells), floorDiv(p.cell.z, world::kChunkCells)));
-  const CropDef& crop = rules_.crop(ci);
-  r.message = "Sowed " + lowerName(crop.name) + ": " + std::to_string(crop.days) + " days to ripen";
+  if (crop.perennial)
+    r.message = "Planted " + withArticle(lowerName(crop.name)) + ": " + std::to_string(crop.days) + " days to grow, then it bears " + seasonList(crop.fruitSeasons);
+  else
+    r.message = "Sowed " + lowerName(crop.name) + ": " + std::to_string(crop.days) + " days to ripen";
   if (p.water <= 0) r.message += ". The earth is dry: water it";
   const std::string up = gainSkill(Skill::Farming, 1);
   if (!up.empty()) r.message += ". " + up;
@@ -423,19 +477,26 @@ Result SurvivalWorld::canReap(std::uint64_t id, float* seconds) const {
   const CropDef& crop = rules_.crop(p->crop);
   const DVec3 mid{(p->cell.x + 1) * kCellM, (p->cell.y + 1) * kPlateM, (p->cell.z + 1) * kCellM};
   if (!inReach(mid)) return Result::no("Too far away");
+  if (!p->dead && p->perennial && p->grown() && !p->fruit) return Result::no(crop.name + ": " + perennialNote(*p));
   if (!p->dead && !p->ripe()) {
     const int left = std::max(1, int(std::ceil((1.0f - p->growth) * float(crop.days))));
-    return Result::no(crop.name + ": " + std::to_string(left) + (left == 1 ? " day" : " days") + " to go");
+    return Result::no(crop.name + ": " + std::to_string(left) + (left == 1 ? " day" : " days") + " to go" + (p->perennial ? " before it can bear" : ""));
   }
   float s = kReapSeconds;
-  if (const int sickle = player_.inv.bestTool("sickle"); sickle >= 0)
+  if (p->perennial || p->dead) {
+    // Picking fruit, or clearing: no blade helps.
+  } else if (const int sickle = player_.inv.bestTool("sickle"); sickle >= 0) {
     s /= rules_.item(player_.inv.slots[std::size_t(sickle)].item).tool.speed * 1.6f;
-  else if (const int knife = player_.inv.bestTool("knife"); knife >= 0)
+  } else if (const int knife = player_.inv.bestTool("knife"); knife >= 0) {
     s /= rules_.item(player_.inv.slots[std::size_t(knife)].item).tool.speed * 1.25f;
+  }
   if (player_.needs.stamina < 5) s *= 1.5f;
   s /= dietState(player_.needs).work;
   if (seconds) *seconds = s;
-  std::string what = p->dead ? "Clear the dead " + lowerName(crop.name) : "Reap the " + lowerName(crop.name);
+  std::string what;
+  if (p->dead) what = "Clear the dead " + lowerName(crop.name);
+  else if (p->perennial) what = "Pick the " + (crop.yields.empty() ? std::string("fruit") : lowerName(rules_.item(crop.yields.front().item).name));
+  else what = "Reap the " + lowerName(crop.name);
   if (const int more = sickleNeighbours(*p, nullptr); more > 0) what += " and " + std::to_string(more) + " more";
   return Result::yes(what + " (" + fmtSecs(s) + ")");
 }
@@ -472,12 +533,37 @@ void SurvivalWorld::reapPlot(std::uint64_t key, std::map<ItemIndex, int>& got, b
     p.fertility = std::clamp(p.fertility - float(crop.fertilityTake) * (1.0f - kFarmingYield * f) + float(crop.fertilityGive), 0.0f, 100.0f);
     const std::string up = gainSkill(Skill::Farming, 5);
     if (!up.empty()) levelUp = up;
+    if (crop.perennial) {
+      // Picked: the plant stays, to bear again next season.
+      p.fruit = false;
+      p.ripeDays = 0;
+      habitat_.forgetChunk(world::chunkKey(floorDiv(p.cell.x, world::kChunkCells), floorDiv(p.cell.z, world::kChunkCells)));
+      return;
+    }
   }
   p.crop = kNoCrop;
   p.growth = 0;
   p.ripeDays = p.dryDays = 0;
   p.dead = false;
+  p.perennial = p.fruit = false;
   habitat_.forgetChunk(world::chunkKey(floorDiv(p.cell.x, world::kChunkCells), floorDiv(p.cell.z, world::kChunkCells)));
+}
+
+std::string SurvivalWorld::perennialNote(const Plot& p) const {
+  if (p.bare() || !p.perennial) return {};
+  const CropDef& crop = rules_.crop(p.crop);
+  if (p.dead) return "dead";
+  if (p.fruit) return "in fruit";
+  if (p.growth < 1) return "young";
+  const int today = int(std::floor(time_ / daySeconds()));
+  const Calendar cal = calendarAt((today + 0.5) * daySeconds(), daySeconds(), info_.seasonDays);
+  const bool tropic = world::tropical(terrain_.column(p.cell.x, p.cell.z).biome);
+  if (p.blightDay >= 0 && today < p.blightDay + kBlossomDays + cal.seasonDays) return "a late frost took the blossom";
+  if (crop.chill && !p.chilled) return "needs a freezing night before it bears again";
+  if (!tropic && !(crop.fruitSeasons & std::uint8_t(1 << int(cal.season)))) return "bears " + seasonList(crop.fruitSeasons);
+  if (p.fruitedDay >= 0 && today - p.fruitedDay < cal.seasonDays) return "picked this season";
+  if (p.water <= 0 && !p.nearWater) return "dry: water it and it sets fruit";
+  return "setting fruit";
 }
 
 Result SurvivalWorld::reap(std::uint64_t id) {
@@ -523,6 +609,7 @@ void SurvivalWorld::updatePlots() {
     if (p.day >= today) continue;
     const DVec3 mid{(p.cell.x + 1) * kCellM, (p.cell.y + 1) * kPlateM, (p.cell.z + 1) * kCellM};
     const bool wasWet = p.water > 0;
+    const bool tropic = p.perennial && world::tropical(terrain_.column(p.cell.x, p.cell.z).biome);
     for (; p.day < today; ++p.day) {
       const int d = p.day;  // the day that has just ended
       if (p.nearWater) {
@@ -537,26 +624,63 @@ void SurvivalWorld::updatePlots() {
       }
       if (p.dead) continue;
       const CropDef& crop = rules_.crop(p.crop);
+      const float low = dailyLowAt(mid, d);
       // Frost.
-      if (!crop.overwinters && dailyLowAt(mid, d) < crop.killBelow) {
+      if (!crop.overwinters && low < crop.killBelow) {
         p.dead = true;
         continue;
       }
-      // Drought.
+      if (crop.perennial && low < 0) {
+        p.chilled = true;  // the cold apples need between crops
+        // A freezing night in the days before an early-blossoming tree's season takes that crop.
+        if (crop.lateFrost && p.growth >= 1) {
+          const Calendar now = calendarAt((d + 0.5) * daySeconds(), daySeconds(), info_.seasonDays);
+          const Calendar soon = calendarAt((d + kBlossomDays + 0.5) * daySeconds(), daySeconds(), info_.seasonDays);
+          if (!(crop.fruitSeasons & std::uint8_t(1 << int(now.season))) && (crop.fruitSeasons & std::uint8_t(1 << int(soon.season))))
+            p.blightDay = d;
+        }
+      }
+      // Drought: kills a crop, or a perennial still growing; a grown one just sets no fruit while it's dry.
       if (p.water <= 0 && !p.nearWater) {
         if (++p.dryDays >= kDryDaysToDie) {
-          p.dead = true;
-          continue;
+          p.dryDays = kDryDaysToDie;
+          if (!(crop.perennial && p.growth >= 1)) {
+            p.dead = true;
+            continue;
+          }
         }
       } else {
         p.dryDays = 0;
       }
+      const float mean = dailyMeanAt(mid, d);
       if (p.growth >= 1) {
-        if (++p.ripeDays > kRotDays) p.dead = true;
+        if (!crop.perennial) {
+          if (++p.ripeDays > kRotDays) p.dead = true;
+          continue;
+        }
+        if (p.fruit) {
+          if (++p.ripeDays > kRotDays) {  // unpicked: the fruit drops
+            p.fruit = false;
+            p.ripeDays = 0;
+          }
+          continue;
+        }
+        // Fruit set: in one of its seasons (any, in the tropics), once a season, on a wet day that's warm enough; apples
+        // only after a freezing night since the last crop, peaches not after a late frost.
+        const Calendar cal = calendarAt((d + 0.5) * daySeconds(), daySeconds(), info_.seasonDays);
+        const bool inSeason = tropic || (crop.fruitSeasons & std::uint8_t(1 << int(cal.season)));
+        const bool rested = p.fruitedDay < 0 || d - p.fruitedDay >= cal.seasonDays;
+        const bool blighted = p.blightDay >= 0 && d < p.blightDay + kBlossomDays + cal.seasonDays;
+        const bool wet = p.water > 0 || p.nearWater;
+        if (inSeason && rested && !blighted && wet && mean >= crop.tempMin && mean <= crop.tempMax && (!crop.chill || p.chilled)) {
+          p.fruit = true;
+          p.ripeDays = 0;
+          p.fruitedDay = d;
+          p.chilled = false;
+        }
         continue;
       }
       // A day's growth: wet, and the day's mean in the crop's range.
-      const float mean = dailyMeanAt(mid, d);
       if (p.water > 0 && mean >= crop.tempMin && mean <= crop.tempMax) {
         float step = (1.0f / float(std::max(1, crop.days))) * (1.0f + kFarmingGrowth * skillFraction(Skill::Farming));
         if (p.fertility < 30) step *= 0.5f;
