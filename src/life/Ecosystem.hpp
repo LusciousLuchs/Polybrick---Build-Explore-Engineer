@@ -106,6 +106,13 @@ struct Creature {
   int eggs = 0;                    // tame: eggs laid and not yet collected
   double laid = -1;                // tame: when it last laid (world seconds; -1 never)
   long long crowed = -1;           // the morning (Clock::night) it last crowed
+  // Livestock
+  bool female = false;             // rolled at birth; a herd's leader is male (female with the matriarch trait)
+  float grow = 1;                  // young: 0 newborn .. 1 grown (then it's an adult)
+  float adultScale = 1;            // the size it grows to
+  double milked = -1;              // tame: when it was last milked (world seconds; -1 never)
+  double shornAt = -1;             // tame: when it was last shorn (-1 never)
+  bool shorn = false;              // its wool is off (the model's "wool" isn't drawn)
 
   bool alive() const { return mode != Mode::Dead; }
 };
@@ -257,6 +264,19 @@ class Ecosystem {
   int takeEggs(std::uint32_t id);
   // Seagulls that snatched the food from the player's hand since the last call (the caller takes the item away).
   std::vector<std::uint32_t> takeThefts();
+  // ---- Livestock ----
+  // A tame adult female of a milking species gives milk once per `milk.days`: how many of `milk.item`
+  // (0 if she can't be milked now, or it isn't a tame adult female with milk). Marks her milked at `clock.time`.
+  int milk(std::uint32_t id, const Clock& clock);
+  // A tame animal of a wool species gives its fleece once per `wool.days`: how many of `wool.item` (0 if shorn
+  // already, or not a tame wool animal). Marks it shorn at `clock.time`.
+  int shear(std::uint32_t id, const Clock& clock);
+  // Whether a tame wool animal has its fleece back (false while shorn).
+  static bool canShear(const Creature& c, const SpeciesDef& d) { return !d.wool.item.empty() && c.tame && !c.shorn && !c.young; }
+  static bool canMilk(const Creature& c, const SpeciesDef& d, const Clock& clock) {
+    return !d.milk.item.empty() && c.tame && c.female && !c.young &&
+           (c.milked < 0 || clock.time - c.milked >= double(d.milk.days) * clock.daySeconds);
+  }
   // The point at the middle of an animal's body.
   DVec3 center(const Creature& c) const;
 
@@ -327,6 +347,7 @@ class Ecosystem {
   std::vector<Notice> notices_;
   std::vector<std::uint32_t> thefts_;
   float spawnCheck_ = 0;
+  double lastTime_ = -1;  // the clock at the last update (-1 before the first)
 };
 
 }  // namespace pb::life

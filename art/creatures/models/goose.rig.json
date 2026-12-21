@@ -30,7 +30,8 @@
       154,
       144,
       128
-     ]
+     ],
+     "group": "grey"
     },
     {
      "mesh": "art/creatures/models/goose_body_white.obj",
@@ -38,7 +39,8 @@
       232,
       228,
       216
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -58,7 +60,8 @@
       154,
       144,
       128
-     ]
+     ],
+     "group": "grey"
     }
    ]
   },
@@ -78,7 +81,8 @@
       154,
       144,
       128
-     ]
+     ],
+     "group": "grey"
     },
     {
      "mesh": "art/creatures/models/goose_head_eyes.obj",
@@ -86,7 +90,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/goose_head_beak.obj",
@@ -94,7 +99,8 @@
       224,
       128,
       42
-     ]
+     ],
+     "group": "beak"
     }
    ]
   },
@@ -114,7 +120,8 @@
       232,
       228,
       216
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -134,7 +141,8 @@
       122,
       112,
       96
-     ]
+     ],
+     "group": "wing"
     }
    ],
    "side": -1
@@ -155,7 +163,8 @@
       122,
       112,
       96
-     ]
+     ],
+     "group": "wing"
     }
    ],
    "side": 1
@@ -176,7 +185,8 @@
       224,
       128,
       42
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -199,7 +209,8 @@
       224,
       128,
       42
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -214,7 +225,8 @@
     154,
     144,
     128
-   ]
+   ],
+   "group": "grey"
   },
   {
    "mesh": "art/creatures/models_far/goose_white.obj",
@@ -222,7 +234,8 @@
     232,
     228,
     216
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/goose_eyes.obj",
@@ -230,7 +243,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/goose_beak.obj",
@@ -238,7 +252,8 @@
     224,
     128,
     42
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/goose_wing.obj",
@@ -246,7 +261,8 @@
     122,
     112,
     96
-   ]
+   ],
+   "group": "wing"
   },
   {
    "mesh": "art/creatures/models_far/goose_legs.obj",
@@ -254,7 +270,8 @@
     224,
     128,
     42
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

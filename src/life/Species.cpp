@@ -28,7 +28,8 @@ const char* const kStyles[] = {"bite", "swipe", "kick", "gore", "sting", "peck",
 const char* const kTraits[] = {"herd",  "pack",  "sentinel", "freeze", "zigzag", "pounce", "charge",
                                "rear",  "trumpet", "stalk",  "burrow", "ambush", "venom",  "browse_tall",
                                "kick",  "root",  "forage_bushes", "curious", "roar", "guard_young", "hibernate",
-                               "swim",  "perch", "steal", "hiss", "crow", "fan", "migrate", "honk", "dabble", "guard_nest"};
+                               "swim",  "perch", "steal", "hiss", "crow", "fan", "migrate", "honk", "dabble", "guard_nest",
+                               "matriarch"};
 
 void rgb(const json::Value& v, std::uint8_t out[3]) {
   if (!v.isArray() || v.size() != 3) return;
@@ -236,6 +237,20 @@ bool SpeciesLibrary::load(const std::string& path, std::string& errors) {
     }
     d.lays = v.str("lays");
     if (!d.lays.empty() && !d.tameable()) bad(d, "lays an egg but can't be tamed");
+    d.growDays = float(v.number("growDays", 6));
+    auto yield = [&](const char* key, SpeciesDef::Yield& y) {
+      const json::Value j = v.get(key);
+      if (!j.isObject()) return;
+      y.item = j.str("item");
+      y.count = int(std::max<std::int64_t>(1, j.integer("count", 1)));
+      y.days = float(j.number("days", 1));
+      if (y.item.empty()) bad(d, std::string(key) + " needs an item");
+      if (y.days <= 0) bad(d, std::string(key) + " needs days above 0");
+      if (!d.tameable()) bad(d, std::string("gives ") + key + " but can't be tamed");
+    };
+    yield("milk", d.milk);
+    yield("wool", d.wool);
+    if (d.growDays <= 0) bad(d, "growDays must be above 0");
     if (d.fly < 0 || d.cruise <= 0) bad(d, "bad flying speed or height");
     if (d.health <= 0) bad(d, "health must be above 0");
     if (d.run < d.walk) bad(d, "runs slower than it walks");

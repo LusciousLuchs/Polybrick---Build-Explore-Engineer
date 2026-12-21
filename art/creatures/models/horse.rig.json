@@ -30,7 +30,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     }
    ]
   },
@@ -50,7 +51,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_neck_dark.obj",
@@ -58,7 +60,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -78,7 +81,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_head_white.obj",
@@ -86,7 +90,8 @@
       239,
       233,
       224
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/horse_head_dark.obj",
@@ -94,7 +99,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/horse_head_eyes.obj",
@@ -102,7 +108,8 @@
       12,
       10,
       10
-     ]
+     ],
+     "group": "eyes"
     }
    ]
   },
@@ -122,7 +129,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -142,7 +150,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     }
    ],
    "phase": 0.0,
@@ -166,7 +175,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_shin_fl_dark.obj",
@@ -174,7 +184,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -196,7 +207,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     }
    ],
    "phase": 0.5,
@@ -220,7 +232,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_shin_fr_dark.obj",
@@ -228,7 +241,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -250,7 +264,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     }
    ],
    "phase": 0.5,
@@ -274,7 +289,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_shin_bl_dark.obj",
@@ -282,7 +298,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -304,7 +321,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     }
    ],
    "phase": 0.0,
@@ -328,7 +346,8 @@
       138,
       85,
       50
-     ]
+     ],
+     "group": "coat"
     },
     {
      "mesh": "art/creatures/models/horse_shin_br_dark.obj",
@@ -336,7 +355,8 @@
       35,
       26,
       22
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -350,7 +370,8 @@
     138,
     85,
     50
-   ]
+   ],
+   "group": "coat"
   },
   {
    "mesh": "art/creatures/models_far/horse_dark.obj",
@@ -358,7 +379,8 @@
     35,
     26,
     22
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/horse_white.obj",
@@ -366,7 +388,8 @@
     239,
     233,
     224
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/horse_eyes.obj",
@@ -374,7 +397,8 @@
     12,
     10,
     10
-   ]
+   ],
+   "group": "eyes"
   }
  ]
 }

@@ -121,7 +121,7 @@ int countOf(const Ecosystem& e, SpeciesIndex s) {
 double dist(const Creature& c, Observer o) { return std::hypot(c.pos.x - o.pos.x, c.pos.z - o.pos.z); }
 
 void testLibrary() {
-  CHECK(g_lib.size() == 21);
+  CHECK(g_lib.size() == 26);
   const SpeciesDef& rabbit = g_lib.def(sp("pb:rabbit"));
   CHECK(rabbit.has(kFreeze) && rabbit.has(kZigzag) && !rabbit.has(kHerd));
   CHECK(rabbit.temperament == Temperament::Skittish);
@@ -1014,7 +1014,7 @@ void testBirds() {
     Clock dawn = noon();
     dawn.timeOfDay = 0.27f;
     Run r;
-    r.go(e, f, at(10, 0), dawn, 6);
+    r.go(e, f, at(14, 0), dawn, 6);  // out of the hen's flight distance, or her alarm sends him into the air first
     int crows = 0;
     for (const Notice& n : r.notices) crows += n.text.find("crows") != std::string::npos;
     CHECK(crows == 1);
@@ -1074,6 +1074,100 @@ void testBirds() {
   }
 }
 
+void testLivestock() {
+  const SpeciesDef& cow = g_lib.def(sp("pb:cow"));
+  CHECK(cow.tameable() && cow.milk.item == "pb:milk" && cow.milk.count == 4 && cow.wool.item.empty());
+  CHECK(cow.attack.style == AttackStyle::Gore && cow.has(kCharge) && cow.has(kGuardYoung) && cow.growDays > 0);
+  const SpeciesDef& sheep = g_lib.def(sp("pb:sheep"));
+  CHECK(sheep.wool.item == "pb:wool" && sheep.wool.count == 3 && sheep.wool.days == 6 && sheep.milk.item == "pb:milk");
+  const SpeciesDef& llama = g_lib.def(sp("pb:llama"));
+  CHECK(llama.wool.item == "pb:wool" && llama.milk.item.empty() && llama.has(kSentinel));
+  CHECK(g_lib.def(sp("pb:goat")).milk.count == 2 && g_lib.def(sp("pb:pig")).has(kRoot));
+  CHECK(g_lib.def(sp("pb:elephant")).has(kMatriarch) && !cow.has(kMatriarch));
+  CHECK(std::string(traitId(kMatriarch)) == "matriarch");
+
+  // Sexes: a herd has both; its leader is a bull, but an elephant herd follows a matriarch.
+  {
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    e.setSeed(3);
+    int females = 0, males = 0;
+    const std::uint32_t g = e.newGroup();
+    const std::uint32_t bull = e.spawn(sp("pb:cow"), {0, 0, 0}, g, true);
+    for (int i = 0; i < 40; ++i) {
+      const Creature& c = *e.find(e.spawn(sp("pb:cow"), {double(i), 0, 0}, g));
+      (c.female ? females : males)++;
+    }
+    CHECK(females >= 8 && males >= 8);
+    CHECK(!e.find(bull)->female);
+    const std::uint32_t matriarch = e.spawn(sp("pb:elephant"), {100, 0, 0}, e.newGroup(), true);
+    CHECK(e.find(matriarch)->female);
+  }
+  // A calf grows up: smaller and weaker at first, full size and health in `growDays`.
+  {
+    Field f;
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    const std::uint32_t id = e.spawn(sp("pb:cow"), {0, 0, 0}, 0, false, true);
+    const Creature* c = e.find(id);
+    CHECK(c->young && c->grow < 1 && c->scale < c->adultScale && c->maxHealth < cow.health);
+    const float scale0 = c->scale;
+    Clock k = noon();
+    Run r;
+    r.go(e, f, at(200, 0), k, 2);
+    c = e.find(id);
+    CHECK(c->scale > scale0);
+    // Jump the clock most of the way: growth is by world time, not by ticks.
+    k.time += double(cow.growDays) * k.daySeconds;
+    r.go(e, f, at(200, 0), k, 1);
+    c = e.find(id);
+    CHECK(!c->young && c->grow >= 1 && std::abs(c->scale - c->adultScale) < 1e-4f && c->maxHealth == cow.health);
+  }
+  // Milk and wool: once a period, from a tame adult female (milk) or a tame adult (wool); saved and loaded.
+  {
+    Ecosystem e(g_lib);
+    e.autoSpawn = false;
+    e.setSeed(5);
+    const std::uint32_t id = e.spawn(sp("pb:sheep"), {0, 0, 0});
+    Clock k = noon();
+    CHECK(e.milk(id, k) == 0 && e.shear(id, k) == 0);  // wild
+    e.makeTame(id, k.time);
+    Creature* c = e.findMut(id);
+    c->female = true;
+    c->young = false;
+    CHECK(e.milk(id, k) == 1);
+    CHECK(e.milk(id, k) == 0);
+    CHECK(e.shear(id, k) == 3);
+    CHECK(e.find(id)->shorn);
+    CHECK(e.shear(id, k) == 0);
+    c->female = false;
+    k.time += 2 * k.daySeconds;
+    CHECK(e.milk(id, k) == 0);  // a ram
+    c->female = true;
+    CHECK(e.milk(id, k) == 1);
+    CHECK(e.shear(id, k) == 0);  // the fleece takes six days
+    json::Writer w;
+    e.write(w);
+    json::Document doc;
+    std::string err;
+    CHECK(doc.parse(w.text(), "life", err));
+    Ecosystem e2(g_lib);
+    e2.autoSpawn = false;
+    e2.read(doc.root(), err);
+    CHECK(err.empty());
+    const Creature* c2 = e2.find(id);
+    CHECK(c2 && c2->female && c2->milked == e.find(id)->milked && c2->shornAt == e.find(id)->shornAt);
+    Field f;
+    Run r;
+    r.go(e2, f, at(100, 0), k, 0.3f);
+    CHECK(e2.find(id)->shorn);
+    k.time += 5 * k.daySeconds;
+    r.go(e2, f, at(100, 0), k, 0.3f);
+    CHECK(!e2.find(id)->shorn);
+    CHECK(e2.shear(id, k) == 3);
+  }
+}
+
 int main() {
   std::string err;
   if (!g_lib.load("data/life/species.json", err)) {
@@ -1100,5 +1194,6 @@ int main() {
   testNight();
   testHibernation();
   testBirds();
+  testLivestock();
   return testResult();
 }

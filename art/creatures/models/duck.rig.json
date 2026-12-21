@@ -30,7 +30,8 @@
       138,
       110,
       76
-     ]
+     ],
+     "group": "brown"
     },
     {
      "mesh": "art/creatures/models/duck_body_chestnut.obj",
@@ -38,7 +39,8 @@
       106,
       58,
       42
-     ]
+     ],
+     "group": "chestnut"
     }
    ]
   },
@@ -58,7 +60,8 @@
       42,
       106,
       58
-     ]
+     ],
+     "group": "green"
     },
     {
      "mesh": "art/creatures/models/duck_neck_white.obj",
@@ -66,7 +69,8 @@
       240,
       236,
       228
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -86,7 +90,8 @@
       42,
       106,
       58
-     ]
+     ],
+     "group": "green"
     },
     {
      "mesh": "art/creatures/models/duck_head_eyes.obj",
@@ -94,7 +99,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/duck_head_beak.obj",
@@ -102,7 +108,8 @@
       232,
       192,
       64
-     ]
+     ],
+     "group": "beak"
     }
    ]
   },
@@ -122,7 +129,8 @@
       42,
       42,
       40
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -142,7 +150,8 @@
       122,
       98,
       68
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/duck_wing_l_blue.obj",
@@ -150,7 +159,8 @@
       56,
       88,
       184
-     ]
+     ],
+     "group": "blue"
     }
    ],
    "side": -1
@@ -171,7 +181,8 @@
       122,
       98,
       68
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/duck_wing_r_blue.obj",
@@ -179,7 +190,8 @@
       56,
       88,
       184
-     ]
+     ],
+     "group": "blue"
     }
    ],
    "side": 1
@@ -200,7 +212,8 @@
       232,
       138,
       48
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -223,7 +236,8 @@
       232,
       138,
       48
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -238,7 +252,8 @@
     138,
     110,
     76
-   ]
+   ],
+   "group": "brown"
   },
   {
    "mesh": "art/creatures/models_far/duck_chestnut.obj",
@@ -246,7 +261,8 @@
     106,
     58,
     42
-   ]
+   ],
+   "group": "chestnut"
   },
   {
    "mesh": "art/creatures/models_far/duck_green.obj",
@@ -254,7 +270,8 @@
     42,
     106,
     58
-   ]
+   ],
+   "group": "green"
   },
   {
    "mesh": "art/creatures/models_far/duck_white.obj",
@@ -262,7 +279,8 @@
     240,
     236,
     228
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/duck_eyes.obj",
@@ -270,7 +288,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/duck_beak.obj",
@@ -278,7 +297,8 @@
     232,
     192,
     64
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/duck_dark.obj",
@@ -286,7 +306,8 @@
     42,
     42,
     40
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/duck_wing.obj",
@@ -294,7 +315,8 @@
     122,
     98,
     68
-   ]
+   ],
+   "group": "wing"
   },
   {
    "mesh": "art/creatures/models_far/duck_blue.obj",
@@ -302,7 +324,8 @@
     56,
     88,
     184
-   ]
+   ],
+   "group": "blue"
   },
   {
    "mesh": "art/creatures/models_far/duck_legs.obj",
@@ -310,7 +333,8 @@
     232,
     138,
     48
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

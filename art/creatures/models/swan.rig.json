@@ -30,7 +30,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -50,7 +51,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -70,7 +72,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/swan_head_eyes.obj",
@@ -78,7 +81,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/swan_head_beak.obj",
@@ -86,7 +90,8 @@
       224,
       122,
       48
-     ]
+     ],
+     "group": "beak"
     },
     {
      "mesh": "art/creatures/models/swan_head_mask.obj",
@@ -94,7 +99,8 @@
       32,
       32,
       32
-     ]
+     ],
+     "group": "mask"
     }
    ]
   },
@@ -114,7 +120,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -134,7 +141,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     }
    ],
    "side": -1
@@ -155,7 +163,8 @@
       242,
       242,
       238
-     ]
+     ],
+     "group": "white"
     }
    ],
    "side": 1
@@ -176,7 +185,8 @@
       48,
       48,
       48
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -199,7 +209,8 @@
       48,
       48,
       48
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -214,7 +225,8 @@
     242,
     242,
     238
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/swan_eyes.obj",
@@ -222,7 +234,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/swan_beak.obj",
@@ -230,7 +243,8 @@
     224,
     122,
     48
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/swan_mask.obj",
@@ -238,7 +252,8 @@
     32,
     32,
     32
-   ]
+   ],
+   "group": "mask"
   },
   {
    "mesh": "art/creatures/models_far/swan_legs.obj",
@@ -246,7 +261,8 @@
     48,
     48,
     48
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

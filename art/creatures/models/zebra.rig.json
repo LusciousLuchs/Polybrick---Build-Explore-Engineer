@@ -30,7 +30,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_body_stripes.obj",
@@ -38,7 +39,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ]
   },
@@ -58,7 +60,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_neck_stripes.obj",
@@ -66,7 +69,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ]
   },
@@ -86,7 +90,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_head_stripes.obj",
@@ -94,7 +99,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     },
     {
      "mesh": "art/creatures/models/zebra_head_eyes.obj",
@@ -102,7 +108,8 @@
       12,
       10,
       10
-     ]
+     ],
+     "group": "eyes"
     }
    ]
   },
@@ -122,7 +129,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ]
   },
@@ -142,7 +150,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_leg_fl_stripes.obj",
@@ -150,7 +159,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "phase": 0.0,
@@ -174,7 +184,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_shin_fl_stripes.obj",
@@ -182,7 +193,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "side": -1,
@@ -204,7 +216,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_leg_fr_stripes.obj",
@@ -212,7 +225,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "phase": 0.5,
@@ -236,7 +250,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_shin_fr_stripes.obj",
@@ -244,7 +259,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "side": 1,
@@ -266,7 +282,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_leg_bl_stripes.obj",
@@ -274,7 +291,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "phase": 0.5,
@@ -298,7 +316,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_shin_bl_stripes.obj",
@@ -306,7 +325,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "side": -1,
@@ -328,7 +348,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_leg_br_stripes.obj",
@@ -336,7 +357,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "phase": 0.0,
@@ -360,7 +382,8 @@
       236,
       235,
       230
-     ]
+     ],
+     "group": "white"
     },
     {
      "mesh": "art/creatures/models/zebra_shin_br_stripes.obj",
@@ -368,7 +391,8 @@
       28,
       26,
       26
-     ]
+     ],
+     "group": "stripes"
     }
    ],
    "side": 1,
@@ -382,7 +406,8 @@
     236,
     235,
     230
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/zebra_stripes.obj",
@@ -390,7 +415,8 @@
     28,
     26,
     26
-   ]
+   ],
+   "group": "stripes"
   },
   {
    "mesh": "art/creatures/models_far/zebra_eyes.obj",
@@ -398,7 +424,8 @@
     12,
     10,
     10
-   ]
+   ],
+   "group": "eyes"
   }
  ]
 }

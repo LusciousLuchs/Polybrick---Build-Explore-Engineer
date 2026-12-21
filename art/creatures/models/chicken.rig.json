@@ -30,7 +30,8 @@
       184,
       96,
       46
-     ]
+     ],
+     "group": "body"
     }
    ]
   },
@@ -50,7 +51,8 @@
       216,
       160,
       64
-     ]
+     ],
+     "group": "hackle"
     }
    ]
   },
@@ -70,7 +72,8 @@
       216,
       160,
       64
-     ]
+     ],
+     "group": "hackle"
     },
     {
      "mesh": "art/creatures/models/chicken_head_eyes.obj",
@@ -78,7 +81,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/chicken_head_beak.obj",
@@ -86,7 +90,8 @@
       224,
       176,
       64
-     ]
+     ],
+     "group": "beak"
     },
     {
      "mesh": "art/creatures/models/chicken_head_red.obj",
@@ -94,7 +99,8 @@
       208,
       32,
       32
-     ]
+     ],
+     "group": "red"
     }
    ]
   },
@@ -114,7 +120,8 @@
       40,
       60,
       44
-     ]
+     ],
+     "group": "tail"
     }
    ]
   },
@@ -134,7 +141,8 @@
       160,
       80,
       42
-     ]
+     ],
+     "group": "wing"
     }
    ],
    "side": -1
@@ -155,7 +163,8 @@
       160,
       80,
       42
-     ]
+     ],
+     "group": "wing"
     }
    ],
    "side": 1
@@ -176,7 +185,8 @@
       224,
       176,
       64
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -199,7 +209,8 @@
       224,
       176,
       64
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -214,7 +225,8 @@
     184,
     96,
     46
-   ]
+   ],
+   "group": "body"
   },
   {
    "mesh": "art/creatures/models_far/chicken_hackle.obj",
@@ -222,7 +234,8 @@
     216,
     160,
     64
-   ]
+   ],
+   "group": "hackle"
   },
   {
    "mesh": "art/creatures/models_far/chicken_eyes.obj",
@@ -230,7 +243,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/chicken_beak.obj",
@@ -238,7 +252,8 @@
     224,
     176,
     64
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/chicken_red.obj",
@@ -246,7 +261,8 @@
     208,
     32,
     32
-   ]
+   ],
+   "group": "red"
   },
   {
    "mesh": "art/creatures/models_far/chicken_tail.obj",
@@ -254,7 +270,8 @@
     40,
     60,
     44
-   ]
+   ],
+   "group": "tail"
   },
   {
    "mesh": "art/creatures/models_far/chicken_wing.obj",
@@ -262,7 +279,8 @@
     160,
     80,
     42
-   ]
+   ],
+   "group": "wing"
   },
   {
    "mesh": "art/creatures/models_far/chicken_legs.obj",
@@ -270,7 +288,8 @@
     224,
     176,
     64
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

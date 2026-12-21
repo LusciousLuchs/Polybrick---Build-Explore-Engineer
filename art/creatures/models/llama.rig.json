@@ -1,0 +1,368 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "llama",
+ "scale": 0.8,
+ "gait": "walk",
+ "size": [
+  0.96,
+  2.784,
+  2.88
+ ],
+ "body": [
+  0.96,
+  2.16
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    1.248,
+    -0.24
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_body_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/llama_body_wool.obj",
+     "color": [
+      236,
+      220,
+      192
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.536,
+    0.72
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_neck_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/llama_neck_wool.obj",
+     "color": [
+      236,
+      220,
+      192
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    2.4,
+    0.72
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_head_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/llama_head_muzzle.obj",
+     "color": [
+      74,
+      58,
+      48
+     ],
+     "group": "muzzle"
+    },
+    {
+     "mesh": "art/creatures/models/llama_head_eyes.obj",
+     "color": [
+      12,
+      10,
+      10
+     ],
+     "group": "eyes"
+    }
+   ]
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.44,
+    -1.2
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_tail_wool.obj",
+     "color": [
+      236,
+      220,
+      192
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.12,
+    0.96,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_leg_fl_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.12,
+    0.384,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_shin_fl_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.12,
+    0.96,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_leg_fr_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.12,
+    0.384,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_shin_fr_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "side": 1,
+   "front": true
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.12,
+    0.96,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_leg_bl_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.12,
+    0.48,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_shin_bl_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.12,
+    0.96,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_leg_br_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.12,
+    0.48,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/llama_shin_br_coat.obj",
+     "color": [
+      176,
+      138,
+      98
+     ],
+     "group": "coat"
+    }
+   ],
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/llama_coat.obj",
+   "color": [
+    176,
+    138,
+    98
+   ],
+   "group": "coat"
+  },
+  {
+   "mesh": "art/creatures/models_far/llama_wool.obj",
+   "color": [
+    236,
+    220,
+    192
+   ],
+   "group": "wool"
+  },
+  {
+   "mesh": "art/creatures/models_far/llama_muzzle.obj",
+   "color": [
+    74,
+    58,
+    48
+   ],
+   "group": "muzzle"
+  },
+  {
+   "mesh": "art/creatures/models_far/llama_eyes.obj",
+   "color": [
+    12,
+    10,
+    10
+   ],
+   "group": "eyes"
+  }
+ ]
+}

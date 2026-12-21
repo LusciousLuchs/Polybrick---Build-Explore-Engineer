@@ -1,0 +1,382 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "sheep",
+ "scale": 0.6,
+ "gait": "walk",
+ "size": [
+  1.08,
+  0.936,
+  1.8
+ ],
+ "body": [
+  0.72,
+  1.44
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.576,
+    0.0
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_body_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    },
+    {
+     "mesh": "art/creatures/models/sheep_body_wool.obj",
+     "color": [
+      242,
+      236,
+      220
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.72,
+    0.54
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_head_face.obj",
+     "color": [
+      46,
+      40,
+      38
+     ],
+     "group": "face"
+    },
+    {
+     "mesh": "art/creatures/models/sheep_head_eyes.obj",
+     "color": [
+      12,
+      10,
+      10
+     ],
+     "group": "eyes"
+    },
+    {
+     "mesh": "art/creatures/models/sheep_head_wool.obj",
+     "color": [
+      242,
+      236,
+      220
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "horns",
+   "role": "decor",
+   "parent": "head",
+   "pivot": [
+    0.0,
+    0.72,
+    0.36
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_horns_horn.obj",
+     "color": [
+      200,
+      184,
+      144
+     ],
+     "group": "horn"
+    }
+   ],
+   "maleOnly": true
+  },
+  {
+   "name": "udder",
+   "role": "decor",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.432,
+    -0.18
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_udder_pink.obj",
+     "color": [
+      216,
+      168,
+      160
+     ],
+     "group": "pink"
+    }
+   ],
+   "femaleOnly": true
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.648,
+    -0.72
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_tail_wool.obj",
+     "color": [
+      242,
+      236,
+      220
+     ],
+     "group": "wool"
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.09,
+    0.432,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_leg_fl_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.09,
+    0.216,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_shin_fl_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.09,
+    0.432,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_leg_fr_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.09,
+    0.216,
+    0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_shin_fr_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "side": 1,
+   "front": true
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.09,
+    0.432,
+    -0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_leg_bl_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.09,
+    0.216,
+    -0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_shin_bl_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.09,
+    0.432,
+    -0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_leg_br_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.09,
+    0.216,
+    -0.45
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/sheep_shin_br_skin.obj",
+     "color": [
+      90,
+      82,
+      80
+     ],
+     "group": "skin"
+    }
+   ],
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/sheep_skin.obj",
+   "color": [
+    90,
+    82,
+    80
+   ],
+   "group": "skin"
+  },
+  {
+   "mesh": "art/creatures/models_far/sheep_wool.obj",
+   "color": [
+    242,
+    236,
+    220
+   ],
+   "group": "wool"
+  },
+  {
+   "mesh": "art/creatures/models_far/sheep_face.obj",
+   "color": [
+    46,
+    40,
+    38
+   ],
+   "group": "face"
+  },
+  {
+   "mesh": "art/creatures/models_far/sheep_eyes.obj",
+   "color": [
+    12,
+    10,
+    10
+   ],
+   "group": "eyes"
+  }
+ ]
+}

@@ -30,7 +30,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_body_dark.obj",
@@ -38,7 +39,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -58,7 +60,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_head_pink.obj",
@@ -66,7 +69,8 @@
       156,
       124,
       112
-     ]
+     ],
+     "group": "pink"
     },
     {
      "mesh": "art/creatures/models/boar_head_eyes.obj",
@@ -74,7 +78,8 @@
       16,
       12,
       12
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/boar_head_tusk.obj",
@@ -82,7 +87,8 @@
       236,
       228,
       208
-     ]
+     ],
+     "group": "tusk"
     }
    ]
   },
@@ -102,7 +108,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -122,7 +129,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -146,7 +154,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_shin_fl_dark.obj",
@@ -154,7 +163,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -176,7 +186,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -200,7 +211,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_shin_fr_dark.obj",
@@ -208,7 +220,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -230,7 +243,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -254,7 +268,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_shin_bl_dark.obj",
@@ -262,7 +277,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -284,7 +300,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -308,7 +325,8 @@
       90,
       70,
       56
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/boar_shin_br_dark.obj",
@@ -316,7 +334,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -330,7 +349,8 @@
     90,
     70,
     56
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/boar_dark.obj",
@@ -338,7 +358,8 @@
     42,
     34,
     32
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/boar_pink.obj",
@@ -346,7 +367,8 @@
     156,
     124,
     112
-   ]
+   ],
+   "group": "pink"
   },
   {
    "mesh": "art/creatures/models_far/boar_eyes.obj",
@@ -354,7 +376,8 @@
     16,
     12,
     12
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/boar_tusk.obj",
@@ -362,7 +385,8 @@
     236,
     228,
     208
-   ]
+   ],
+   "group": "tusk"
   }
  ]
 }

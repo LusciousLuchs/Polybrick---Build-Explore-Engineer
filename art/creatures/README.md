@@ -13,7 +13,12 @@ PolyBrick's wild animals, brick-built in Blender by a script, in moving parts.
   parents, roles (`body`, `neck`, `head`, `leg`, `tail`, `trunk`, `ear`, `claw`, `stinger`, `wing`, `decor`), leg
   phases and colours; the game reads it (`data/life/species.json` points at it) and animates the parts procedurally.
   Parts marked `leaderOnly` (a stag's antlers, a lion's mane, a tom's fanned tail, a peacock's train) are drawn only
-  on the leader of a group.
+  on the leader of a group; `maleOnly` and `femaleOnly` parts (a boar pig's tusks, a cow's udder, a ram's horns) on
+  that sex. Every mesh carries its colour `group`; the `wool` group of a sheep or llama (`fleece`) isn't drawn while
+  the animal is shorn.
+- Livestock (cow, pig, sheep, goat, llama) are the farm animals of 0.22: a sheep is a dark `skin` core under a
+  `wool` fleece, a llama the same with a wool-wrapped upright neck and banana ears, a cow a white coat with black
+  patches, horns and a tufted tail, a goat tan with a beard and a nanny's small horns or a billy's big ones.
 - Birds (pigeon, seagull, chicken, turkey, peacock, swan, goose, duck) stand on two legs (`two_legs`) and have a
   `wing` part each side (`wings`), jointed at the shoulder: folded along the body on the ground, swept out and beaten
   in the air. The fanned tails are flat half-ellipses (`fan`). A `waddle` gait rolls the body from side to side.

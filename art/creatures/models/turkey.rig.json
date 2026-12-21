@@ -30,7 +30,8 @@
       92,
       64,
       52
-     ]
+     ],
+     "group": "body"
     }
    ]
   },
@@ -50,7 +51,8 @@
       74,
       58,
       52
-     ]
+     ],
+     "group": "neck"
     }
    ]
   },
@@ -70,7 +72,8 @@
       154,
       176,
       200
-     ]
+     ],
+     "group": "head"
     },
     {
      "mesh": "art/creatures/models/turkey_head_eyes.obj",
@@ -78,7 +81,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/turkey_head_beak.obj",
@@ -86,7 +90,8 @@
       216,
       192,
       128
-     ]
+     ],
+     "group": "beak"
     },
     {
      "mesh": "art/creatures/models/turkey_head_red.obj",
@@ -94,7 +99,8 @@
       208,
       48,
       48
-     ]
+     ],
+     "group": "red"
     }
    ]
   },
@@ -114,7 +120,8 @@
       74,
       58,
       48
-     ]
+     ],
+     "group": "tail"
     },
     {
      "mesh": "art/creatures/models/turkey_tail_light.obj",
@@ -122,7 +129,8 @@
       216,
       200,
       168
-     ]
+     ],
+     "group": "light"
     }
    ]
   },
@@ -142,7 +150,8 @@
       74,
       58,
       48
-     ]
+     ],
+     "group": "tail"
     },
     {
      "mesh": "art/creatures/models/turkey_fan_light.obj",
@@ -150,7 +159,8 @@
       216,
       200,
       168
-     ]
+     ],
+     "group": "light"
     }
    ],
    "leaderOnly": true
@@ -171,7 +181,8 @@
       106,
       74,
       56
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/turkey_wing_l_light.obj",
@@ -179,7 +190,8 @@
       216,
       200,
       168
-     ]
+     ],
+     "group": "light"
     }
    ],
    "side": -1
@@ -200,7 +212,8 @@
       106,
       74,
       56
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/turkey_wing_r_light.obj",
@@ -208,7 +221,8 @@
       216,
       200,
       168
-     ]
+     ],
+     "group": "light"
     }
    ],
    "side": 1
@@ -229,7 +243,8 @@
       200,
       138,
       128
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -252,7 +267,8 @@
       200,
       138,
       128
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -267,7 +283,8 @@
     92,
     64,
     52
-   ]
+   ],
+   "group": "body"
   },
   {
    "mesh": "art/creatures/models_far/turkey_neck.obj",
@@ -275,7 +292,8 @@
     74,
     58,
     52
-   ]
+   ],
+   "group": "neck"
   },
   {
    "mesh": "art/creatures/models_far/turkey_head.obj",
@@ -283,7 +301,8 @@
     154,
     176,
     200
-   ]
+   ],
+   "group": "head"
   },
   {
    "mesh": "art/creatures/models_far/turkey_eyes.obj",
@@ -291,7 +310,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/turkey_beak.obj",
@@ -299,7 +319,8 @@
     216,
     192,
     128
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/turkey_red.obj",
@@ -307,7 +328,8 @@
     208,
     48,
     48
-   ]
+   ],
+   "group": "red"
   },
   {
    "mesh": "art/creatures/models_far/turkey_tail.obj",
@@ -315,7 +337,8 @@
     74,
     58,
     48
-   ]
+   ],
+   "group": "tail"
   },
   {
    "mesh": "art/creatures/models_far/turkey_light.obj",
@@ -323,7 +346,8 @@
     216,
     200,
     168
-   ]
+   ],
+   "group": "light"
   },
   {
    "mesh": "art/creatures/models_far/turkey_wing.obj",
@@ -331,7 +355,8 @@
     106,
     74,
     56
-   ]
+   ],
+   "group": "wing"
   },
   {
    "mesh": "art/creatures/models_far/turkey_legs.obj",
@@ -339,7 +364,8 @@
     200,
     138,
     128
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

@@ -30,7 +30,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/wolf_body_dark.obj",
@@ -38,7 +39,8 @@
       74,
       72,
       70
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/wolf_body_light.obj",
@@ -46,7 +48,8 @@
       205,
       200,
       190
-     ]
+     ],
+     "group": "light"
     }
    ]
   },
@@ -66,7 +69,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/wolf_head_eyes.obj",
@@ -74,7 +78,8 @@
       216,
       176,
       64
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/wolf_head_dark.obj",
@@ -82,7 +87,8 @@
       74,
       72,
       70
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/wolf_head_light.obj",
@@ -90,7 +96,8 @@
       205,
       200,
       190
-     ]
+     ],
+     "group": "light"
     }
    ]
   },
@@ -110,7 +117,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ]
   },
@@ -130,7 +138,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -154,7 +163,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": -1,
@@ -176,7 +186,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -200,7 +211,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": 1,
@@ -222,7 +234,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -246,7 +259,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": -1,
@@ -268,7 +282,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -292,7 +307,8 @@
       126,
       124,
       120
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": 1,
@@ -306,7 +322,8 @@
     126,
     124,
     120
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/wolf_dark.obj",
@@ -314,7 +331,8 @@
     74,
     72,
     70
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/wolf_light.obj",
@@ -322,7 +340,8 @@
     205,
     200,
     190
-   ]
+   ],
+   "group": "light"
   },
   {
    "mesh": "art/creatures/models_far/wolf_eyes.obj",
@@ -330,7 +349,8 @@
     216,
     176,
     64
-   ]
+   ],
+   "group": "eyes"
   }
  ]
 }

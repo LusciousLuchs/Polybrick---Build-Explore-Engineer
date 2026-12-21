@@ -30,7 +30,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/rabbit_body_light.obj",
@@ -38,7 +39,8 @@
       216,
       204,
       188
-     ]
+     ],
+     "group": "light"
     }
    ]
   },
@@ -58,7 +60,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/rabbit_head_eyes.obj",
@@ -66,7 +69,8 @@
       26,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/rabbit_head_pink.obj",
@@ -74,7 +78,8 @@
       216,
       154,
       152
-     ]
+     ],
+     "group": "pink"
     }
    ]
   },
@@ -94,7 +99,8 @@
       240,
       236,
       230
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -114,7 +120,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -138,7 +145,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.08,
@@ -162,7 +170,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -186,7 +195,8 @@
       154,
       128,
       104
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.58,
@@ -202,7 +212,8 @@
     154,
     128,
     104
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/rabbit_light.obj",
@@ -210,7 +221,8 @@
     216,
     204,
     188
-   ]
+   ],
+   "group": "light"
   },
   {
    "mesh": "art/creatures/models_far/rabbit_eyes.obj",
@@ -218,7 +230,8 @@
     26,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/rabbit_pink.obj",
@@ -226,7 +239,8 @@
     216,
     154,
     152
-   ]
+   ],
+   "group": "pink"
   },
   {
    "mesh": "art/creatures/models_far/rabbit_white.obj",
@@ -234,7 +248,8 @@
     240,
     236,
     230
-   ]
+   ],
+   "group": "white"
   }
  ]
 }

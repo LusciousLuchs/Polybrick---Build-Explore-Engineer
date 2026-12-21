@@ -616,10 +616,143 @@ def duck():
                         "blue": "#3858b8", "beak": "#e8c040", "legs": "#e88a30", "dark": "#2a2a28", "eyes": "#141414"}, "waddle"
 
 
+# ---- Livestock (0.22). Horns on the males (maleOnly) where the females go without, udders on the females
+# (femaleOnly); a sheep's and a llama's "wool" group is left off once it's shorn, until it grows back.
+
+def fleece(core, pad_x=1, pad_y=1, pad_z=1):
+    """A layer of wool round a body: the box one cell bigger each way, less the body and the lower corners."""
+    xs = [c[0] for c in core]; ys = [c[1] for c in core]; zs = [c[2] for c in core]
+    outer = box(min(xs) - pad_x, min(ys) - pad_y, min(zs) - pad_z, max(xs) - min(xs) + 1 + 2 * pad_x,
+                max(ys) - min(ys) + 1 + 2 * pad_y, max(zs) - min(zs) + 1 + 2 * pad_z)
+    wool = outer - core
+    # Rounded off: no cell that sticks out on two axes at the bottom or the ends.
+    lo_y, hi_z, lo_z = min(ys) - pad_y, max(zs) + pad_z, min(zs) - pad_z
+    lo_x, hi_x = min(xs) - pad_x, max(xs) + pad_x
+    return {c for c in wool if not ((c[1] == lo_y and (c[0] in (lo_x, hi_x) or c[2] in (lo_z, hi_z)))
+                                    or (c[2] in (lo_z, hi_z) and c[0] in (lo_x, hi_x)))}
+
+
+def cow():
+    LH, BH = 7, 7
+    body = box(-1, LH, -4, 2, BH, 9) | box(-1, LH + BH, -4, 2, 1, 2) | box(-1, LH + BH, 2, 2, 1, 2)   # hips and withers
+    rng = random.Random(5)
+    patch = lambda cells: {c for c in cells if (c[0] * 5 + c[1] // 3 * 7 + c[2] * 3 + rng.randint(0, 1)) % 5 < 2}
+    neck = box(-1, LH + 2, 5, 2, 4, 2)
+    head = box(-1, LH + 2, 7, 2, 4, 2) | box(-1, LH + 2, 9, 2, 2, 1)
+    muzzle = {c for c in head if c[2] == 9}
+    eyes = {(-1, LH + 5, 8), (0, LH + 5, 8)}
+    ears = {(-2, LH + 4, 7), (1, LH + 4, 7)}
+    horns = {(-2, LH + 6, 7), (-2, LH + 7, 7), (-3, LH + 7, 7), (1, LH + 6, 7), (1, LH + 7, 7), (2, LH + 7, 7)}
+    udder = box(-1, LH - 1, -3, 2, 1, 3)
+    tail = box(0, LH + 3, -5, 1, 5, 1) | {(0, LH + 1, -5), (0, LH + 2, -5)}
+    tuft = {c for c in tail if c[1] <= LH + 2}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"coat": body - patch(body), "patch": patch(body)}, parent=None),
+        Part("neck", "neck", (0, LH + 4, 5), {"coat": neck - patch(neck), "patch": patch(neck)}),
+        Part("head", "head", (0, LH + 4, 7), {"coat": head - muzzle - eyes | ears, "muzzle": muzzle, "eyes": eyes}, parent="neck"),
+        Part("horns", "decor", (0, LH + 6, 7), {"horn": horns}, parent="head"),
+        Part("udder", "decor", (0, LH, -2), {"muzzle": udder}, femaleOnly=True),
+        Part("tail", "tail", (0, LH + 7, -4), {"coat": tail - tuft, "dark": tuft}),
+    ]
+    parts += leg_set((-1, 0), (3, -4), LH, 1, 3, lambda c: hooves(c, 1), TROT)
+    return 0.85, parts, {"coat": "#f0ece2", "patch": "#2a2422", "muzzle": "#d8a090", "eyes": "#141010",
+                         "horn": "#e0d4b4", "dark": "#2a2422", "fur": "#f0ece2"}, "walk"
+
+
+def pig():
+    LH, BH = 3, 6
+    body = box(-1, LH, -3, 2, BH, 7) | box(-1, LH + BH, -2, 2, 1, 5)
+    head = box(-1, LH + 1, 4, 2, 4, 2)
+    snout = box(-1, LH + 1, 6, 2, 2, 1)
+    eyes = {(-1, LH + 4, 5), (0, LH + 4, 5)}
+    ears = {(-2, LH + 5, 4), (1, LH + 5, 4), (-2, LH + 4, 4), (1, LH + 4, 4)}
+    tusks = {(-2, LH + 2, 6), (1, LH + 2, 6)}
+    tail = {(0, LH + 5, -4), (0, LH + 6, -4), (0, LH + 6, -5)}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"skin": body}, parent=None),
+        Part("head", "head", (0, LH + 3, 4), {"skin": head - eyes | ears, "snout": snout, "eyes": eyes}),
+        Part("tusks", "decor", (0, LH + 2, 6), {"tusk": tusks}, parent="head", maleOnly=True),
+        Part("tail", "tail", (0, LH + 5, -3), {"skin": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: hooves(c, 1), TROT)
+    return 0.7, parts, {"skin": "#e6aa9c", "snout": "#c88078", "eyes": "#141010", "tusk": "#ece4d0", "dark": "#5a4038",
+                        "fur": "#e6aa9c"}, "walk"
+
+
+def sheep():
+    LH = 6
+    core = box(-1, LH, -3, 2, 4, 6)
+    wool = fleece(core) - box(-2, LH - 1, 2, 4, 2, 2)          # the fleece stops short of the neck underneath
+    head = box(-1, LH + 3, 3, 2, 3, 2)
+    cap = {(-1, LH + 6, 3), (0, LH + 6, 3), (-1, LH + 6, 2), (0, LH + 6, 2)}
+    eyes = {(-1, LH + 5, 4), (0, LH + 5, 4)}
+    ears = {(-2, LH + 5, 3), (1, LH + 5, 3)}
+    horns = {(-2, LH + 4, 2), (-2, LH + 5, 2), (-3, LH + 4, 2), (1, LH + 4, 2), (1, LH + 5, 2), (2, LH + 4, 2)}
+    udder = box(-1, LH - 1, -2, 2, 1, 2)
+    tail = {(-1, LH + 2, -5), (0, LH + 2, -5), (-1, LH + 1, -5), (0, LH + 1, -5)}
+    parts = [
+        Part("body", "body", (0, LH + 2, 0), {"skin": core, "wool": wool}, parent=None),
+        Part("head", "head", (0, LH + 4, 3), {"face": head - eyes | ears, "eyes": eyes, "wool": cap}),
+        Part("horns", "decor", (0, LH + 4, 2), {"horn": horns}, parent="head", maleOnly=True),
+        Part("udder", "decor", (0, LH, -1), {"pink": udder}, femaleOnly=True),
+        Part("tail", "tail", (0, LH + 3, -4), {"wool": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: {"skin": c}, TROT)
+    return 0.6, parts, {"skin": "#5a5250", "wool": "#f2ecdc", "face": "#2e2826", "eyes": "#0c0a0a", "horn": "#c8b890",
+                        "pink": "#d8a8a0"}, "walk"
+
+
+def goat():
+    LH, BH = 7, 5
+    body = box(-1, LH, -3, 2, BH, 6)
+    neck = box(-1, LH + 3, 3, 2, 3, 1) | box(-1, LH + 5, 3, 2, 2, 2)
+    head = box(-1, LH + 6, 3, 2, 3, 2) | box(-1, LH + 6, 5, 2, 2, 1)
+    eyes = {(-1, LH + 8, 4), (0, LH + 8, 4)}
+    beard = {(-1, LH + 5, 5), (0, LH + 5, 5), (-1, LH + 4, 5), (0, LH + 4, 5)}
+    ears = {(-2, LH + 8, 3), (1, LH + 8, 3)}
+    horns = {(-1, LH + 9, 3), (0, LH + 9, 3), (-1, LH + 10, 2), (0, LH + 10, 2), (-1, LH + 11, 2), (0, LH + 11, 2)}
+    big = horns | {(-1, LH + 12, 1), (0, LH + 12, 1), (-1, LH + 13, 1), (0, LH + 13, 1)}
+    udder = box(-1, LH - 1, -2, 2, 1, 2)
+    tail = {(-1, LH + 5, -4), (0, LH + 5, -4), (-1, LH + 6, -4), (0, LH + 6, -4)}
+    parts = [
+        Part("body", "body", (0, LH + 2, 0), {"coat": body}, parent=None),
+        Part("neck", "neck", (0, LH + 4, 3.5), {"coat": neck}),
+        Part("head", "head", (0, LH + 7, 3.5), {"coat": head - eyes | ears, "eyes": eyes, "beard": beard}, parent="neck"),
+        Part("horns", "decor", (0, LH + 9, 3), {"horn": horns}, parent="head", femaleOnly=True),
+        Part("horns_m", "decor", (0, LH + 9, 3), {"horn": big}, parent="head", maleOnly=True),
+        Part("udder", "decor", (0, LH, -1), {"pink": udder}, femaleOnly=True),
+        Part("tail", "tail", (0, LH + 5, -3), {"coat": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: hooves(c, 1), TROT)
+    return 0.6, parts, {"coat": "#c8b088", "eyes": "#0c0a0a", "beard": "#e8e0cc", "horn": "#5a4a3a", "pink": "#d8a8a0",
+                        "dark": "#3a2e26", "fur": "#c8b088"}, "walk"
+
+
+def llama():
+    LH, BH = 10, 6
+    core = box(-1, LH, -3, 2, BH, 7)
+    wool = fleece(core) - box(-2, LH - 1, 3, 4, 3, 2)
+    neck = box(-1, LH + BH - 1, 3, 2, 9, 2)
+    neck_wool = box(-2, LH + BH, 2, 4, 5, 4) - neck - core
+    head = box(-1, LH + BH + 8, 3, 2, 3, 3) | box(-1, LH + BH + 8, 6, 2, 2, 1)
+    eyes = {(-1, LH + BH + 10, 4), (0, LH + BH + 10, 4)}
+    muzzle = {c for c in head if c[2] == 6}
+    ears = {(-1, LH + BH + 11, 3), (0, LH + BH + 11, 3), (-1, LH + BH + 12, 3), (0, LH + BH + 12, 3)}
+    tail = {(-1, LH + 4, -5), (0, LH + 4, -5), (-1, LH + 3, -5), (0, LH + 3, -5)}
+    parts = [
+        Part("body", "body", (0, LH + 3, 0), {"coat": core, "wool": wool}, parent=None),
+        Part("neck", "neck", (0, LH + BH, 4), {"coat": neck, "wool": neck_wool}),
+        Part("head", "head", (0, LH + BH + 9, 4), {"coat": head - eyes - muzzle | ears, "muzzle": muzzle, "eyes": eyes}, parent="neck"),
+        Part("tail", "tail", (0, LH + 5, -4), {"wool": tail}),
+    ]
+    parts += leg_set((-1, 0), (2, -3), LH, 1, 2, lambda c: {"coat": c}, TROT)
+    return 0.8, parts, {"coat": "#b08a62", "wool": "#ecdcc0", "muzzle": "#4a3a30", "eyes": "#0c0a0a"}, "walk"
+
+
 ANIMALS = {"rabbit": rabbit, "fox": fox, "deer": deer, "boar": boar, "wolf": wolf, "bear": bear, "zebra": zebra,
            "horse": horse, "giraffe": giraffe, "elephant": elephant, "lion": lion, "scorpion": scorpion, "spider": spider,
            "pigeon": pigeon, "seagull": seagull, "chicken": chicken, "turkey": turkey, "peacock": peacock, "swan": swan,
-           "goose": goose, "duck": duck}
+           "goose": goose, "duck": duck, "cow": cow, "pig": pig, "sheep": sheep, "goat": goat, "llama": llama}
 
 
 # ---------------------------------------------------------------- meshing
@@ -761,7 +894,7 @@ for name, fn in ANIMALS.items():
         occ = p.cells()
         entry = {"name": p.name, "role": p.role, "parent": p.parent,
                  "pivot": [round(gx, 4), round(gy, 4), round(gz, 4)], "meshes": []}
-        for k in ("phase", "side", "front", "axis", "leaderOnly"):
+        for k in ("phase", "side", "front", "axis", "leaderOnly", "maleOnly", "femaleOnly"):
             if k in p.extra:
                 entry[k] = p.extra[k]
         if "rear" in p.extra:
@@ -776,7 +909,7 @@ for name, fn in ANIMALS.items():
             obj.location = pivot_b
             obj.data.materials.append(mat(colours[g]))
             export_obj(obj, os.path.join(MODELS, stem + ".obj"))
-            entry["meshes"].append({"mesh": f"art/creatures/models/{stem}.obj", "color": rgb(colours[g])})
+            entry["meshes"].append({"mesh": f"art/creatures/models/{stem}.obj", "color": rgb(colours[g]), "group": g})
             group_objs.append(obj)
             report.append((stem, len(obj.data.polygons)))
         # One object per part in the .blend: join its colour groups (materials stay per face).
@@ -801,7 +934,7 @@ for name, fn in ANIMALS.items():
     # Far version: the whole animal per colour group, no studs.
     by_group = {}
     for p in parts:
-        if p.extra.get("leaderOnly"):
+        if p.extra.get("leaderOnly") or p.extra.get("maleOnly") or p.extra.get("femaleOnly"):
             continue
         for g, cells in p.groups.items():
             by_group.setdefault(g, set()).update(cells)
@@ -812,7 +945,7 @@ for name, fn in ANIMALS.items():
         stem = f"{name}_{g}"
         far = mesh_cells(stem + "_far", cells, far_occ, None, scale, offset, (0, 0, 0))
         export_obj(far, os.path.join(MODELS_FAR, stem + ".obj"))
-        rig["far"].append({"mesh": f"art/creatures/models_far/{stem}.obj", "color": rgb(colours[g])})
+        rig["far"].append({"mesh": f"art/creatures/models_far/{stem}.obj", "color": rgb(colours[g]), "group": g})
         bpy.data.objects.remove(far, do_unlink=True)
     with open(os.path.join(MODELS, f"{name}.rig.json"), "w") as f:
         json.dump(rig, f, indent=1)

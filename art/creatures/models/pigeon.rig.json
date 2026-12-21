@@ -30,7 +30,8 @@
       138,
       140,
       150
-     ]
+     ],
+     "group": "grey"
     },
     {
      "mesh": "art/creatures/models/pigeon_body_sheen.obj",
@@ -38,7 +39,8 @@
       90,
       122,
       106
-     ]
+     ],
+     "group": "sheen"
     }
    ]
   },
@@ -58,7 +60,8 @@
       138,
       140,
       150
-     ]
+     ],
+     "group": "grey"
     },
     {
      "mesh": "art/creatures/models/pigeon_head_eyes.obj",
@@ -66,7 +69,8 @@
       26,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/pigeon_head_beak.obj",
@@ -74,7 +78,8 @@
       74,
       64,
       64
-     ]
+     ],
+     "group": "beak"
     }
    ]
   },
@@ -94,7 +99,8 @@
       76,
       78,
       88
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -114,7 +120,8 @@
       154,
       156,
       166
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/pigeon_wing_l_dark.obj",
@@ -122,7 +129,8 @@
       76,
       78,
       88
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1
@@ -143,7 +151,8 @@
       154,
       156,
       166
-     ]
+     ],
+     "group": "wing"
     },
     {
      "mesh": "art/creatures/models/pigeon_wing_r_dark.obj",
@@ -151,7 +160,8 @@
       76,
       78,
       88
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1
@@ -172,7 +182,8 @@
       200,
       106,
       90
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -195,7 +206,8 @@
       200,
       106,
       90
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -210,7 +222,8 @@
     138,
     140,
     150
-   ]
+   ],
+   "group": "grey"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_sheen.obj",
@@ -218,7 +231,8 @@
     90,
     122,
     106
-   ]
+   ],
+   "group": "sheen"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_eyes.obj",
@@ -226,7 +240,8 @@
     26,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_beak.obj",
@@ -234,7 +249,8 @@
     74,
     64,
     64
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_dark.obj",
@@ -242,7 +258,8 @@
     76,
     78,
     88
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_wing.obj",
@@ -250,7 +267,8 @@
     154,
     156,
     166
-   ]
+   ],
+   "group": "wing"
   },
   {
    "mesh": "art/creatures/models_far/pigeon_legs.obj",
@@ -258,7 +276,8 @@
     200,
     106,
     90
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

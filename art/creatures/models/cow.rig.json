@@ -1,0 +1,483 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "cow",
+ "scale": 0.85,
+ "gait": "walk",
+ "size": [
+  1.53,
+  1.53,
+  3.825
+ ],
+ "body": [
+  0.51,
+  2.295
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    1.02,
+    -0.6375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_body_coat.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/cow_body_patch.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "patch"
+    }
+   ]
+  },
+  {
+   "name": "neck",
+   "role": "neck",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.122,
+    0.6375
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_neck_coat.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/cow_neck_patch.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "patch"
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "neck",
+   "pivot": [
+    0.0,
+    1.122,
+    1.1475
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_head_coat.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/cow_head_muzzle.obj",
+     "color": [
+      216,
+      160,
+      144
+     ],
+     "group": "muzzle"
+    },
+    {
+     "mesh": "art/creatures/models/cow_head_eyes.obj",
+     "color": [
+      20,
+      16,
+      16
+     ],
+     "group": "eyes"
+    }
+   ]
+  },
+  {
+   "name": "horns",
+   "role": "decor",
+   "parent": "head",
+   "pivot": [
+    0.0,
+    1.326,
+    1.1475
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_horns_horn.obj",
+     "color": [
+      224,
+      212,
+      180
+     ],
+     "group": "horn"
+    }
+   ]
+  },
+  {
+   "name": "udder",
+   "role": "decor",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.714,
+    -1.1475
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_udder_muzzle.obj",
+     "color": [
+      216,
+      160,
+      144
+     ],
+     "group": "muzzle"
+    }
+   ],
+   "femaleOnly": true
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    1.428,
+    -1.6575
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_tail_coat.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "coat"
+    },
+    {
+     "mesh": "art/creatures/models/cow_tail_dark.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "dark"
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.1275,
+    0.714,
+    0.255
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_leg_fl_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fl",
+   "role": "shin",
+   "parent": "leg_fl",
+   "pivot": [
+    -0.1275,
+    0.306,
+    0.255
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_shin_fl_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/cow_shin_fl_dark.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "dark"
+    }
+   ],
+   "side": -1,
+   "front": true
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.1275,
+    0.714,
+    0.255
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_leg_fr_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "shin_fr",
+   "role": "shin",
+   "parent": "leg_fr",
+   "pivot": [
+    0.1275,
+    0.306,
+    0.255
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_shin_fr_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/cow_shin_fr_dark.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "dark"
+    }
+   ],
+   "side": 1,
+   "front": true
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.1275,
+    0.714,
+    -1.53
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_leg_bl_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_bl",
+   "role": "shin",
+   "parent": "leg_bl",
+   "pivot": [
+    -0.1275,
+    0.408,
+    -1.53
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_shin_bl_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/cow_shin_bl_dark.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "dark"
+    }
+   ],
+   "side": -1,
+   "front": false
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.1275,
+    0.714,
+    -1.53
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_leg_br_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "shin_br",
+   "role": "shin",
+   "parent": "leg_br",
+   "pivot": [
+    0.1275,
+    0.408,
+    -1.53
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/cow_shin_br_fur.obj",
+     "color": [
+      240,
+      236,
+      226
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/cow_shin_br_dark.obj",
+     "color": [
+      42,
+      36,
+      34
+     ],
+     "group": "dark"
+    }
+   ],
+   "side": 1,
+   "front": false
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/cow_coat.obj",
+   "color": [
+    240,
+    236,
+    226
+   ],
+   "group": "coat"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_patch.obj",
+   "color": [
+    42,
+    36,
+    34
+   ],
+   "group": "patch"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_muzzle.obj",
+   "color": [
+    216,
+    160,
+    144
+   ],
+   "group": "muzzle"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_eyes.obj",
+   "color": [
+    20,
+    16,
+    16
+   ],
+   "group": "eyes"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_horn.obj",
+   "color": [
+    224,
+    212,
+    180
+   ],
+   "group": "horn"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_dark.obj",
+   "color": [
+    42,
+    36,
+    34
+   ],
+   "group": "dark"
+  },
+  {
+   "mesh": "art/creatures/models_far/cow_fur.obj",
+   "color": [
+    240,
+    236,
+    226
+   ],
+   "group": "fur"
+  }
+ ]
+}

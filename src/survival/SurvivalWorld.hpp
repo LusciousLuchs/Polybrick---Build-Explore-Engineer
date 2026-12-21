@@ -457,6 +457,14 @@ class SurvivalWorld {
   Result renamePet(std::uint32_t creature, const std::string& name);
   Result releasePet(std::uint32_t creature);
   Result collectEggs(std::uint32_t creature);          // the eggs a tame bird has laid, into your pack
+  // Livestock: with a bucket in hand, milk one of your cows, goats or ewes (an adult female, once a milking
+  // period); with shears in hand, shear one of your sheep or llamas (once its fleece is back). Husbandry gives
+  // more of both (kHusbandryYield). Shearing wears the shears.
+  static constexpr float kHusbandryYield = 0.5f;
+  Result canMilk(std::uint32_t creature) const;
+  Result milk(std::uint32_t creature);
+  Result canShear(std::uint32_t creature) const;
+  Result shear(std::uint32_t creature);
   Result callPets();                           // every one within 80 m comes to you
   // ---- What you wear ----
   // Put on the armour or shield in a pack slot; what was worn there goes back where it came from.

@@ -1,0 +1,304 @@
+{
+ "format": "polybrick.rig",
+ "version": 1,
+ "name": "pig",
+ "scale": 0.7,
+ "gait": "walk",
+ "size": [
+  0.84,
+  0.84,
+  2.52
+ ],
+ "body": [
+  0.42,
+  1.47
+ ],
+ "parts": [
+  {
+   "name": "body",
+   "role": "body",
+   "parent": null,
+   "pivot": [
+    0.0,
+    0.504,
+    -0.21
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_body_skin.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "skin"
+    }
+   ]
+  },
+  {
+   "name": "head",
+   "role": "head",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.504,
+    0.63
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_head_skin.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "skin"
+    },
+    {
+     "mesh": "art/creatures/models/pig_head_snout.obj",
+     "color": [
+      200,
+      128,
+      120
+     ],
+     "group": "snout"
+    },
+    {
+     "mesh": "art/creatures/models/pig_head_eyes.obj",
+     "color": [
+      20,
+      16,
+      16
+     ],
+     "group": "eyes"
+    }
+   ]
+  },
+  {
+   "name": "tusks",
+   "role": "decor",
+   "parent": "head",
+   "pivot": [
+    0.0,
+    0.42,
+    1.05
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_tusks_tusk.obj",
+     "color": [
+      236,
+      228,
+      208
+     ],
+     "group": "tusk"
+    }
+   ],
+   "maleOnly": true
+  },
+  {
+   "name": "tail",
+   "role": "tail",
+   "parent": "body",
+   "pivot": [
+    0.0,
+    0.672,
+    -0.84
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_tail_skin.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "skin"
+    }
+   ]
+  },
+  {
+   "name": "leg_fl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.105,
+    0.252,
+    0.315
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_leg_fl_fur.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/pig_leg_fl_dark.obj",
+     "color": [
+      90,
+      64,
+      56
+     ],
+     "group": "dark"
+    }
+   ],
+   "phase": 0.0,
+   "side": -1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_fr",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.105,
+    0.252,
+    0.315
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_leg_fr_fur.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/pig_leg_fr_dark.obj",
+     "color": [
+      90,
+      64,
+      56
+     ],
+     "group": "dark"
+    }
+   ],
+   "phase": 0.5,
+   "side": 1,
+   "front": true,
+   "axis": "x"
+  },
+  {
+   "name": "leg_bl",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    -0.105,
+    0.252,
+    -0.735
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_leg_bl_fur.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/pig_leg_bl_dark.obj",
+     "color": [
+      90,
+      64,
+      56
+     ],
+     "group": "dark"
+    }
+   ],
+   "phase": 0.5,
+   "side": -1,
+   "front": false,
+   "axis": "x"
+  },
+  {
+   "name": "leg_br",
+   "role": "leg",
+   "parent": "body",
+   "pivot": [
+    0.105,
+    0.252,
+    -0.735
+   ],
+   "meshes": [
+    {
+     "mesh": "art/creatures/models/pig_leg_br_fur.obj",
+     "color": [
+      230,
+      170,
+      156
+     ],
+     "group": "fur"
+    },
+    {
+     "mesh": "art/creatures/models/pig_leg_br_dark.obj",
+     "color": [
+      90,
+      64,
+      56
+     ],
+     "group": "dark"
+    }
+   ],
+   "phase": 0.0,
+   "side": 1,
+   "front": false,
+   "axis": "x"
+  }
+ ],
+ "far": [
+  {
+   "mesh": "art/creatures/models_far/pig_skin.obj",
+   "color": [
+    230,
+    170,
+    156
+   ],
+   "group": "skin"
+  },
+  {
+   "mesh": "art/creatures/models_far/pig_snout.obj",
+   "color": [
+    200,
+    128,
+    120
+   ],
+   "group": "snout"
+  },
+  {
+   "mesh": "art/creatures/models_far/pig_eyes.obj",
+   "color": [
+    20,
+    16,
+    16
+   ],
+   "group": "eyes"
+  },
+  {
+   "mesh": "art/creatures/models_far/pig_fur.obj",
+   "color": [
+    230,
+    170,
+    156
+   ],
+   "group": "fur"
+  },
+  {
+   "mesh": "art/creatures/models_far/pig_dark.obj",
+   "color": [
+    90,
+    64,
+    56
+   ],
+   "group": "dark"
+  }
+ ]
+}

@@ -30,7 +30,8 @@
       40,
       88,
       176
-     ]
+     ],
+     "group": "blue"
     }
    ]
   },
@@ -50,7 +51,8 @@
       40,
       88,
       176
-     ]
+     ],
+     "group": "blue"
     }
    ]
   },
@@ -70,7 +72,8 @@
       40,
       88,
       176
-     ]
+     ],
+     "group": "blue"
     },
     {
      "mesh": "art/creatures/models/peacock_head_eyes.obj",
@@ -78,7 +81,8 @@
       20,
       20,
       20
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/peacock_head_beak.obj",
@@ -86,7 +90,8 @@
       200,
       192,
       160
-     ]
+     ],
+     "group": "beak"
     },
     {
      "mesh": "art/creatures/models/peacock_head_crest.obj",
@@ -94,7 +99,8 @@
       42,
       154,
       160
-     ]
+     ],
+     "group": "crest"
     }
    ]
   },
@@ -114,7 +120,8 @@
       42,
       122,
       72
-     ]
+     ],
+     "group": "train"
     }
    ]
   },
@@ -134,7 +141,8 @@
       42,
       122,
       72
-     ]
+     ],
+     "group": "train"
     },
     {
      "mesh": "art/creatures/models/peacock_train_eye.obj",
@@ -142,7 +150,8 @@
       216,
       176,
       48
-     ]
+     ],
+     "group": "eye"
     }
    ],
    "leaderOnly": true
@@ -163,7 +172,8 @@
       122,
       90,
       58
-     ]
+     ],
+     "group": "brown"
     }
    ],
    "side": -1
@@ -184,7 +194,8 @@
       122,
       90,
       58
-     ]
+     ],
+     "group": "brown"
     }
    ],
    "side": 1
@@ -205,7 +216,8 @@
       138,
       128,
       120
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.0,
@@ -228,7 +240,8 @@
       138,
       128,
       120
-     ]
+     ],
+     "group": "legs"
     }
    ],
    "phase": 0.5,
@@ -243,7 +256,8 @@
     40,
     88,
     176
-   ]
+   ],
+   "group": "blue"
   },
   {
    "mesh": "art/creatures/models_far/peacock_eyes.obj",
@@ -251,7 +265,8 @@
     20,
     20,
     20
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/peacock_beak.obj",
@@ -259,7 +274,8 @@
     200,
     192,
     160
-   ]
+   ],
+   "group": "beak"
   },
   {
    "mesh": "art/creatures/models_far/peacock_crest.obj",
@@ -267,7 +283,8 @@
     42,
     154,
     160
-   ]
+   ],
+   "group": "crest"
   },
   {
    "mesh": "art/creatures/models_far/peacock_train.obj",
@@ -275,7 +292,8 @@
     42,
     122,
     72
-   ]
+   ],
+   "group": "train"
   },
   {
    "mesh": "art/creatures/models_far/peacock_brown.obj",
@@ -283,7 +301,8 @@
     122,
     90,
     58
-   ]
+   ],
+   "group": "brown"
   },
   {
    "mesh": "art/creatures/models_far/peacock_legs.obj",
@@ -291,7 +310,8 @@
     138,
     128,
     120
-   ]
+   ],
+   "group": "legs"
   }
  ]
 }

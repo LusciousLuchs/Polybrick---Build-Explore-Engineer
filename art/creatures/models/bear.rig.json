@@ -30,7 +30,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "rear": [
@@ -55,7 +56,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/bear_head_light.obj",
@@ -63,7 +65,8 @@
       156,
       122,
       90
-     ]
+     ],
+     "group": "light"
     },
     {
      "mesh": "art/creatures/models/bear_head_dark.obj",
@@ -71,7 +74,8 @@
       28,
       20,
       18
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/bear_head_eyes.obj",
@@ -79,7 +83,8 @@
       16,
       12,
       12
-     ]
+     ],
+     "group": "eyes"
     }
    ]
   },
@@ -99,7 +104,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ]
   },
@@ -119,7 +125,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -143,7 +150,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/bear_shin_fl_dark.obj",
@@ -151,7 +159,8 @@
       28,
       20,
       18
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -173,7 +182,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -197,7 +207,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/bear_shin_fr_dark.obj",
@@ -205,7 +216,8 @@
       28,
       20,
       18
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -227,7 +239,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -251,7 +264,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/bear_shin_bl_dark.obj",
@@ -259,7 +273,8 @@
       28,
       20,
       18
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -281,7 +296,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -305,7 +321,8 @@
       96,
       64,
       42
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/bear_shin_br_dark.obj",
@@ -313,7 +330,8 @@
       28,
       20,
       18
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -327,7 +345,8 @@
     96,
     64,
     42
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/bear_light.obj",
@@ -335,7 +354,8 @@
     156,
     122,
     90
-   ]
+   ],
+   "group": "light"
   },
   {
    "mesh": "art/creatures/models_far/bear_dark.obj",
@@ -343,7 +363,8 @@
     28,
     20,
     18
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/bear_eyes.obj",
@@ -351,7 +372,8 @@
     16,
     12,
     12
-   ]
+   ],
+   "group": "eyes"
   }
  ]
 }

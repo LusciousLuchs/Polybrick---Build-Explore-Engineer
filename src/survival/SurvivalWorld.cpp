@@ -2133,6 +2133,88 @@ Result SurvivalWorld::collectEggs(std::uint32_t id) {
   return Result::yes("+ " + std::to_string(n) + " " + rules_.item(item).name + (n == 1 ? "" : "s") + " from " + c.name);
 }
 
+// The pet you aim at, close enough to handle; the message names it.
+static bool nearPet(const Player& p, const life::Ecosystem& life, const life::Creature& c) {
+  const DVec3 m = life.center(c);
+  return std::hypot(m.x - p.pos.x, m.z - p.pos.z) <= SurvivalWorld::kFeedReach && std::abs(m.y - p.pos.y) <= 2.5;
+}
+
+Result SurvivalWorld::canMilk(std::uint32_t id) const {
+  if (player_.dead || !life_) return Result::no("");
+  const life::Creature* c = life_->find(id);
+  if (!c || !c->alive()) return Result::no("");
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty() || rules_.item(hand.item).id != "pb:bucket") return Result::no("");
+  const life::SpeciesDef& sd = life_->species().def(c->species);
+  if (sd.milk.item.empty()) return Result::no("");
+  if (!c->tame) return Result::no("Only one of your own animals lets you milk her");
+  if (!c->female) return Result::no(c->name + " is a male: no milk there");
+  if (c->young) return Result::no(c->name + " is too young to give milk");
+  if (!nearPet(player_, *life_, *c)) return Result::no("Come closer to milk " + c->name);
+  if (!life::Ecosystem::canMilk(*c, sd, clock())) {
+    const double next = c->milked + double(sd.milk.days) * daySeconds() - time_;
+    const int hours = std::max(1, int(std::ceil(next / daySeconds() * 24.0)));
+    return Result::no(c->name + " has been milked: in " + std::to_string(hours) + (hours == 1 ? " hour" : " hours"));
+  }
+  return Result::yes("Milk " + c->name);
+}
+
+Result SurvivalWorld::milk(std::uint32_t id) {
+  Result r = canMilk(id);
+  if (!r.ok) return r;
+  const life::Creature& c = *life_->find(id);
+  const life::SpeciesDef& sd = life_->species().def(c.species);
+  const ItemIndex item = rules_.findItem(sd.milk.item);
+  if (item == kNoItem) return Result::no("");
+  const int base = life_->milk(id, clock());
+  if (base <= 0) return Result::no("");
+  const int n = base + int(std::floor(float(base) * kHusbandryYield * skillFraction(Skill::Husbandry) + 1e-4f));
+  const int over = player_.inv.add(item, n);
+  if (over > 0) player_.handOutput.items[item] += over;
+  r = Result::yes("+ " + std::to_string(n) + " " + rules_.item(item).name + " from " + c.name);
+  if (const std::string up = gainSkill(Skill::Husbandry, 4.0f); !up.empty()) r.message += " " + up;
+  return r;
+}
+
+Result SurvivalWorld::canShear(std::uint32_t id) const {
+  if (player_.dead || !life_) return Result::no("");
+  const life::Creature* c = life_->find(id);
+  if (!c || !c->alive()) return Result::no("");
+  const ItemStack& hand = player_.inv.slots[std::size_t(player_.hotbar)];
+  if (hand.empty()) return Result::no("");
+  const ItemDef& tool = rules_.item(hand.item);
+  if (!tool.isTool || tool.tool.kind != "shears") return Result::no("");
+  const life::SpeciesDef& sd = life_->species().def(c->species);
+  if (sd.wool.item.empty()) return Result::no("");
+  if (!c->tame) return Result::no("Only one of your own animals stands still for the shears");
+  if (c->young) return Result::no(c->name + " is too young to shear");
+  if (!nearPet(player_, *life_, *c)) return Result::no("Come closer to shear " + c->name);
+  if (c->shorn) {
+    const double next = c->shornAt + double(sd.wool.days) * daySeconds() - time_;
+    const int days = std::max(1, int(std::ceil(next / daySeconds())));
+    return Result::no(c->name + " was shorn: the fleece is back in " + std::to_string(days) + (days == 1 ? " day" : " days"));
+  }
+  return Result::yes("Shear " + c->name);
+}
+
+Result SurvivalWorld::shear(std::uint32_t id) {
+  Result r = canShear(id);
+  if (!r.ok) return r;
+  const life::Creature& c = *life_->find(id);
+  const life::SpeciesDef& sd = life_->species().def(c.species);
+  const ItemIndex item = rules_.findItem(sd.wool.item);
+  if (item == kNoItem) return Result::no("");
+  const int base = life_->shear(id, clock());
+  if (base <= 0) return Result::no("");
+  const int n = base + int(std::floor(float(base) * kHusbandryYield * skillFraction(Skill::Husbandry) + 1e-4f));
+  player_.inv.wear(player_.hotbar, wearAmount());
+  const int over = player_.inv.add(item, n);
+  if (over > 0) player_.handOutput.items[item] += over;
+  r = Result::yes("+ " + std::to_string(n) + " " + rules_.item(item).name + " from " + c.name);
+  if (const std::string up = gainSkill(Skill::Husbandry, 4.0f); !up.empty()) r.message += " " + up;
+  return r;
+}
+
 Result SurvivalWorld::callPets() {
   if (player_.dead || !life_) return Result::no("");
   if (life_->tameCount() == 0) return Result::no("You haven't tamed any animals yet");

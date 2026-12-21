@@ -144,6 +144,8 @@ bool CreatureRenderer::loadRig(const std::string& rel, const std::string& root, 
     part.side = int(p.integer("side", 0));
     part.front = p.get("front").asBool(false);
     part.leaderOnly = p.get("leaderOnly").asBool(false);
+    part.maleOnly = p.get("maleOnly").asBool(false);
+    part.femaleOnly = p.get("femaleOnly").asBool(false);
     part.swingY = p.str("axis", "x") == "y";
     if (p.get("rear").isArray()) {
       part.hasRear = true;
@@ -151,11 +153,12 @@ bool CreatureRenderer::loadRig(const std::string& rel, const std::string& root, 
     }
     if (part.role == Role::Leg) leg = std::max(leg, part.pivot.y);
     for (json::Value m : p.get("meshes").items())
-      part.pieces.push_back({meshFor(m.str("mesh"), root, errors), rgbOf(m.get("color"))});
+      part.pieces.push_back({meshFor(m.str("mesh"), root, errors), rgbOf(m.get("color")), m.str("group") == "wool"});
     index[part.name] = int(rig.parts.size());
     rig.parts.push_back(std::move(part));
   }
-  for (json::Value m : r.get("far").items()) rig.far.push_back({meshFor(m.str("mesh"), root, errors), rgbOf(m.get("color"))});
+  for (json::Value m : r.get("far").items())
+    rig.far.push_back({meshFor(m.str("mesh"), root, errors), rgbOf(m.get("color")), m.str("group") == "wool"});
   rig.legLength = leg > 0 ? leg : rig.height * 0.3f;
   // The hips: the middle of the front legs' joints, and of the hind legs'.
   int nf = 0, nh = 0;
@@ -379,7 +382,7 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
 
   if (distance > 45 && !rig.far.empty()) {
     for (const Piece& p : rig.far)
-      if (p.mesh >= 0) r.drawMesh(meshes_[std::size_t(p.mesh)], root, colourOf(p.color), 0.12f);
+      if (p.mesh >= 0 && !(p.wool && c.shorn)) r.drawMesh(meshes_[std::size_t(p.mesh)], root, colourOf(p.color), 0.12f);
     return;
   }
 
@@ -509,9 +512,9 @@ void CreatureRenderer::draw(BrickRenderer& r, const life::Ecosystem& eco, const 
       if (bodyRear != 0) local = MatrixMultiply(local, about(p.hasRear ? p.rear : rig.hindHip, bodyRear, 0));
     }
     world[i] = MatrixMultiply(local, p.parent >= 0 ? world[std::size_t(p.parent)] : root);
-    if (p.leaderOnly && !c.leader) continue;
+    if ((p.leaderOnly && !c.leader) || (p.maleOnly && c.female) || (p.femaleOnly && !c.female)) continue;
     for (const Piece& pc : p.pieces)
-      if (pc.mesh >= 0) r.drawMesh(meshes_[std::size_t(pc.mesh)], world[i], colourOf(pc.color), 0.12f);
+      if (pc.mesh >= 0 && !(pc.wool && c.shorn)) r.drawMesh(meshes_[std::size_t(pc.mesh)], world[i], colourOf(pc.color), 0.12f);
   }
 }
 

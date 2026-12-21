@@ -30,7 +30,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     },
     {
      "mesh": "art/creatures/models/scorpion_body_eyes.obj",
@@ -38,7 +39,8 @@
       12,
       10,
       10
-     ]
+     ],
+     "group": "eyes"
     }
    ]
   },
@@ -58,7 +60,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.0,
@@ -82,7 +85,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.5,
@@ -106,7 +110,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.5,
@@ -130,7 +135,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.0,
@@ -154,7 +160,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.0,
@@ -178,7 +185,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.5,
@@ -202,7 +210,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.5,
@@ -226,7 +235,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "phase": 0.0,
@@ -250,7 +260,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "side": -1
@@ -271,7 +282,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     }
    ],
    "side": 1
@@ -292,7 +304,8 @@
       92,
       64,
       48
-     ]
+     ],
+     "group": "shell"
     },
     {
      "mesh": "art/creatures/models/scorpion_stinger_tip.obj",
@@ -300,7 +313,8 @@
       208,
       122,
       42
-     ]
+     ],
+     "group": "tip"
     }
    ]
   }
@@ -312,7 +326,8 @@
     92,
     64,
     48
-   ]
+   ],
+   "group": "shell"
   },
   {
    "mesh": "art/creatures/models_far/scorpion_eyes.obj",
@@ -320,7 +335,8 @@
     12,
     10,
     10
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/scorpion_tip.obj",
@@ -328,7 +344,8 @@
     208,
     122,
     42
-   ]
+   ],
+   "group": "tip"
   }
  ]
 }

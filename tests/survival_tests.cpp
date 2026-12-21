@@ -3301,7 +3301,7 @@ static void testBrewing() {
 
 // Birds (0.21): what they leave, what they lay, the nests, and a tame hen's eggs collected from her.
 static void testBirds() {
-  CHECK(g_species.size() == 21);
+  CHECK(g_species.size() == 26);
   for (const char* id : {"pb:feather", "pb:down", "pb:poultry", "pb:roast_poultry", "pb:egg", "pb:fried_egg"})
     CHECK(g_rules.findItem(id) != kNoItem);
   CHECK(g_rules.item(item("pb:roast_poultry")).food.hunger > g_rules.item(item("pb:poultry")).food.hunger);
@@ -3357,6 +3357,85 @@ static void testBirds() {
   if (found) CHECK(perch.y > w.player().pos.y + 1.5);
 }
 
+static void testLivestock() {
+  for (const char* id : {"pb:beef", "pb:roast_beef", "pb:pork", "pb:roast_pork", "pb:mutton", "pb:roast_mutton", "pb:milk",
+                         "pb:wool", "pb:bucket", "pb:iron_shears"})
+    CHECK(g_rules.findItem(id) != kNoItem);
+  for (const char* id : {"roast_beef", "roast_pork", "roast_mutton", "make_bucket", "forge_iron_shears"})
+    CHECK(g_rules.findProcess(id) < g_rules.processes().size());
+  CHECK(g_rules.item(item("pb:iron_shears")).tool.kind == "shears");
+  CHECK(g_rules.item(item("pb:milk")).food.thirst > 0 && g_rules.item(item("pb:roast_beef")).food.hunger > g_rules.item(item("pb:beef")).food.hunger);
+  // Every livestock species is tameable with real items and leaves real items.
+  int kept = 0;
+  for (const life::SpeciesDef& d : g_species.defs()) {
+    if (d.milk.item.empty() && d.wool.item.empty()) continue;
+    ++kept;
+    CHECK(d.tameable() && !d.model.empty());
+    if (!d.milk.item.empty()) CHECK(g_rules.findItem(d.milk.item) != kNoItem);
+    if (!d.wool.item.empty()) CHECK(g_rules.findItem(d.wool.item) != kNoItem);
+    for (const std::string& f : d.tameFoods) CHECK(g_rules.findItem(f) != kNoItem);
+  }
+  CHECK(kept == 4);  // cow, sheep, goat, llama (pigs are for meat)
+  // Milk a cow with a bucket; shear a sheep with shears.
+  WorldInfo info;
+  info.gen.seed = 4;
+  info.gen.generatorVersion = 2;
+  SurvivalWorld w(g_rules, g_features, info, &g_species);
+  w.startNew();
+  clearAnimals(w);
+  const std::uint32_t cow = placeAnimal(w, "pb:cow", 2);
+  const std::uint32_t sheep = placeAnimal(w, "pb:sheep", 2.5);
+  Player& p = w.player();
+  const int hand = p.hotbar;
+  p.inv.slots[std::size_t(hand)] = {item("pb:bucket"), 1};
+  CHECK(!w.canMilk(cow).ok && !w.canMilk(cow).message.empty());  // wild: it tells you why
+  w.life()->makeTame(cow, w.time());
+  w.life()->makeTame(sheep, w.time());
+  {
+    life::Creature* c = w.life()->findMut(cow);
+    c->young = false;
+    c->female = false;
+    CHECK(!w.canMilk(cow).ok && w.canMilk(cow).message.find("male") != std::string::npos);
+    c->female = true;
+  }
+  CHECK(w.canMilk(cow).ok);
+  const int milkBefore = w.player().inv.count(item("pb:milk"));
+  Result r = w.milk(cow);
+  CHECK(r.ok && r.message.find("Milk") != std::string::npos);
+  CHECK(w.player().inv.count(item("pb:milk")) == milkBefore + 4);
+  CHECK(!w.milk(cow).ok && w.canMilk(cow).message.find("milked") != std::string::npos);
+  CHECK(!w.canShear(cow).ok && w.canShear(cow).message.empty());  // not holding shears, and a cow has no fleece
+  p.inv.slots[std::size_t(hand)] = {item("pb:iron_shears"), 1, 400};
+  const float sharp = p.inv.slots[std::size_t(hand)].durability;
+  CHECK(!w.canShear(cow).ok && w.canShear(cow).message.empty());
+  {
+    life::Creature* c = w.life()->findMut(sheep);
+    c->young = false;
+  }
+  CHECK(w.canShear(sheep).ok);
+  r = w.shear(sheep);
+  CHECK(r.ok && r.message.find("Wool") != std::string::npos);
+  CHECK(w.player().inv.count(item("pb:wool")) == 3);
+  CHECK(w.life()->find(sheep)->shorn);
+  CHECK(p.inv.slots[std::size_t(hand)].durability < sharp);
+  CHECK(!w.shear(sheep).ok && w.canShear(sheep).message.find("shorn") != std::string::npos);
+  // Saved with the world.
+  const std::string dir = "build/test_world_livestock";
+  std::filesystem::remove_all(dir);
+  std::string errors;
+  CHECK(w.save(dir, errors));
+  WorldInfo info2;
+  double t2 = 0;
+  CHECK(SurvivalWorld::readInfo(dir, info2, &t2, errors));
+  SurvivalWorld w2(g_rules, g_features, info2, &g_species);
+  CHECK(w2.load(dir, errors));
+  if (!errors.empty()) std::printf("load: %s\n", errors.c_str());
+  const life::Creature* s2 = w2.life()->find(sheep);
+  CHECK(s2 && s2->tame && s2->shorn && s2->shornAt == w.life()->find(sheep)->shornAt);
+  const life::Creature* c2 = w2.life()->find(cow);
+  CHECK(c2 && c2->female && c2->milked == w.life()->find(cow)->milked);
+}
+
 int main() {
   std::string errors;
   if (!g_parts.loadPack("data", errors) || !g_features.load("data/world/features.json", errors) ||
@@ -3391,6 +3470,7 @@ int main() {
   testOrchards();
   testBrewing();
   testBirds();
+  testLivestock();
   testContinentWorld(4);
   testContinentWorld(5);
   return testResult();

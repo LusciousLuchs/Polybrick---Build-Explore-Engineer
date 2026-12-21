@@ -38,7 +38,7 @@ their release order.
 | Orchards: strawberries, blueberries, grapes and six fruit trees as perennial crops that grow, then bear in season year after year; chill, late frost and frost-tender citrus; picking leaves the plant; grubbing up | Built (`survival/Farming`, `data/survival/crops.json`, section 13) |
 | From field to table: sickles reap a 3 × 3 of grain plots; sheaves threshed with a flail on a threshing floor; a quern for flour and cornmeal; a bread oven for four breads; a crock for sauerkraut; compost heaps and compost that feeds a plot; hay; salt flats | Built (`survival/Farming`, `data/survival/{items,processes,stations}.json`, section 13) |
 | Leaves and grass: leafy trees, bushes, grass blades and reeds, shaded dark inside and light at the tips, in three levels of detail | Built (`art/nature`, `render/NatureRenderer`, section 15) |
-| Wildlife: 21 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects; birds that fly, swim and roost, nests and eggs | Built (`pb_life`, `art/creatures`, section 11) |
+| Wildlife: 26 species in two groups (enemies and neutrals), behaviour, regional spawning, hunting and butchering, taming, Blender-made animals, hit effects; birds that fly, swim and roost, nests and eggs; livestock with a sex, young that grow up, milk and wool | Built (`pb_life`, `art/creatures`, section 11) |
 | Controls: one rebindable set for every mode (On foot, Building, Vehicle, Orbit camera, Editing), one walking body shared by survival and creative, the Settings window | Built (`src/app/Controls`, `src/game/Walker`, section 6) |
 | Everything else in this document | Planned |
 
@@ -557,9 +557,9 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 - **Species are data** (`data/life/species.json`): size, health, speeds, senses, temperament (skittish, wary,
   defensive, territorial, predator, hostile), schedule (day, night, twilight, always), diet, traits (herd, pack,
   sentinel, freeze, zig-zag, pounce, charge, rear, stalk, burrow, ambush, venom, ...), what each fears and hunts,
-  drops, and density per biome. Twenty-one species: rabbit, fox, deer, boar, wolf, bear, zebra, horse (0.10.3),
-  giraffe, elephant, lion, giant scorpion, giant spider, and the eight birds of 0.21.0: pigeon, seagull, wild chicken,
-  wild turkey, peacock, swan, goose, duck.
+  drops, and density per biome. Twenty-six species: rabbit, fox, deer, boar, wolf, bear, zebra, horse (0.10.3),
+  giraffe, elephant, lion, giant scorpion, giant spider, the eight birds of 0.21.0: pigeon, seagull, wild chicken,
+  wild turkey, peacock, swan, goose, duck, and the livestock of 0.22.0: cow, pig, sheep, goat, llama.
 - **Behaviour** is a mode machine per animal (graze, browse, rest, sleep, alert, freeze, flee, warn, stalk, chase,
   charge, attack, ambush, ...). Each animal decides four times a second (once a second when far), and moves every frame.
   Herds follow a leader, packs hunt together, mothers guard young, prey tires when chased.
@@ -634,6 +634,17 @@ Owned animals, hired workers and named NPCs always stay individual entities, at 
 
 The design this grows into:
 
+- **Livestock (0.22.0; `SpeciesDef::growDays/milk/wool`, `Creature::female/grow/adultScale/milked/shornAt/shorn`):**
+  every animal is rolled male or female at spawn (a group's leader male, or female for a `matriarch` species: the
+  elephant); only females lay. A young one spawns part-grown (`grow` 0–0.6) at 60–84% of its `adultScale` and half to
+  full health, and `update` grows it by world time elapsed (not ticks, so sleep and loads count) to adulthood in
+  `growDays`. `milk {item, count, days}` and `wool {item, count, days}` on a tameable species: `Ecosystem::milk`
+  gives `count` from a tame adult female once per `days` (`milked`), `Ecosystem::shear` from a tame adult once per
+  `days` (`shornAt`; `shorn` is settled against the clock each update and the renderer skips the rig's `wool` colour
+  group while it's set). `SurvivalWorld::canMilk/milk` need a bucket in hand, `canShear/shear` shears (tool kind
+  `shears`, which the shears wear), both within `kFeedReach`; Husbandry adds up to `kHusbandryYield` more. The client
+  uses them before feeding in the Use handler, in the aim text (", female"/", male" on sexed species, ", shorn") and
+  on the pet card. The rig's `maleOnly`/`femaleOnly` part flags (`CreatureRenderer::Part`) pick the parts drawn.
 - **Species and NPC behaviour:**
   - Each species is data plus behaviour code: senses, needs, activities, group structure, and responses to players.
   - A utility AI chooses what to do, and small behaviour trees carry it out.

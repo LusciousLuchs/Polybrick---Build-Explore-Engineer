@@ -30,7 +30,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/lion_body_light.obj",
@@ -38,7 +39,8 @@
       230,
       207,
       162
-     ]
+     ],
+     "group": "light"
     }
    ]
   },
@@ -58,7 +60,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/lion_head_eyes.obj",
@@ -66,7 +69,8 @@
       42,
       28,
       12
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/lion_head_dark.obj",
@@ -74,7 +78,8 @@
       58,
       36,
       24
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -94,7 +99,8 @@
       110,
       68,
       34
-     ]
+     ],
+     "group": "mane"
     }
    ],
    "leaderOnly": true
@@ -115,7 +121,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/lion_tail_mane.obj",
@@ -123,7 +130,8 @@
       110,
       68,
       34
-     ]
+     ],
+     "group": "mane"
     }
    ]
   },
@@ -143,7 +151,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -167,7 +176,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": -1,
@@ -189,7 +199,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -213,7 +224,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": 1,
@@ -235,7 +247,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -259,7 +272,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": -1,
@@ -281,7 +295,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -305,7 +320,8 @@
       200,
       156,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "side": 1,
@@ -319,7 +335,8 @@
     200,
     156,
     90
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/lion_light.obj",
@@ -327,7 +344,8 @@
     230,
     207,
     162
-   ]
+   ],
+   "group": "light"
   },
   {
    "mesh": "art/creatures/models_far/lion_eyes.obj",
@@ -335,7 +353,8 @@
     42,
     28,
     12
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/lion_dark.obj",
@@ -343,7 +362,8 @@
     58,
     36,
     24
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/lion_mane.obj",
@@ -351,7 +371,8 @@
     110,
     68,
     34
-   ]
+   ],
+   "group": "mane"
   }
  ]
 }

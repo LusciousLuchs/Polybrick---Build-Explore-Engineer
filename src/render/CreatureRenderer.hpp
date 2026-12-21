@@ -41,6 +41,7 @@ class CreatureRenderer {
   struct Piece {
     int mesh = -1;
     foundry::compat::Color color{255, 255, 255, 255};
+    bool wool = false;  // the "wool" colour group: not drawn on a shorn animal
   };
   struct Part {
     std::string name;
@@ -51,6 +52,7 @@ class CreatureRenderer {
     float phase = 0;
     int side = 0;
     bool front = false, leaderOnly = false, swingY = false;
+    bool maleOnly = false, femaleOnly = false;  // drawn on one sex only (horns, udders)
     bool hasRear = false;
     foundry::compat::Vector3 rear{};
   };

@@ -30,7 +30,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_body_spots.obj",
@@ -38,7 +39,8 @@
       138,
       84,
       40
-     ]
+     ],
+     "group": "spots"
     }
    ]
   },
@@ -58,7 +60,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_neck_spots.obj",
@@ -66,7 +69,8 @@
       138,
       84,
       40
-     ]
+     ],
+     "group": "spots"
     }
    ]
   },
@@ -86,7 +90,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_head_dark.obj",
@@ -94,7 +99,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/giraffe_head_eyes.obj",
@@ -102,7 +108,8 @@
       12,
       10,
       10
-     ]
+     ],
+     "group": "eyes"
     }
    ]
   },
@@ -122,7 +129,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_tail_dark.obj",
@@ -130,7 +138,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     }
    ]
   },
@@ -150,7 +159,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -174,7 +184,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_shin_fl_dark.obj",
@@ -182,7 +193,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -204,7 +216,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -228,7 +241,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_shin_fr_dark.obj",
@@ -236,7 +250,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -258,7 +273,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -282,7 +298,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_shin_bl_dark.obj",
@@ -290,7 +307,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -312,7 +330,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -336,7 +355,8 @@
       216,
       168,
       90
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/giraffe_shin_br_dark.obj",
@@ -344,7 +364,8 @@
       60,
       42,
       30
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -358,7 +379,8 @@
     216,
     168,
     90
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/giraffe_spots.obj",
@@ -366,7 +388,8 @@
     138,
     84,
     40
-   ]
+   ],
+   "group": "spots"
   },
   {
    "mesh": "art/creatures/models_far/giraffe_dark.obj",
@@ -374,7 +397,8 @@
     60,
     42,
     30
-   ]
+   ],
+   "group": "dark"
   },
   {
    "mesh": "art/creatures/models_far/giraffe_eyes.obj",
@@ -382,7 +406,8 @@
     12,
     10,
     10
-   ]
+   ],
+   "group": "eyes"
   }
  ]
 }

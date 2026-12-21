@@ -93,8 +93,11 @@ std::uint32_t Ecosystem::spawn(SpeciesIndex s, DVec3 pos, std::uint32_t group, b
   c.young = young;
   c.home = home ? home : regionAt(pos.x, pos.z);
   c.rng = noise::mix64(seed_ ^ noise::mix64(c.id * 0x9E37ull + s));
-  c.scale = (d.scaleMin + (d.scaleMax - d.scaleMin) * rand(c)) * (young ? 0.6f : 1.0f);
-  c.maxHealth = c.health = d.health * (young ? 0.5f : 1.0f) * std::max(0.1f, healthScale);
+  c.adultScale = d.scaleMin + (d.scaleMax - d.scaleMin) * rand(c);
+  c.grow = young ? rand(c) * 0.6f : 1.0f;  // a young one met in the wild is some way along
+  c.scale = c.adultScale * (young ? 0.6f + 0.4f * c.grow : 1.0f);
+  c.maxHealth = c.health = d.health * (young ? 0.5f + 0.5f * c.grow : 1.0f) * std::max(0.1f, healthScale);
+  c.female = leader ? d.has(kMatriarch) : rand(c) < 0.5f;
   c.yaw = float(rand(c) * 2 * kPi);
   c.hunger = rand(c) * 0.5f;
   c.think = rand(c) * 0.5f;
@@ -966,7 +969,7 @@ void Ecosystem::thinkTame(Creature& c, const Habitat& h, const Observer& player,
   c.think = 0.25f + rand(c) * 0.1f;
   c.hunger = 0;
   // An egg a day, by daylight.
-  if (!d.lays.empty() && clock.daylight() && !c.young) {
+  if (!d.lays.empty() && clock.daylight() && !c.young && c.female) {
     if (c.laid < 0) c.laid = clock.time - clock.daySeconds * 0.5;
     else if (clock.time - c.laid >= clock.daySeconds) {
       c.laid = clock.time;
@@ -1459,6 +1462,25 @@ int Ecosystem::takeEggs(std::uint32_t id) {
   return n;
 }
 
+int Ecosystem::milk(std::uint32_t id, const Clock& clock) {
+  Creature* c = findMut(id);
+  if (!c || !c->alive()) return 0;
+  const SpeciesDef& d = lib_.def(c->species);
+  if (!canMilk(*c, d, clock)) return 0;
+  c->milked = clock.time;
+  return d.milk.count;
+}
+
+int Ecosystem::shear(std::uint32_t id, const Clock& clock) {
+  Creature* c = findMut(id);
+  if (!c || !c->alive()) return 0;
+  const SpeciesDef& d = lib_.def(c->species);
+  if (!canShear(*c, d)) return 0;
+  c->shornAt = clock.time;
+  c->shorn = true;
+  return d.wool.count;
+}
+
 std::vector<std::uint32_t> Ecosystem::takeThefts() {
   std::vector<std::uint32_t> out;
   out.swap(thefts_);
@@ -1865,6 +1887,9 @@ void Ecosystem::act(Creature& c, float dt, const Habitat& h, const Observer& pla
 // ---- The frame ---------------------------------------------------------------------------------------------------------
 
 void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const Clock& clock) {
+  // World time gone by since the last update: normally dt, more when the clock was jumped (sleep, a load).
+  const double elapsed = lastTime_ < 0 ? double(dt) : std::clamp(clock.time - lastTime_, 0.0, 30.0 * clock.daySeconds);
+  lastTime_ = clock.time;
   if (dt <= 0) return;
   dt = std::min(dt, 0.25f);
   spawnCheck_ -= dt;
@@ -1899,6 +1924,17 @@ void Ecosystem::update(float dt, const Habitat& h, const Observer& player, const
     c.anger = std::max(0.0f, c.anger - dt);
     c.hold = std::max(0.0f, c.hold - dt);
     if (d.hungerHours > 0 && !c.tame) c.hunger = std::min(1.0f, c.hunger + dt / float(d.hungerHours * clock.daySeconds / 24.0));
+    // Growing up: a young one fills out over the species' growDays (of world time, so a night slept through
+    // counts), then counts as an adult.
+    if (c.young && d.growDays > 0 && clock.daySeconds > 0) {
+      c.grow = std::min(1.0f, c.grow + float(elapsed / (d.growDays * clock.daySeconds)));
+      c.scale = c.adultScale * (0.6f + 0.4f * c.grow);
+      const float mh = d.health * (0.5f + 0.5f * c.grow) * (c.tame ? 1.0f : std::max(0.1f, healthScale));
+      c.health = std::min(mh, c.health * mh / std::max(0.1f, c.maxHealth));
+      c.maxHealth = mh;
+      if (c.grow >= 1) c.young = false;
+    }
+    if (!d.wool.item.empty()) c.shorn = c.shornAt >= 0 && clock.time - c.shornAt < double(d.wool.days) * clock.daySeconds;
     if (d.has(kSwim) && !c.flying && !c.perched) c.swimming = h.water(c.pos.x, c.pos.z);
     if (c.stunned > 0) {  // reeling: no thinking, moving or attacking
       c.stunned = std::max(0.0f, c.stunned - dt);
@@ -2019,10 +2055,13 @@ void Ecosystem::write(json::Writer& w) const {
     w.key("pos").beginArray().value(c.pos.x).value(c.pos.y).value(c.pos.z).endArray();
     w.key("yaw").value(double(c.yaw)).key("scale").value(double(c.scale));
     w.key("health").value(double(c.health)).key("maxHealth").value(double(c.maxHealth));
-    w.key("young").value(c.young).key("stay").value(c.stay);
+    w.key("young").value(c.young).key("stay").value(c.stay).key("female").value(c.female);
     w.key("stayAt").beginArray().value(c.stayAt.x).value(c.stayAt.y).value(c.stayAt.z).endArray();
     if (c.eggs > 0) w.key("eggs").value(c.eggs);
     if (c.laid >= 0) w.key("laid").value(c.laid);
+    if (c.young) w.key("grow").value(double(c.grow)).key("adultScale").value(double(c.adultScale));
+    if (c.milked >= 0) w.key("milked").value(c.milked);
+    if (c.shornAt >= 0) w.key("shornAt").value(c.shornAt);
     w.endObject();
   }
   w.endArray().endObject();
@@ -2064,6 +2103,14 @@ void Ecosystem::read(const json::Value& v, std::string& warnings) {
     c.stayAt = vec(t.get("stayAt"), pos);
     c.eggs = int(std::clamp<std::int64_t>(t.integer("eggs", 0), 0, 12));
     c.laid = t.number("laid", -1);
+    c.female = t.get("female").asBool(c.female);
+    if (c.young) {
+      c.grow = std::clamp(float(t.number("grow", c.grow)), 0.0f, 1.0f);
+      c.adultScale = std::clamp(float(t.number("adultScale", c.scale / 0.6f)), 0.2f, 5.0f);
+    }
+    c.milked = t.number("milked", -1);
+    c.shornAt = t.number("shornAt", -1);
+    c.shorn = c.shornAt >= 0;  // the first update settles it against the clock
     c.hunger = 0;
     c.mode = Mode::Idle;
   }

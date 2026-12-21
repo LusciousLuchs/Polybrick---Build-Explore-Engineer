@@ -93,6 +93,7 @@ enum Trait : std::uint32_t {
   kHonk = 1u << 28,      // tame: honks when an enemy comes near you
   kDabble = 1u << 29,    // feeds tail-up on the water
   kGuardNest = 1u << 30, // comes at whoever takes eggs from a nest near it
+  kMatriarch = 1u << 31, // a herd's leader is female (elephants)
 };
 bool traitFromId(const std::string& id, Trait& out);
 const char* traitId(Trait t);
@@ -150,6 +151,15 @@ struct SpeciesDef {
   std::vector<std::string> tameFoods;  // item ids; empty: it can't be tamed
   int tameMin = 0, tameMax = 0;
   std::string lays;           // tame: the item (an egg) it lays once a day; empty: none
+  // Livestock (0.22): young grow up over growDays; a tame adult female gives `milk` into a bucket once in
+  // milk.days; `wool` comes off with shears every wool.days (the model's "wool" goes with it until it's grown back).
+  float growDays = 6;
+  struct Yield {
+    std::string item;         // empty: none
+    int count = 1;
+    float days = 1;
+  };
+  Yield milk, wool;
 
   bool has(Trait t) const { return (traits & t) != 0; }
   bool enemy() const { return kind == Kind::Enemy; }

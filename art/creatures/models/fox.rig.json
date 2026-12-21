@@ -30,7 +30,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/fox_body_white.obj",
@@ -38,7 +39,8 @@
       238,
       230,
       218
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -58,7 +60,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/fox_head_eyes.obj",
@@ -66,7 +69,8 @@
       20,
       16,
       16
-     ]
+     ],
+     "group": "eyes"
     },
     {
      "mesh": "art/creatures/models/fox_head_dark.obj",
@@ -74,7 +78,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     },
     {
      "mesh": "art/creatures/models/fox_head_white.obj",
@@ -82,7 +87,8 @@
       238,
       230,
       218
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -102,7 +108,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     },
     {
      "mesh": "art/creatures/models/fox_tail_white.obj",
@@ -110,7 +117,8 @@
       238,
       230,
       218
-     ]
+     ],
+     "group": "white"
     }
    ]
   },
@@ -130,7 +138,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -154,7 +163,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -176,7 +186,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -200,7 +211,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -222,7 +234,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.5,
@@ -246,7 +259,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": -1,
@@ -268,7 +282,8 @@
       206,
       110,
       44
-     ]
+     ],
+     "group": "fur"
     }
    ],
    "phase": 0.0,
@@ -292,7 +307,8 @@
       42,
       34,
       32
-     ]
+     ],
+     "group": "dark"
     }
    ],
    "side": 1,
@@ -306,7 +322,8 @@
     206,
     110,
     44
-   ]
+   ],
+   "group": "fur"
   },
   {
    "mesh": "art/creatures/models_far/fox_white.obj",
@@ -314,7 +331,8 @@
     238,
     230,
     218
-   ]
+   ],
+   "group": "white"
   },
   {
    "mesh": "art/creatures/models_far/fox_eyes.obj",
@@ -322,7 +340,8 @@
     20,
     16,
     16
-   ]
+   ],
+   "group": "eyes"
   },
   {
    "mesh": "art/creatures/models_far/fox_dark.obj",
@@ -330,7 +349,8 @@
     42,
     34,
     32
-   ]
+   ],
+   "group": "dark"
   }
  ]
 }

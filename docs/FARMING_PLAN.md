@@ -296,9 +296,19 @@ features (`nest`, `nest_waterfowl`) with eggs in spring and summer that regrow i
 
 ## 7. Animal husbandry
 
+**Livestock (built, 0.22.0).** Five farm animals in Blender (`art/creatures/build_creatures.py`: `cow`, `pig`,
+`sheep`, `goat`, `llama`), each with parts drawn for one sex only (`maleOnly`/`femaleOnly` in the rig: a bull's
+tusks are a boar's, a cow's udder, a ram's and a billy's horns, a nanny's small ones) and, for sheep and llamas, a
+`wool` colour group that isn't drawn while the animal is shorn. Wild herds live by biome: cows on the grasslands,
+pigs in forest, swamp and jungle, sheep and goats in the hills and mountains, llamas on the high ground. Every one is
+male or female, the young grow up, and the tame ones give milk and wool as below. `SpeciesDef::growDays`, `milk` and
+`wool` (`{item, count, days}`), `Creature::female/grow/adultScale/milked/shornAt/shorn`, `Ecosystem::milk/shear`,
+`SurvivalWorld::canMilk/milk/canShear/shear`. Pens, care, breeding, manure and dairy are 0.22.1 and later.
+
 - **Male and female.** Every animal is male or female, rolled at birth. A herd's leader is male, except an elephant
-  herd, which is led by a female. The aim text says which ("Cow, female").
-- **Young grow up.** Young grow to adult size over their species' `growDays`.
+  herd, which is led by a female (`matriarch`). The aim text says which ("Cow  -  neutral, female").
+- **Young grow up.** Young grow to adult size over their species' `growDays` of world time (a night slept through
+  counts): size, health and the milk and wool come with adulthood.
 - **Pens:**
   - A fence is any built barrier, plus a craftable **gate** that opens with Interact.
   - The new "Keep here" command makes a tame animal roam inside the enclosure around it. It's found by a flood fill
@@ -322,12 +332,14 @@ features (`nest`, `nest_waterfowl`) with eggs in spring and summer that regrow i
   | Chicken, duck, goose, turkey | Eggs, 3 to hatch | 1 per egg |
 
 - **Products:**
-  - **Milk:** an adult female cow, goat or sheep gives milk once a day (cow 4, goat 2, sheep 1). Hold a bucket and use
-    it on her.
+  - **Milk (built):** an adult female cow, goat or sheep gives milk once a day (cow 4, goat 2, sheep 1). Hold a bucket
+    (four planks and cordage at a workbench) and use it on her. Milk is a drink and a food that keeps a day.
   - **Eggs:** hens lay daily in summer, every other day in spring and autumn, and rarely in winter. Ducks, geese and
     turkeys lay less often.
-  - **Wool:** shear sheep and llamas with shears every 6 days. Wool is spun into yarn and woven into cloth for warmer
-    clothes.
+  - **Wool (built, as an item):** shear sheep and llamas with iron shears (two ingots at an anvil) every 6 days (sheep 3,
+    llama 4); a shorn animal shows its skin till the fleece grows back. Wool is to be spun into yarn and woven into
+    cloth for warmer clothes (later).
+  - **Meat (built):** beef, pork and mutton, raw and roast, from cows, pigs and sheep; goats and llamas leave meat.
   - **Manure:** builds up in a pen. Shovel it into the compost.
 - **Dairy:**
   - A churn makes butter.
@@ -494,7 +506,8 @@ something sooner.
 | 0.20 Orchards (built) | Strawberries, blueberries, grapes and six fruit trees as perennial crops: planted from runners, cuttings and saplings off the wild plants; grown in 10–18 days, then fruit in season year after year; apples need a cold night between crops, a late frost takes the peach and apricot blossom, citrus dies in a frost; grubbing up with a hoe |
 | 0.20.1 Brewing (built) | Wine, berry and peach wine, cider, ale and kvass fermented in a crock; a barrel that brews by the batch and ages wine; drinks warm you and make you tipsy, then drunk, then sick (distilling and mead wait for the still and for bees) |
 | 0.21 Birds (built) | Flying (take-off, cruise, landing, V flocks, roosting in trees and on roofs) and swimming; the eight birds in Blender; nests with eggs in spring and summer; seagulls stealing from your hand; geese and swans hissing, beating with their wings and guarding nests; geese gone in winter; tame birds laying; poultry, eggs, feathers and down |
-| 0.22 Livestock | Cows, pigs, sheep, goats, llamas (Blender); male and female; breeding and young; pens, gates, troughs, hay; milk, eggs, wool, manure; chickens, ducks, geese and turkeys kept; kinds of meat |
+| 0.22 Livestock (built, part 1) | Cows, pigs, sheep, goats, llamas (Blender); male and female; young that grow up; milk (bucket), wool (shears), beef, pork and mutton; wild herds by biome |
+| 0.22.1 Pens | Gates, "Keep here" pens, troughs and hay, water and shelter, contentment, breeding and birth, manure |
 | 0.23 Dairy and butchering | Butter; cheese and ageing; the butchering frame and meathook; carrying and dragging carcasses; the cut mini-game; fat, tallow, bone meal, sinew, feathers |
 | 0.24 Two-legged bodies | Blender humanoids and a biped walk; skeletons and zombies at night |
 | 0.25 Villages | Hamlets in the four styles; villagers with jobs and schedules; coins; trading; the inn |

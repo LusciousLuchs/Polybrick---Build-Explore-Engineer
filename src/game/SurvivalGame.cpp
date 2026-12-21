@@ -649,19 +649,27 @@ void SurvivalGame::updateActions(float dt) {
         const std::string kind = c->young ? "young " + lowerFirst(sd.name) : lowerFirst(sd.name);
         const Bindings& b = settings_.controls;
         const Result f = world_->canFeed(target_.creature);
+        const bool sexed = !sd.milk.item.empty() || !sd.wool.item.empty() || sd.has(life::kMatriarch);
+        const std::string sex = !sexed ? "" : c->female ? ", female" : ", male";
         if (c->tame) {
-          targetText_ = c->name + " (your " + kind + (c->stay ? ", staying)" : ", following)");
+          targetText_ = c->name + " (your " + kind + sex + (c->stay ? ", staying)" : ", following)");
           if (c->eggs > 0) targetText_ += "  " + std::to_string(c->eggs) + (c->eggs == 1 ? " egg" : " eggs");
+          if (c->shorn) targetText_ += ", shorn";
           targetColour_ = IM_COL32(170, 225, 255, 245);
           targetHint_ = actionKeys(b, Act::Interact) + (c->eggs > 0 ? ": its card (collect the eggs)" : ": its card");
+          const Result mk = world_->canMilk(target_.creature), sh = world_->canShear(target_.creature);
           if (f.ok) targetHint_ += "    " + actionKeys(b, Act::UseItem) + ": feed it (heals)";
+          else if (mk.ok) targetHint_ += "    " + actionKeys(b, Act::UseItem) + ": milk her";
+          else if (sh.ok) targetHint_ += "    " + actionKeys(b, Act::UseItem) + ": shear it";
+          else if (!mk.message.empty()) targetWhy_ = mk.message;
+          else if (!sh.message.empty()) targetWhy_ = sh.message;
           if (c->health < c->maxHealth - 0.01f) {
             char hp[32];
             std::snprintf(hp, sizeof hp, "    health %.0f%%", 100.0 * c->health / c->maxHealth);
             targetHint_ += hp;
           }
         } else {
-          targetText_ = (c->young ? "Young " + lowerFirst(sd.name) : sd.name) + (sd.enemy() ? "  -  enemy" : "  -  neutral");
+          targetText_ = (c->young ? "Young " + lowerFirst(sd.name) : sd.name) + (sd.enemy() ? "  -  enemy" : "  -  neutral") + sex;
           if (c->perched) targetText_ += ", perched";
           else if (c->flying) targetText_ += ", on the wing";
           else if (c->swimming) targetText_ += ", afloat";
@@ -674,7 +682,11 @@ void SurvivalGame::updateActions(float dt) {
           if (!s.ok && !s.message.empty() && !shooting) targetWhy_ = s.message;
           if (sd.tameable()) {
             const survival::ItemStack& h = pl.inv.slots[std::size_t(pl.hotbar)];
-            const std::string lays = sd.lays.empty() ? "" : " (tame, it lays an egg a day)";
+            const std::string lays = !sd.lays.empty()                            ? " (tame, it lays an egg a day)"
+                                     : !sd.milk.item.empty() && !sd.wool.item.empty() ? " (tame, it gives milk and wool)"
+                                     : !sd.milk.item.empty()                       ? " (tame, a female gives milk)"
+                                     : !sd.wool.item.empty()                       ? " (tame, it gives wool)"
+                                                                                   : "";
             if (f.ok) {
               targetHint_ = actionKeys(b, Act::UseItem) + ": feed it to tame it" + lays;
               if (c->fed > 0) targetHint_ += " (" + std::to_string(c->fed) + " of " + std::to_string(c->feedsNeeded) + ")";
@@ -711,6 +723,10 @@ void SurvivalGame::updateActions(float dt) {
     const std::string who = c.tame ? c.name : "the " + lowerFirst(world_->life()->species().def(c.species).name);
     if (world_->canFeed(nearAnimal).ok)
       targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": feed " + who + (c.tame ? "" : " to tame it");
+    else if (world_->canMilk(nearAnimal).ok)
+      targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": milk " + who;
+    else if (world_->canShear(nearAnimal).ok)
+      targetHint_ = actionKeys(settings_.controls, Act::UseItem) + ": shear " + who;
     if (c.tame)
       targetHint_ += (targetHint_.empty() ? "" : "    ") + actionKeys(settings_.controls, Act::Interact) + ": " + who + "'s card";
   }
@@ -906,6 +922,14 @@ void SurvivalGame::updateActions(float dt) {
           : handDef->id == "pb:compost"    ? world_->fertilize(pc, pl.hotbar)
                                            : world_->sow(pc, pl.hotbar);
       featureCache_.erase(world::chunkKey(floorDiv(pc.x, world::kChunkCells), floorDiv(pc.z, world::kChunkCells)));
+    } else if (const std::uint32_t cow = !handDef || handDef->id != "pb:bucket" || !world_->life()
+                                             ? 0
+                                             : animalInFront([&](const life::Creature& c) { return world_->canMilk(c.id).ok; })) {
+      r = world_->milk(cow);
+    } else if (const std::uint32_t ewe = !handDef || !handDef->isTool || handDef->tool.kind != "shears" || !world_->life()
+                                             ? 0
+                                             : animalInFront([&](const life::Creature& c) { return world_->canShear(c.id).ok; })) {
+      r = world_->shear(ewe);
     } else if (const std::uint32_t eater = !handDef || !handDef->isFood || !world_->life()
                                                ? 0
                                                : animalInFront([&](const life::Creature& c) {
@@ -918,6 +942,10 @@ void SurvivalGame::updateActions(float dt) {
       if (r.ok && r.message.find("is tame") != std::string::npos)
         r.message += " " + actionKeys(settings_.controls, Act::Interact) + " on it: its card. " +
                      actionKeys(settings_.controls, Act::CallPets) + ": call your animals.";
+    } else if (handDef && target_.kind == TargetKind::Creature &&
+               ((handDef->id == "pb:bucket" && !world_->canMilk(target_.creature).message.empty()) ||
+                (handDef->isTool && handDef->tool.kind == "shears" && !world_->canShear(target_.creature).message.empty()))) {
+      r = handDef->id == "pb:bucket" ? world_->canMilk(target_.creature) : world_->canShear(target_.creature);
     } else if (handDef && handDef->wearable()) {
       r = world_->putOn(pl.hotbar);
     } else if (handDef && handDef->isFood) {
@@ -2934,7 +2962,14 @@ void SurvivalGame::drawHelp() {
            "robs a nest near them. Nests (in spring and summer, with eggs) stand about the land and swamps: take the eggs by "
            "hand. Tame a chicken, duck, goose, turkey or peacock with grain and it lays an egg a day: collect them from its "
            "card. Fry eggs and roast poultry at a campfire; feathers fletch arrows better than leaves (six to a batch). Geese "
-           "fly south for the winter. Skills (in your pack) rise by doing: digging, farming, "
+           "fly south for the winter.\n\nLivestock: cows graze the grasslands, pigs root in the forests and swamps, sheep "
+           "and goats keep to the hills and mountains, llamas to the high ground. Every one is male or female, and the "
+           "young grow up over a few days. Tame them with hay, grain or fruit (apples for pigs and cows, nuts for pigs). "
+           "A cow, goat or ewe of yours gives milk: make a bucket (planks and cord, workbench) and use it on her, once a "
+           "day for a cow (four), every day for a goat (two) and a ewe (one); drink milk the day you take it. Sheep and "
+           "llamas give wool: forge iron shears (two ingots, anvil) and use them, and the fleece grows back in six days. "
+           "Beef, pork and mutton roast at a campfire. Bulls charge if you come at the herd; llamas stand their ground. "
+           "Skills (in your pack) rise by doing: digging, farming, "
            "taming, crafting and gathering each get quicker or richer as you go.\n\nFood: what you eat matters as much as how much. "
            "Four food groups run down slowly: protein (meat, nuts, mushrooms), starch (bread, roots, grain), fruit and "
            "greens (berries, greens, cactus, coconut) and fat (nuts, coconut, meat). Keep them all above half and you're "
@@ -3042,6 +3077,28 @@ void SurvivalGame::drawPetWindow() {
       if (c->eggs <= 0) ImGui::EndDisabled();
       ImGui::SameLine();
       ImGui::TextDisabled("one a day");
+    }
+    if (!sd.milk.item.empty() || !sd.wool.item.empty()) {
+      ImGui::Spacing();
+      ImGui::Text("%s%s", c->female ? "Female" : "Male", c->young ? ", still growing" : "");
+      if (!sd.milk.item.empty()) {
+        if (!c->female) ImGui::TextDisabled("No milk from a male.");
+        else if (c->young) ImGui::TextDisabled("Milk once she's grown.");
+        else if (!life::Ecosystem::canMilk(*c, sd, world_->clock())) {
+          const double next = c->milked + double(sd.milk.days) * world_->daySeconds() - world_->time();
+          const int hours = std::max(1, int(std::ceil(next / world_->daySeconds() * 24.0)));
+          ImGui::TextDisabled("Milked: ready again in %d %s.", hours, hours == 1 ? "hour" : "hours");
+        } else if (sd.milk.days <= 1) {
+          ImGui::TextDisabled("Milk: hold a bucket and use it on her (%d a time, once a day).", sd.milk.count);
+        } else {
+          ImGui::TextDisabled("Milk: hold a bucket and use it on her (%d a time, every %d days).", sd.milk.count, int(sd.milk.days));
+        }
+      }
+      if (!sd.wool.item.empty()) {
+        if (c->young) ImGui::TextDisabled("Shear it once it's grown.");
+        else if (c->shorn) ImGui::TextDisabled("Shorn: the fleece grows back in %d days.", int(sd.wool.days));
+        else ImGui::TextDisabled("Wool: hold shears and use them on it (%d a fleece).", sd.wool.count);
+      }
     }
     ImGui::Spacing();
     ImGui::PushTextWrapPos(ImGui::GetCursorPosX() + 400 * s);
