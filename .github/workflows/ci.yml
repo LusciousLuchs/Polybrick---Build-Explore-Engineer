@@ -40,6 +40,14 @@ jobs:
           (cd sbox/tools/sboxcheck/core && dotnet build -c Release -v q)
           cd sbox/tools/sboxcheck && dotnet run -c Release -- "$RUNNER_TEMP/sbox/engine/Sandbox.Compiling/Compiler/Access/Rules" \
             core/bin/Release/net8.0/PolyBrickCore.dll
+      - name: s&box game side
+        # Code/Game type-checked with the core against a stand-in for s&box's interface (tools/sboxshim, copied from the
+        # engine's source), then the whole of it against the code rules; and the game's data as the s&box project ships it.
+        run: |
+          sbox/tools/sync_assets.sh --check
+          (cd sbox/tools/sboxshim && dotnet build -c Release -v q -warnaserror)
+          cd sbox/tools/sboxcheck && dotnet run -c Release -- "$RUNNER_TEMP/sbox/engine/Sandbox.Compiling/Compiler/Access/Rules" \
+            ../sboxshim/bin/Release/net8.0/PolyBrickGameCheck.dll
       - name: Windows build
         run: |
           cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DPOLYBRICK_BUILD_TESTS=OFF \

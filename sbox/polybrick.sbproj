@@ -8,7 +8,7 @@
   "HasAssets": true,
   "AssetsPath": "",
   "Resources": null,
-  "PublishUsedAssetsOnly": true,
+  "PublishUsedAssetsOnly": false,
   "MenuResources": "*",
   "HasCode": true,
   "CodePath": "/code/",

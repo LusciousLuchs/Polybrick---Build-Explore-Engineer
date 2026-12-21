@@ -1,0 +1,26 @@
+{
+ "format": "polybrick.colors", "version": 1,
+ "colors": [
+  {"id": "pb:chalk",        "name": "Chalk",        "rgb": "#f2f0ea"},
+  {"id": "pb:ash",          "name": "Ash",          "rgb": "#a4adb8"},
+  {"id": "pb:slate",        "name": "Slate",        "rgb": "#5d6573"},
+  {"id": "pb:graphite",     "name": "Graphite",     "rgb": "#2c313b"},
+  {"id": "pb:signal_red",   "name": "Signal red",   "rgb": "#d94a5a"},
+  {"id": "pb:ember",        "name": "Ember",        "rgb": "#ff7a3d"},
+  {"id": "pb:sunflower",    "name": "Sunflower",    "rgb": "#f6c945"},
+  {"id": "pb:fern",         "name": "Fern",         "rgb": "#5f9e6a"},
+  {"id": "pb:lagoon",       "name": "Lagoon",       "rgb": "#23a99c"},
+  {"id": "pb:cobalt",       "name": "Cobalt",       "rgb": "#3f6ad8"},
+  {"id": "pb:midnight",     "name": "Midnight",     "rgb": "#253a6b"},
+  {"id": "pb:sand",         "name": "Sand",         "rgb": "#d8bf91"},
+  {"id": "pb:walnut",       "name": "Walnut",       "rgb": "#7a5236"},
+  {"id": "pb:orchid",       "name": "Orchid",       "rgb": "#a866c4"},
+  {"id": "pb:blossom",      "name": "Blossom",      "rgb": "#f29bbd"},
+  {"id": "pb:moss",         "name": "Moss",         "rgb": "#3f5b34"}
+ ],
+ "palettes": [
+  {"id": "pb:standard", "colors": ["pb:chalk", "pb:ash", "pb:slate", "pb:graphite", "pb:signal_red", "pb:ember",
+    "pb:sunflower", "pb:fern", "pb:lagoon", "pb:cobalt", "pb:midnight", "pb:sand", "pb:walnut", "pb:orchid",
+    "pb:blossom", "pb:moss"]}
+ ]
+}

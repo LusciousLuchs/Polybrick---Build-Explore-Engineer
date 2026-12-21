@@ -1,0 +1,540 @@
+{
+ "format": "polybrick.parts",
+ "version": 1,
+ "generated_by": "art/boat/boat_parts.py (do not edit by hand)",
+ "parts": [
+  {
+   "id": "pb:rudder",
+   "name": "Rudder",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "steer",
+    "helm",
+    "tiller"
+   ],
+   "description": "Steers a boat. Fix it to the top of the stern, the blade hanging behind; the tiller points to the bow. Use it to launch the hull it's fixed to and take the helm.",
+   "size": [
+    10,
+    46,
+    52
+   ],
+   "solids": [
+    [
+     0,
+     30,
+     20,
+     10,
+     42,
+     30
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      30,
+      25
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/boat/models/rudder_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/rudder_iron.obj",
+     "color": [
+      70,
+      70,
+      76
+     ]
+    }
+   ],
+   "mass_g": 0.83,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:rudder",
+   "function": {
+    "kind": "rudder",
+    "a": [
+     5,
+     36,
+     10
+    ],
+    "b": [
+     5,
+     0,
+     10
+    ],
+    "area": 0.55
+   }
+  },
+  {
+   "id": "pb:oar",
+   "name": "Oar",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "row",
+    "oarlock",
+    "paddle"
+   ],
+   "description": "An oar in its oarlock. Set it on a gunwale, the blade out over the water. Rowing pulls on every oar that reaches the water.",
+   "size": [
+    82,
+    46,
+    10
+   ],
+   "solids": [
+    [
+     20,
+     27,
+     0,
+     30,
+     31,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      25,
+      27,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/boat/models/oar_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/oar_iron.obj",
+     "color": [
+      70,
+      70,
+      76
+     ]
+    },
+    {
+     "mesh": "art/boat/models/oar_rope.obj",
+     "color": [
+      196,
+      170,
+      120
+     ]
+    }
+   ],
+   "mass_g": 0.17,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:oar",
+   "function": {
+    "kind": "oar",
+    "a": [
+     25,
+     34,
+     5
+    ],
+    "b": [
+     69.17,
+     8.5,
+     5
+    ]
+   }
+  },
+  {
+   "id": "pb:mast",
+   "name": "Mast",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "pole",
+    "spar"
+   ],
+   "description": "A tall pole to carry a sail. Stand it on the deck; masts stack.",
+   "size": [
+    10,
+    116,
+    10
+   ],
+   "solids": [
+    [
+     0,
+     0,
+     0,
+     10,
+     4,
+     10
+    ],
+    [
+     2,
+     4,
+     2,
+     8,
+     116,
+     8
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:stud",
+     "pos": [
+      5,
+      116,
+      5
+     ],
+     "dir": "+y"
+    },
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      0,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/boat/models/mast_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/mast_iron.obj",
+     "color": [
+      70,
+      70,
+      76
+     ]
+    }
+   ],
+   "mass_g": 1.0,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:mast"
+  },
+  {
+   "id": "pb:sail",
+   "name": "Sail",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "wind",
+    "canvas",
+    "square sail"
+   ],
+   "description": "A square sail, 1.8 m by 2.1 m, on a yard. Plug it onto the top of a mast. Set it from the helm; it turns itself to make the most of the wind.",
+   "size": [
+    64,
+    82,
+    24
+   ],
+   "solids": [
+    [
+     27,
+     74,
+     0,
+     37,
+     82,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      32,
+      74,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      32,
+      82,
+      5
+     ],
+     "dir": "+y"
+    }
+   ],
+   "mesh": "art/boat/models/sail_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/sail_rope.obj",
+     "color": [
+      196,
+      170,
+      120
+     ]
+    },
+    {
+     "mesh": "art/boat/models/sail_canvas.obj",
+     "color": [
+      236,
+      228,
+      206
+     ],
+     "when": "set"
+    },
+    {
+     "mesh": "art/boat/models/sail_furled.obj",
+     "color": [
+      214,
+      204,
+      180
+     ],
+     "when": "furled"
+    },
+    {
+     "mesh": "art/boat/models/sail_ties.obj",
+     "color": [
+      196,
+      170,
+      120
+     ],
+     "when": "furled"
+    }
+   ],
+   "mass_g": 0.4,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:sail",
+   "states": [
+    "furled",
+    "set"
+   ],
+   "function": {
+    "kind": "sail",
+    "a": [
+     32.0,
+     43.0,
+     16
+    ],
+    "area": 3.73
+   }
+  },
+  {
+   "id": "pb:sail_large",
+   "name": "Large sail",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "wind",
+    "canvas",
+    "square sail"
+   ],
+   "description": "A square sail, 3.0 m by 3.3 m, on a yard. Plug it onto the top of a mast. Set it from the helm; it turns itself to make the most of the wind.",
+   "size": [
+    104,
+    124,
+    24
+   ],
+   "solids": [
+    [
+     47,
+     116,
+     0,
+     57,
+     124,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      52,
+      116,
+      5
+     ],
+     "dir": "-y"
+    },
+    {
+     "type": "pb:stud",
+     "pos": [
+      52,
+      124,
+      5
+     ],
+     "dir": "+y"
+    }
+   ],
+   "mesh": "art/boat/models/sail_large_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/sail_large_rope.obj",
+     "color": [
+      196,
+      170,
+      120
+     ]
+    },
+    {
+     "mesh": "art/boat/models/sail_large_canvas.obj",
+     "color": [
+      236,
+      228,
+      206
+     ],
+     "when": "set"
+    },
+    {
+     "mesh": "art/boat/models/sail_large_furled.obj",
+     "color": [
+      214,
+      204,
+      180
+     ],
+     "when": "furled"
+    },
+    {
+     "mesh": "art/boat/models/sail_large_ties.obj",
+     "color": [
+      196,
+      170,
+      120
+     ],
+     "when": "furled"
+    }
+   ],
+   "mass_g": 1.0,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:sail_large",
+   "states": [
+    "furled",
+    "set"
+   ],
+   "function": {
+    "kind": "sail",
+    "a": [
+     52.0,
+     64.0,
+     16
+    ],
+    "area": 9.99
+   }
+  },
+  {
+   "id": "pb:anchor",
+   "name": "Anchor",
+   "category": "Boat",
+   "tags": [
+    "boat",
+    "moor",
+    "stone"
+   ],
+   "description": "A stone anchor on a bollard, for the edge of the deck. Dropped where the bottom is within 40 m, it holds the boat where it is.",
+   "size": [
+    24,
+    38,
+    10
+   ],
+   "solids": [
+    [
+     0,
+     20,
+     0,
+     10,
+     32,
+     10
+    ]
+   ],
+   "connectors": [
+    {
+     "type": "pb:anti_stud",
+     "pos": [
+      5,
+      20,
+      5
+     ],
+     "dir": "-y"
+    }
+   ],
+   "mesh": "art/boat/models/anchor_body.obj",
+   "layers": [
+    {
+     "mesh": "art/boat/models/anchor_rope.obj",
+     "color": [
+      196,
+      170,
+      120
+     ]
+    },
+    {
+     "mesh": "art/boat/models/anchor_hang.obj",
+     "color": [
+      196,
+      170,
+      120
+     ],
+     "when": "up"
+    },
+    {
+     "mesh": "art/boat/models/anchor_stone.obj",
+     "color": [
+      128,
+      126,
+      122
+     ],
+     "when": "up"
+    },
+    {
+     "mesh": "art/boat/models/anchor_anchor_wood.obj",
+     "color": [
+      150,
+      112,
+      70
+     ],
+     "when": "up"
+    },
+    {
+     "mesh": "art/boat/models/anchor_line.obj",
+     "color": [
+      196,
+      170,
+      120
+     ],
+     "when": "down"
+    }
+   ],
+   "mass_g": 1.16,
+   "materials": [
+    "pb:wood"
+   ],
+   "colors": "pb:standard",
+   "strength": 1,
+   "mirror": "pb:anchor",
+   "states": [
+    "up",
+    "down"
+   ],
+   "function": {
+    "kind": "anchor",
+    "a": [
+     17,
+     15,
+     5
+    ],
+    "length": 40
+   }
+  }
+ ]
+}

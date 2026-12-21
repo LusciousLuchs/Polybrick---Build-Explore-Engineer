@@ -1,0 +1,72 @@
+{
+  "__guid": "780616fa-5a22-4edb-b70d-2b88581ece3f",
+  "GameObjects": [
+    {
+      "__guid": "9f7d2328-a09c-4f30-b100-d111f229053c",
+      "Flags": 0,
+      "Name": "Main Camera",
+      "Position": "0,0,100",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "Components": [
+        {
+          "__type": "Sandbox.CameraComponent",
+          "__guid": "06c5ce96-fd7f-4306-b3bc-f6bc49bd8e22",
+          "BackgroundColor": "0.58,0.77,0.93,1",
+          "ClearFlags": "All",
+          "FieldOfView": 50,
+          "FovAxis": "Vertical",
+          "IsMainCamera": true,
+          "Orthographic": false,
+          "OrthographicHeight": 1204,
+          "Priority": 1,
+          "RenderExcludeTags": "",
+          "RenderTags": "",
+          "TargetEye": "None",
+          "Viewport": "0,0,1,1",
+          "ZFar": 10000,
+          "ZNear": 4
+        }
+      ]
+    },
+    {
+      "__guid": "07c4faf7-5ed9-4b4c-adbe-2e57f0fe3835",
+      "Flags": 0,
+      "Name": "PolyBrick",
+      "Enabled": true,
+      "NetworkMode": 2,
+      "NetworkInterpolation": true,
+      "Components": [
+        {
+          "__type": "Sandbox.ScreenPanel",
+          "__guid": "90e2d7e2-a032-4ce9-8398-c92e2a32a736",
+          "AutoScreenScale": true,
+          "Opacity": 1,
+          "Scale": 1,
+          "ZIndex": 100
+        },
+        {
+          "__type": "PolyBrick.Survivor",
+          "__guid": "7aa684dd-83d8-41c0-ae21-2fa4d4f80ecc",
+          "Seed": 0,
+          "WorldName": "My world"
+        }
+      ]
+    }
+  ],
+  "SceneProperties": {
+    "FixedUpdateFrequency": 50,
+    "MaxFixedUpdates": 5,
+    "NetworkFrequency": 30,
+    "NetworkInterpolation": true,
+    "ThreadedAnimation": true,
+    "TimeScale": 1,
+    "UseFixedUpdate": true
+  },
+  "Title": "PolyBrick survival",
+  "Description": "A generated world: walk, gather, craft and build",
+  "ResourceVersion": 1,
+  "__references": [],
+  "__version": 1
+}

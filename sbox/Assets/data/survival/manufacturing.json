@@ -1,0 +1,30 @@
+{
+  "format": "polybrick.manufacturing", "version": 1,
+  "comment": "How construction parts are made in survival, by material. A part's size in cells (studs across x studs deep x plates tall) sets its cost: ceil(cells / cellsPerItem) of the input, and seconds = baseSeconds + cells * secondsPerCell. Plastic parts come later (oil, refining, moulding). parts: recipes of their own for parts that aren't just so much of one material (boat parts), in place of the material's rule.",
+  "materials": [
+    {"material": "pb:wood", "station": "pb:workbench", "input": "pb:plank", "cellsPerItem": 6,
+     "tools": ["knife"], "baseSeconds": 2, "secondsPerCell": 0.25},
+    {"material": "pb:stone", "station": "pb:stoneworking_bench", "input": "pb:stone", "cellsPerItem": 4,
+     "tools": ["hammer"], "baseSeconds": 3, "secondsPerCell": 0.35},
+    {"material": "pb:fired_clay", "station": "pb:campfire", "input": "pb:clay", "cellsPerItem": 6,
+     "baseSeconds": 8, "secondsPerCell": 0.3},
+    {"material": "pb:copper", "station": "pb:casting_station", "input": "pb:copper_ingot", "cellsPerItem": 12,
+     "baseSeconds": 6, "secondsPerCell": 0.2},
+    {"material": "pb:bronze", "station": "pb:casting_station", "input": "pb:bronze_ingot", "cellsPerItem": 12,
+     "baseSeconds": 6, "secondsPerCell": 0.2}
+  ],
+  "parts": [
+    {"part": "pb:rudder", "material": "pb:wood", "station": "pb:workbench", "tools": ["knife"], "seconds": 20,
+     "inputs": [{"item": "pb:plank", "count": 6}, {"item": "pb:cordage", "count": 2}]},
+    {"part": "pb:oar", "material": "pb:wood", "station": "pb:workbench", "tools": ["knife"], "seconds": 10,
+     "inputs": [{"item": "pb:plank", "count": 2}, {"item": "pb:stick", "count": 1}]},
+    {"part": "pb:mast", "material": "pb:wood", "station": "pb:workbench", "tools": ["axe"], "seconds": 15,
+     "inputs": [{"item": "pb:log", "count": 2}]},
+    {"part": "pb:sail", "material": "pb:wood", "station": "pb:workbench", "tools": ["knife"], "seconds": 25,
+     "inputs": [{"item": "pb:fiber", "count": 18}, {"item": "pb:cordage", "count": 4}, {"item": "pb:stick", "count": 2}]},
+    {"part": "pb:sail_large", "material": "pb:wood", "station": "pb:workbench", "tools": ["knife"], "seconds": 45,
+     "inputs": [{"item": "pb:fiber", "count": 40}, {"item": "pb:cordage", "count": 8}, {"item": "pb:stick", "count": 4}]},
+    {"part": "pb:anchor", "material": "pb:wood", "station": "pb:workbench", "tools": ["knife"], "seconds": 15,
+     "inputs": [{"item": "pb:stone", "count": 4}, {"item": "pb:cordage", "count": 4}, {"item": "pb:plank", "count": 1}]}
+  ]
+}

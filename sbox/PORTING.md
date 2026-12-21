@@ -110,7 +110,7 @@ checked against the C++ (the same worlds, the same animals, the same saves).
 `sbox/Tests` builds `Code/Core` with the .NET 8 SDK and runs the C++ test suites translated to C# (`tests/*.cpp` ->
 `Tests/<Suite>.cs`, the same checks in the same order, `CHECK(cond)` printing the failing expression and line). Every
 translated file must build with no errors. `dotnet run -c Release [suite]` runs one suite (`core`, `parts`, `scene`,
-`command`, `placer`, `world`, `life`, `survival`, `vessel`) or all.
+`command`, `placer`, `world`, `life`, `survival`, `vessel`, `client`) or all.
 
 `dotnet run -c Release ref <mode>` prints what `tools/pbref <mode>` (the same script in C++, `tools/pbref.cpp`, linked
 against the native build's libraries) prints: `core` is random edit runs with their state hashes and blueprints, and
@@ -138,6 +138,39 @@ compiled `MulticastDelegate` base against it.)
 
 ## The s&box side (Code/Game)
 
+The survival client's logic is in the core too: `Code/Core/Game/SurvivalClient*.cs` is `src/game/SurvivalGame` less its
+drawing, translated like the rest (its members keep their C++ names and are public, so the s&box side reads them).
+What it needs from the machine is in `Code/Core/Game/Controls.cs`: the action list (`Act`, app/Controls.hpp's),
+`IControls` (the player's bindings), `IClientHost` (the mouse, the window, and the terrain and water streaming the
+update drives) and `ClientSettings` (the settings it reads, with the C++ defaults). `Tests/ClientTests.cs` runs it
+with a scripted keyboard and host.
+
+`Code/Game` is s&box's half, with `using Sandbox;`:
+
+- `Survivor.cs`: the scene's component. Loads data/, opens or makes the world (`worlds/<name>` in the game's data
+  folder, the same files the C++ game saves), runs the client each frame, and places the camera, sun and ambient light.
+- `Space.cs`: core metres (y up; yaw 0 along +z, +x on the left) to s&box inches (x forward, y left, z up): (x, y, z)
+  -> (z, x, y), a turn and not a mirror. Positions are relative to an origin that follows the player in 256 m steps, so
+  far worlds stay precise in floats; whatever was placed is placed again when it moves (`Space.Moved`).
+- `TerrainView.cs`: the ground, chunk by chunk (TerrainRenderer's plan: missing, edited, the day's snow, then detail;
+  three levels of detail by distance), meshed by the core's `world.meshChunk` within a few milliseconds a frame.
+- `Meshes.cs`: core mesh arrays as s&box models; colour in the vertices (`Assets/shaders/polybrick_vertex.shader`, the
+  engine's vertex_color.shader with a roughness of its own).
+- `SboxControls.cs` / `ProjectSettings/Input.config`: the actions on s&box's input actions (which players can rebind
+  in s&box). s&box tracks at most 64, so actions that share a key in the C++ defaults share an input action. The C++
+  rules for the Building overlay and Shift forms (R / Shift+R) are kept. Pause is Esc, taken from s&box's menu.
+- `SboxHost.cs`: `IClientHost` on s&box. `Daylight.cs`: SurvivalGame::lighting. `Hud.cs`: the HUD and the pause,
+  death, help and loading screens on s&box panels. `GameFiles.cs`: `IFiles` (data/ and art/ from the project's mounted
+  Assets; everything written goes to the game's data folder).
+
+`Assets/data` is a copy of `data/`: `tools/sync_assets.sh` makes it, `--check` (CI) says whether it differs. Git keeps
+the two copies as one.
+
 s&box itself doesn't run here, so `tools/sboxshim/Shim.cs` stands in for the parts of its interface Code/Game uses,
 each member copied from the engine source (names, namespaces, parameters, defaults). Add a member only after finding
-it there. `dotnet build tools/sboxshim/GameCheck.csproj` type-checks Code/Core and Code/Game together against it.
+it there. `dotnet build tools/sboxshim/GameCheck.csproj` type-checks Code/Core and Code/Game together against it, and
+`tools/sboxcheck` checks the result against the code rules; CI does both.
+
+Not on the s&box side yet (the core has all of it): trees, rocks and plants (the nature models), the sea's surface,
+animals, parts and workstations, vessels, held items, the inventory and workstation windows, building, and the
+settings. They come next, a piece at a time.
