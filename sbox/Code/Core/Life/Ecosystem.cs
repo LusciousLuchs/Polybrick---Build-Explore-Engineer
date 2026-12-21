@@ -48,7 +48,7 @@ public static partial class life {
 		}
 
 		public static ulong regionKey(long rx, long rz) => ((ulong)(uint)(int)rx << 32) | (uint)(int)rz;
-		public static ulong regionAt(double x, double z) => regionKey((long)Math.Floor(x / kRegionM), (long)Math.Floor(z / kRegionM));
+		public static ulong regionAt(double x, double z) => regionKey((long)G.floor(x / kRegionM), (long)G.floor(z / kRegionM));
 		static long regionX(ulong region) => (int)(uint)(region >> 32);
 		static long regionZ(ulong region) => (int)(uint)region;
 
@@ -187,8 +187,8 @@ public static partial class life {
 				if (v.Count == 0) kills_.Remove(region);
 			}
 			if (!player.present) return;
-			long prx = (long)Math.Floor(player.pos.x / kRegionM);
-			long prz = (long)Math.Floor(player.pos.z / kRegionM);
+			long prx = (long)G.floor(player.pos.x / kRegionM);
+			long prz = (long)G.floor(player.pos.z / kRegionM);
 			// Distance from the player to the nearest point of a region.
 			double dist(long rx, long rz) {
 				double x0 = rx * kRegionM, z0 = rz * kRegionM;
@@ -207,7 +207,7 @@ public static partial class life {
 				return false;
 			});
 			// Fill near ones, nearest first.
-			int R = (int)Math.Ceiling(spawnRadius / kRegionM) + 1;
+			int R = (int)G.ceil(spawnRadius / kRegionM) + 1;
 			var todo = new List<(double d, ulong key)>();
 			for (long dx = -R; dx <= R; ++dx)
 				for (long dz = -R; dz <= R; ++dz) {
@@ -258,7 +258,7 @@ public static partial class life {
 				if (dens <= 0) continue;
 				double avgGroup = (d.groupMin + d.groupMax) * 0.5;
 				double groupsF = dens * areaKm2 / avgGroup * (d.enemy() ? G.max(0.0f, enemySpawnScale) : 1.0f);
-				int groups = (int)Math.Floor(groupsF);
+				int groups = (int)G.floor(groupsF);
 				if (noise.unit(noise.hash(seed_, EcoL.kSpawnSalt + s, rx, rz)) < groupsF - groups) ++groups;
 				if (groups == 0) continue;
 				var sizes = new List<int>();
@@ -294,7 +294,7 @@ public static partial class life {
 				if (dens <= 0) continue;
 				double avgGroup = (d.groupMin + d.groupMax) * 0.5;
 				double groupsF = dens * areaKm2 / avgGroup * G.max(0.0f, enemySpawnScale) * nightEnemies;
-				int groups = (int)Math.Floor(groupsF);
+				int groups = (int)G.floor(groupsF);
 				if (noise.unit(noise.hash(seed_ ^ visit, EcoL.kSpawnSalt + 5000 + s, rx, rz)) < groupsF - groups) ++groups;
 				for (int g = 0; g < groups; ++g) {
 					double u = noise.unit(noise.hash(seed_ ^ visit, EcoL.kSpawnSalt + 6000 + (ulong)s * 31 + (ulong)g, rx, rz));
@@ -333,7 +333,7 @@ public static partial class life {
 				if (i > 0) {
 					ulong hh = noise.hash(seed_, EcoL.kSpawnSalt + 3000 + (ulong)i, (long)(at.x * 10), (long)(at.z * 10));
 					double a = noise.unit(hh) * 2 * EcoL.kPi, r = 1.5 + noise.unit(noise.mix64(hh)) * (2.0 + n * 0.4);
-					var q = new DVec3(at.x + Math.Sin(a) * r, 0, at.z + Math.Cos(a) * r);
+					var q = new DVec3(at.x + G.sin(a) * r, 0, at.z + G.cos(a) * r);
 					if (!h.water(q.x, q.z)) p = new DVec3(q.x, h.groundY(q.x, q.z), q.z);
 					else if (d.has(kSwim)) p = new DVec3(q.x, h.waterY(q.x, q.z), q.z);
 				}
@@ -395,7 +395,7 @@ public static partial class life {
 			if (asleep && d.has(kHibernate) && clock.winter()) hearing *= 0.3f;  // deep in its winter sleep
 			bool playerSafe = d.enemy() && player.present && inSafe(player.pos);
 			bool sensesPlayer =
-				player.present && !playerSafe && Math.Abs(player.pos.y - c.pos.y) < 12 && pd < G.max(sight, hearing);
+				player.present && !playerSafe && G.abs(player.pos.y - c.pos.y) < 12 && pd < G.max(sight, hearing);
 			// Dawn: the rooster crows, once a morning. A displaying tom or peacock calls when you come near.
 			if (d.has(kCrow) && c.leader && c.alive() && clock.daylight() && clock.sun() < 0.25f) {
 				long morning = clock.night();
@@ -837,10 +837,10 @@ public static partial class life {
 				// Waterfowl keep to the water when there is some about: most of their goals are on it, a few ashore.
 				bool wantWater = d.has(kSwim) && rand(c) < 0.7f;
 				for (int t = 0; t < (d.has(kSwim) ? 6 : 1); ++t) {
-					double a = farFromHome ? Math.Atan2(home.x - c.pos.x, home.z - c.pos.z) + (rand(c) - 0.5) : rand(c) * 2 * EcoL.kPi;
+					double a = farFromHome ? G.atan2(home.x - c.pos.x, home.z - c.pos.z) + (rand(c) - 0.5) : rand(c) * 2 * EcoL.kPi;
 					double r = (l != null ? 3.0 : 8.0) + rand(c) * (l != null ? 5.0 : 16.0);
 					DVec3 from = l != null ? l.pos : c.pos;
-					c.goal = new DVec3(from.x + Math.Sin(a) * r, 0, from.z + Math.Cos(a) * r);
+					c.goal = new DVec3(from.x + G.sin(a) * r, 0, from.z + G.cos(a) * r);
 					if (!d.has(kSwim) || h.water(c.goal.x, c.goal.z) == wantWater) break;
 				}
 				setMode(c, Mode.Wander);
@@ -850,7 +850,7 @@ public static partial class life {
 			if (d.flies() && !c.flying && (c.leader || l == null) && roll < (d.has(kSteal) ? 0.45f : d.has(kPerch) ? 0.3f : 0.15f)) {
 				double a = rand(c) * 2 * EcoL.kPi, r = 15 + rand(c) * 30;
 				DVec3 at = new DVec3();
-				if (landSpot(c, h, new DVec3(c.pos.x + Math.Sin(a) * r, 0, c.pos.z + Math.Cos(a) * r), 8, ref at)) {
+				if (landSpot(c, h, new DVec3(c.pos.x + G.sin(a) * r, 0, c.pos.z + G.cos(a) * r), 8, ref at)) {
 					c.dest = at;
 					c.perchDest = false;
 					takeOff(c);
@@ -1041,14 +1041,14 @@ public static partial class life {
 				return;
 			}
 			double pd = EcoL.hdist(c.pos, player.pos);
-			if (pd > tameLeash || Math.Abs(player.pos.y - c.pos.y) > 16) {
+			if (pd > tameLeash || G.abs(player.pos.y - c.pos.y) > 16) {
 				// Lost you: it turns up beside you, on dry ground you can see.
 				for (int t = 0; t < 12; ++t) {
 					double a = rand(c) * 2 * EcoL.kPi, r = 2.5 + rand(c) * 2;
-					double x = player.pos.x + Math.Sin(a) * r, z = player.pos.z + Math.Cos(a) * r;
+					double x = player.pos.x + G.sin(a) * r, z = player.pos.z + G.cos(a) * r;
 					if (h.water(x, z)) continue;
 					double y = h.groundY(x, z);
-					if (Math.Abs(y - player.pos.y) > 2.5) continue;
+					if (G.abs(y - player.pos.y) > 2.5) continue;
 					double half = d.width * c.scale * 0.5;
 					if (h.blocked(new DVec3(x - half, y + d.stepHeight, z - half), new DVec3(x + half, y + G.max(0.3, (double)d.height * c.scale), z + half)))
 						continue;
@@ -1210,7 +1210,7 @@ public static partial class life {
 			if (h.water(at.x, at.z)) {
 				if (!d.has(kSwim)) return false;
 				double wy = h.waterY(at.x, at.z);  // afloat
-				if (Math.Abs(wy - fromY) > 3.0) return false;
+				if (G.abs(wy - fromY) > 3.0) return false;
 				yOut = wy;
 				return true;
 			}
@@ -1237,10 +1237,10 @@ public static partial class life {
 				c.speed = G.max(0.0f, c.speed - 8 * dt);
 				return;
 			}
-			float want = (float)Math.Atan2(vx, vz);
+			float want = (float)G.atan2(vx, vz);
 			if (c.mode == Mode.Flee && d.has(kZigzag)) {
 				c.zig += dt * 4.5f;
-				want += MathF.Sin(c.zig) * 0.8f;
+				want += G.sin(c.zig) * 0.8f;
 			}
 			// Probe ahead; turn round whatever is in the way.
 			double look = G.clamp((double)c.speed * 0.5, 0.5, 2.0) + d.length * c.scale * 0.5;
@@ -1258,12 +1258,12 @@ public static partial class life {
 				c.yaw = EcoL.wrap(c.yaw + (float)c.avoid * d.turn * dt);
 				return;
 			}
-			if (Math.Abs(pick) > 0.01f && c.modeTime > 0.5f && rand(c) < 0.02f) c.avoid = -c.avoid;
+			if (G.abs(pick) > 0.01f && c.modeTime > 0.5f && rand(c) < 0.02f) c.avoid = -c.avoid;
 			float turn = d.turn * (c.mode == Mode.Charge ? 0.45f : 1.0f);
 			float diff = EcoL.wrap(want + pick - c.yaw);
 			c.yaw = EcoL.wrap(c.yaw + G.clamp(diff, -turn * dt, turn * dt));
 			// Slow down for sharp turns.
-			float target = speed * (Math.Abs(diff) > 1.2f ? 0.4f : 1.0f);
+			float target = speed * (G.abs(diff) > 1.2f ? 0.4f : 1.0f);
 			float accel = 6.0f + d.run;
 			c.speed += G.clamp(target - c.speed, -accel * dt, accel * dt);
 			DVec3 np = EcoL.ahead(c.pos, c.yaw, (double)c.speed * dt);
@@ -1272,7 +1272,7 @@ public static partial class life {
 				c.pos.x = np.x;
 				c.pos.z = np.z;
 				c.pos.y += (y - c.pos.y) * G.min(1.0, (double)dt * 14.0);
-				if (Math.Abs(y - c.pos.y) < 0.01) c.pos.y = y;
+				if (G.abs(y - c.pos.y) < 0.01) c.pos.y = y;
 				if (d.has(kSwim)) c.swimming = h.water(c.pos.x, c.pos.z);
 			} else {
 				c.speed = 0;
@@ -1288,7 +1288,7 @@ public static partial class life {
 			SpeciesDef d = lib_.def(c.species);
 			for (int t = 0; t < 10; ++t) {
 				double a = rand(c) * 2 * EcoL.kPi, r = t == 0 ? 0 : rand(c) * radius;
-				double x = near.x + Math.Sin(a) * r, z = near.z + Math.Cos(a) * r;
+				double x = near.x + G.sin(a) * r, z = near.z + G.cos(a) * r;
 				if (h.water(x, z)) {
 					if (!d.has(kSwim)) continue;
 					at = new DVec3(x, h.waterY(x, z), z);
@@ -1316,10 +1316,10 @@ public static partial class life {
 		void fleeFlight(Creature c, Habitat h, DVec3 threat) {
 			SpeciesDef d = lib_.def(c.species);
 			double ax = c.pos.x - threat.x, az = c.pos.z - threat.z;
-			double a = G.hypot(ax, az) < 0.01 ? rand(c) * 2 * EcoL.kPi : Math.Atan2(ax, az);
+			double a = G.hypot(ax, az) < 0.01 ? rand(c) * 2 * EcoL.kPi : G.atan2(ax, az);
 			a += (rand(c) - 0.5) * 1.2;
 			double r = 25 + rand(c) * 20;
-			var to = new DVec3(c.pos.x + Math.Sin(a) * r, 0, c.pos.z + Math.Cos(a) * r);
+			var to = new DVec3(c.pos.x + G.sin(a) * r, 0, c.pos.z + G.cos(a) * r);
 			DVec3 at = new DVec3();
 			c.perchDest = false;
 			if (d.has(kPerch) && rand(c) < 0.7f && h.findPerch(to, 16, ref at)) {
@@ -1369,13 +1369,13 @@ public static partial class life {
 
 		void flyTo(Creature c, float dt, Habitat h, float speed) {
 			steerAir(c, dt, h, c.dest, speed, false);
-			if (EcoL.hdist(c.pos, c.dest) > 1.0 || Math.Abs(c.pos.y - c.dest.y) > 0.4) return;
+			if (EcoL.hdist(c.pos, c.dest) > 1.0 || G.abs(c.pos.y - c.dest.y) > 0.4) return;
 			if (!c.perchDest) {
 				// Still clear? Else a spot beside it, or further on.
 				DVec3 at = new DVec3();
 				if (!landSpot(c, h, c.dest, 4, ref at)) {
 					double a = rand(c) * 2 * EcoL.kPi;
-					c.dest = new DVec3(c.dest.x + Math.Sin(a) * 8, 0, c.dest.z + Math.Cos(a) * 8);
+					c.dest = new DVec3(c.dest.x + G.sin(a) * 8, 0, c.dest.z + G.cos(a) * 8);
 					c.dest.y = h.groundY(c.dest.x, c.dest.z);
 					return;
 				}
@@ -1589,7 +1589,7 @@ public static partial class life {
 			if (c == null || !c.alive() || seconds <= 0) return;
 			// Big animals shrug it off sooner.
 			float size = G.max(1.0f, lib_.def(c.species).health / 60.0f);
-			c.stunned = G.max(c.stunned, seconds / MathF.Sqrt(size));
+			c.stunned = G.max(c.stunned, seconds / G.sqrt(size));
 			c.windup = -1;
 			c.speed = 0;
 		}
@@ -1661,7 +1661,7 @@ public static partial class life {
 						int i = groupIndex(c);
 						double body = G.max(0.5, (double)d.length * c.scale);
 						double back = (1 + (i + 1) / 2) * body * 2.2, @out = (double)((i + 1) / 2) * body * 1.6 * (i % 2 != 0 ? 1 : -1);
-						double sy = MathF.Sin(l.yaw), cy = MathF.Cos(l.yaw);
+						double sy = G.sin(l.yaw), cy = G.cos(l.yaw);
 						c.dest = l.dest;
 						steerAir(c, dt, h, new DVec3(l.pos.x - sy * back + cy * @out, l.pos.y, l.pos.z - cy * back - sy * @out), d.fly, true);
 						break;
@@ -1808,7 +1808,7 @@ public static partial class life {
 						int i = groupIndex(c);
 						float side = (i % 2 != 0 ? 1.0f : -1.0f) * (1.0f + (float)(i / 2) * 0.6f);
 						float a = EcoL.yawTo(c.pos, tp) + (float)EcoL.kPi * 0.5f;
-						aimAt = new DVec3(tp.x + MathF.Sin(a) * side * 3, tp.y, tp.z + MathF.Cos(a) * side * 3);
+						aimAt = new DVec3(tp.x + G.sin(a) * side * 3, tp.y, tp.z + G.cos(a) * side * 3);
 					}
 					float speed = d.run * (c.mode == Mode.Charge ? 1.1f : 1.0f);
 					if (d.has(kPounce) && g < 3) speed *= 1.4f;
@@ -1828,12 +1828,12 @@ public static partial class life {
 					// A kicker turns its back on you and lashes out behind; the rest keep up with a target that's running and
 					// lunge into the blow.
 					bool kick = d.attack.style == AttackStyle.Kick;
-					float off = Math.Abs(EcoL.wrap(EcoL.yawTo(c.pos, tp) - c.yaw));
+					float off = G.abs(EcoL.wrap(EcoL.yawTo(c.pos, tp) - c.yaw));
 					if (kick) {
 						stop();
 						var away = new DVec3(2 * c.pos.x - tp.x, c.pos.y, 2 * c.pos.z - tp.z);
 						if (c.windup < 0) face(away);
-						off = Math.Abs(EcoL.wrap(EcoL.yawTo(c.pos, tp) + (float)EcoL.kPi - c.yaw));
+						off = G.abs(EcoL.wrap(EcoL.yawTo(c.pos, tp) + (float)EcoL.kPi - c.yaw));
 					} else if (g > reach * 0.5) {
 						steer(c, dt, h, tp, G.min(d.run, (float)(g / G.max(0.1f, d.attack.windup)) + 1.0f));
 					} else {
@@ -1959,7 +1959,7 @@ public static partial class life {
 					double r = (lib_.def(a.species).width * a.scale + lib_.def(b.species).width * b.scale) * 0.55;
 					double dx = b.pos.x - a.pos.x, dz = b.pos.z - a.pos.z, dd = dx * dx + dz * dz;
 					if (dd >= r * r || dd < 1e-8) continue;
-					double l = Math.Sqrt(dd), push = (r - l) * 0.5 * G.min(1.0, (double)dt * 8);
+					double l = G.sqrt(dd), push = (r - l) * 0.5 * G.min(1.0, (double)dt * 8);
 					var na = new DVec3(a.pos.x - dx / l * push, a.pos.y, a.pos.z - dz / l * push);
 					var nb = new DVec3(b.pos.x + dx / l * push, b.pos.y, b.pos.z + dz / l * push);
 					if (canStand(a, na, a.pos.y, h)) a.pos = na;
@@ -1993,7 +1993,7 @@ public static partial class life {
 				double hh = G.max(0.12, (double)(c.alive() ? d.height : d.width) * c.scale * 0.5);
 				double hl = G.max(0.15, (double)d.length * c.scale * 0.5);
 				DVec3 cc = center(c);
-				double s = Math.Sin(-(double)c.yaw), co = Math.Cos(-(double)c.yaw);
+				double s = G.sin(-(double)c.yaw), co = G.cos(-(double)c.yaw);
 				double rx = o.x - cc.x, rz = o.z - cc.z;
 				var lo = new DVec3(rx * co + rz * s, o.y - cc.y, -rx * s + rz * co);
 				var ld = new DVec3(dir.x * co + dir.z * s, dir.y, -dir.x * s + dir.z * co);
@@ -2001,7 +2001,7 @@ public static partial class life {
 				double t0 = 0, t1 = best;
 				bool ok = true;
 				for (int k = 0; k < 3 && ok; ++k) {
-					if (Math.Abs(D[k]) < 1e-12) {
+					if (G.abs(D[k]) < 1e-12) {
 						if (O[k] < L[k] || O[k] > H[k]) ok = false;
 						continue;
 					}
@@ -2142,13 +2142,13 @@ static class EcoL {
 	internal const ulong kSpawnSalt = 0x5ec1e5UL;
 
 	internal static double hdist(DVec3 a, DVec3 b) => G.hypot(a.x - b.x, a.z - b.z);
-	internal static float yawTo(DVec3 from, DVec3 to) => (float)Math.Atan2(to.x - from.x, to.z - from.z);
+	internal static float yawTo(DVec3 from, DVec3 to) => (float)G.atan2(to.x - from.x, to.z - from.z);
 	internal static float wrap(float a) {
 		while (a > (float)kPi) a -= (float)(2 * kPi);
 		while (a < -(float)kPi) a += (float)(2 * kPi);
 		return a;
 	}
-	internal static DVec3 ahead(DVec3 p, float yaw, double d) => new DVec3(p.x + MathF.Sin(yaw) * d, p.y, p.z + MathF.Cos(yaw) * d);
+	internal static DVec3 ahead(DVec3 p, float yaw, double d) => new DVec3(p.x + G.sin(yaw) * d, p.y, p.z + G.cos(yaw) * d);
 
 	internal static bool hunting(life.Mode m) => m == life.Mode.Stalk || m == life.Mode.Chase || m == life.Mode.Attack || m == life.Mode.Charge;
 	internal static bool calm(life.Mode m) =>

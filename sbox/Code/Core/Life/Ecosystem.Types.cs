@@ -39,7 +39,7 @@ public static partial class life {
 	public static string modeName(Mode m) => EcoL.kModeNames[(int)m];
 
 	// A class, not a struct: the ecosystem hands out the animals themselves (C++ gives pointers into its vector).
-	public sealed class Creature {
+	public sealed record class Creature : ICloneable<Creature> {
 		public uint id = 0;
 		public ushort species = 0;
 		public ulong home = 0;           // region key it spawned in
@@ -100,7 +100,7 @@ public static partial class life {
 		public bool shorn = false;       // its wool is off (the model's "wool" isn't drawn)
 
 		public bool alive() => mode != Mode.Dead;
-		public Creature copy() => (Creature)MemberwiseClone();
+		Creature ICloneable<Creature>.Clone() => this with { };
 	}
 
 	// What the world looks like to an animal. The survival world implements it over its terrain, builds and features;
@@ -142,12 +142,12 @@ public static partial class life {
 		public bool winter() => season == 3;
 		public float sun() {
 			if (sunHeight >= -1.5f) return sunHeight;
-			return (float)Math.Sin(2 * EcoL.kPi * ((double)timeOfDay - 0.25));
+			return (float)G.sin(2 * EcoL.kPi * ((double)timeOfDay - 0.25));
 		}
 		public float noon() => sunNoon > 0 ? sunNoon : 1.0f;
 		public bool daylight() => sun() > -0.08f;  // up and about by day: from just before sunrise to just after sunset
 		// Changes at noon, so an evening and the morning after are the same night.
-		public long night() => daySeconds > 0 ? (long)Math.Floor(time / daySeconds + 0.5) : 0;
+		public long night() => daySeconds > 0 ? (long)G.floor(time / daySeconds + 0.5) : 0;
 	}
 
 	// A hit: for effects (blood, chips, sounds) and for hurting the player.

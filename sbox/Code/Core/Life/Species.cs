@@ -149,7 +149,7 @@ public static partial class life {
 		public SpeciesDrop() {}
 	}
 
-	public sealed class SpeciesDef {
+	public sealed record class SpeciesDef : ICloneable<SpeciesDef> {
 		public string id = "", name = "";
 		public string model = "";          // rig file (art/creatures/models/<name>.rig.json), relative to the game root
 		public float[] density = new float[world.kBiomeCount];  // animals per square kilometre, by biome
@@ -205,8 +205,8 @@ public static partial class life {
 		public bool fighter() => temperament != Temperament.Skittish && temperament != Temperament.Wary && attack.damage > 0;
 
 		// A copy (C++ copies a SpeciesDef by value).
-		public SpeciesDef copy() {
-			var d = (SpeciesDef)MemberwiseClone();
+		SpeciesDef ICloneable<SpeciesDef>.Clone() {
+			var d = this with { };
 			d.density = (float[])density.Clone();
 			d.preyIds = new List<string>(preyIds);
 			d.fearsIds = new List<string>(fearsIds);
@@ -385,7 +385,7 @@ public static partial class life {
 		public ushort add(SpeciesDef d) {
 			ushort i = (ushort)defs_.Count;
 			ids_[d.id] = i;
-			defs_.Add(d.copy());
+			defs_.Add(d.Clone());
 			return i;
 		}
 
