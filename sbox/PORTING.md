@@ -80,7 +80,10 @@ checked against the C++ (the same worlds, the same animals, the same saves).
   `log`, `pow`, `floor`, `ceil`, `fabs`, `abs`, `fmod`, `hypot`, `cbrt`, `erfc`, `lround`, `llround`, `round`. Each has
   a `float` and a `double` overload, so a call picks the same precision the C++ overload did (`std::sin(float)` is
   `sinf`); integer arguments go to the `double` one, as in C++. `clamp`, `max`, `min` behave as C++'s (`std::max` picks
-  by `<`, `std::round` rounds halves away from zero, `std::clamp` doesn't throw). `hypot` is glibc's, bit for bit.
+  by `<`, `std::round` rounds halves away from zero, `std::clamp` doesn't throw). `hypot` and `erfc` are glibc's, bit
+  for bit (glibc evaluates erfc's polynomials in pairs, not by Horner's rule: fdlibm's text gives 1-ulp differences).
+  .NET on Linux calls glibc for the rest, so they match the C++ there.
+- **Number bits**: `G.floatBits` (or `BitConverter`, which s&box allows) for `std::memcpy` of a float or double.
 - **Sorting**: `std::sort` -> `G.sort(list, less)` and `std::stable_sort` -> `G.stableSort(list, less)`, with the C++
   comparator as a `Func<T, T, bool>` "less". `G.sort` is libstdc++'s introsort, step for step, so elements that compare
   equal end up in the same order as in the C++ game (List.Sort's order differs).

@@ -83,7 +83,7 @@ public static partial class G {
 	}
 	public static double hypot(long x, long y) => hypot((double)x, (double)y);
 
-	// erfc as glibc's dbl-64 s_erf.c (fdlibm) computes it.
+	// erfc as glibc's dbl-64 s_erf.c computes it (fdlibm's, with its polynomials split up as glibc has them).
 	public static double erfc(double x) {
 		const double tiny = 1e-300, half = 0.5, one = 1.0, two = 2.0, erx = 8.45062911510467529297e-01;
 		const double pp0 = 1.28379167095512558561e-01, pp1 = -3.25042107247001499370e-01, pp2 = -2.84817495755985104766e-02,
@@ -110,11 +110,17 @@ public static partial class G {
 		long bits = BitConverter.DoubleToInt64Bits(x);
 		int hx = (int)(bits >> 32), ix = hx & 0x7fffffff;
 		if (ix >= 0x7ff00000) return (double)(((uint)hx >> 31) << 1) + one / x;   // erfc(nan)=nan, erfc(+-inf)=0,2
+		// glibc splits each polynomial into pairs (r1 + z2 r2 + z4 r3, not Horner's rule): the same here, step for step.
 		if (ix < 0x3feb0000) {   // |x| < 0.84375
 			if (ix < 0x3c700000) return one - x;   // |x| < 1/2**56
 			double z = x * x;
-			double r = pp0 + z * (pp1 + z * (pp2 + z * (pp3 + z * pp4)));
-			double s = one + z * (qq1 + z * (qq2 + z * (qq3 + z * (qq4 + z * qq5))));
+			double r1 = pp0 + z * pp1, z2 = z * z;
+			double r2 = pp2 + z * pp3, z4 = z2 * z2;
+			double s1 = one + z * qq1;
+			double s2 = qq2 + z * qq3;
+			double s3 = qq4 + z * qq5;
+			double r = r1 + z2 * r2 + z4 * pp4;
+			double s = s1 + z2 * s2 + z4 * s3;
 			double y = r / s;
 			if (hx < 0x3fd00000) return one - (x + x * y);   // x < 1/4
 			r = x * y;
@@ -123,24 +129,52 @@ public static partial class G {
 		}
 		if (ix < 0x3ff40000) {   // 0.84375 <= |x| < 1.25
 			double s = Math.Abs(x) - one;
-			double P = pa0 + s * (pa1 + s * (pa2 + s * (pa3 + s * (pa4 + s * (pa5 + s * pa6)))));
-			double Q = one + s * (qa1 + s * (qa2 + s * (qa3 + s * (qa4 + s * (qa5 + s * qa6)))));
-			if (hx >= 0) return one - erx - P / Q;
-			return one + (erx + P / Q);
+			double P1 = pa0 + s * pa1, s2 = s * s;
+			double Q1 = one + s * qa1, s4 = s2 * s2;
+			double P2 = pa2 + s * pa3, s6 = s4 * s2;
+			double Q2 = qa2 + s * qa3;
+			double P3 = pa4 + s * pa5;
+			double Q3 = qa4 + s * qa5;
+			double P4 = pa6;
+			double Q4 = qa6;
+			double P = P1 + s2 * P2 + s4 * P3 + s6 * P4;
+			double Q = Q1 + s2 * Q2 + s4 * Q3 + s6 * Q4;
+			if (hx >= 0) {
+				double z = one - erx;
+				return z - P / Q;
+			} else {
+				double z = erx + P / Q;
+				return one + z;
+			}
 		}
 		if (ix < 0x403c0000) {   // |x| < 28
 			x = Math.Abs(x);
 			double s = one / (x * x), R, S;
 			if (ix < 0x4006db6d) {   // |x| < 1/.35 ~ 2.857143
-				R = ra0 + s * (ra1 + s * (ra2 + s * (ra3 + s * (ra4 + s * (ra5 + s * (ra6 + s * ra7))))));
-				S = one + s * (sa1 + s * (sa2 + s * (sa3 + s * (sa4 + s * (sa5 + s * (sa6 + s * (sa7 + s * sa8)))))));
+				double R1 = ra0 + s * ra1, s2 = s * s;
+				double S1 = one + s * sa1, s4 = s2 * s2;
+				double R2 = ra2 + s * ra3, s6 = s4 * s2;
+				double S2 = sa2 + s * sa3, s8 = s4 * s4;
+				double R3 = ra4 + s * ra5;
+				double S3 = sa4 + s * sa5;
+				double R4 = ra6 + s * ra7;
+				double S4 = sa6 + s * sa7;
+				R = R1 + s2 * R2 + s4 * R3 + s6 * R4;
+				S = S1 + s2 * S2 + s4 * S3 + s6 * S4 + s8 * sa8;
 			} else {   // |x| >= 1/.35 ~ 2.857143
 				if (hx < 0 && ix >= 0x40180000) return two - tiny;   // x < -6
-				R = rb0 + s * (rb1 + s * (rb2 + s * (rb3 + s * (rb4 + s * (rb5 + s * rb6)))));
-				S = one + s * (sb1 + s * (sb2 + s * (sb3 + s * (sb4 + s * (sb5 + s * (sb6 + s * sb7))))));
+				double R1 = rb0 + s * rb1, s2 = s * s;
+				double S1 = one + s * sb1, s4 = s2 * s2;
+				double R2 = rb2 + s * rb3, s6 = s4 * s2;
+				double S2 = sb2 + s * sb3;
+				double R3 = rb4 + s * rb5;
+				double S3 = sb4 + s * sb5;
+				double S4 = sb6 + s * sb7;
+				R = R1 + s2 * R2 + s4 * R3 + s6 * rb6;
+				S = S1 + s2 * S2 + s4 * S3 + s6 * S4;
 			}
-			double z = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(x) & unchecked((long)0xffffffff00000000UL));
-			double r = Math.Exp(-z * z - 0.5625) * Math.Exp((z - x) * (z + x) + R / S);
+			double zz = BitConverter.Int64BitsToDouble(BitConverter.DoubleToInt64Bits(x) & unchecked((long)0xffffffff00000000UL));
+			double r = Math.Exp(-zz * zz - 0.5625) * Math.Exp((zz - x) * (zz + x) + R / S);
 			if (hx > 0) return r / x;
 			return two - r / x;
 		}
@@ -320,4 +354,9 @@ public static partial class G {
 	public static int size(string s) => s.Length;
 	public static int size<T>(ICollection<T> c) => c.Count;
 	public static bool empty<T>(ICollection<T> c) => c.Count == 0;
+}
+
+public static partial class G {
+	// std::memcpy of a float into a uint32 (its IEEE 754 bits). BitConverter is on s&box's allow list.
+	public static uint floatBits(float f) => BitConverter.SingleToUInt32Bits(f);
 }

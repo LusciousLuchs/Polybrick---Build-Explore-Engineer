@@ -5,6 +5,7 @@ static partial class Checks {
 		suites.Add(("parts", PartsTests.Run));
 		suites.Add(("scene", SceneTests.Run));
 		suites.Add(("command", CommandTests.Run));
+		suites.Add(("world", WorldTests.Run));
 	}
 	static partial void RefImpl(string[] args, ref int rc) {
 		rc = Reference.Run(args);
