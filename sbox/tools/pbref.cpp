@@ -4,6 +4,7 @@
 // repository root, since it reads data/.
 //   ./pbref core            scenes, hashes and blueprints from fixed scripts
 //   ./pbref world           world generation, terrain, meshes, water and waves, as exact bits
+//   ./pbref life            species, and animals living, fighting and being tamed on a test landscape, as exact bits
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
@@ -14,6 +15,8 @@
 
 #include "core/blueprint/Blueprint.hpp"
 #include "core/command/Commands.hpp"
+#include "core/util/Json.hpp"
+#include "life/Ecosystem.hpp"
 #include "world/Climate.hpp"
 #include "world/Terrain.hpp"
 #include "world/TerrainMesher.hpp"
@@ -331,6 +334,384 @@ static int worldMode() {
   return 0;
 }
 
+
+// ---- life ---------------------------------------------------------------------------------------------------------
+
+static void addStr(Fnv& h, const std::string& s) {
+  for (unsigned char ch : s) h.add(ch, 1);
+  h.add(s.size(), 4);
+}
+static void addD(Fnv& h, double v) { h.add(dbits(v), 8); }
+static void addV(Fnv& h, DVec3 v) {
+  addD(h, v.x);
+  addD(h, v.y);
+  addD(h, v.z);
+}
+
+// Every field of an animal.
+static void addCreature(Fnv& h, const life::Creature& c) {
+  h.add(c.id, 4);
+  h.add(c.species, 2);
+  h.add(c.home, 8);
+  h.add(c.group, 4);
+  h.add(c.leader, 1);
+  h.add(c.young, 1);
+  addV(h, c.pos);
+  for (float v : {c.yaw, c.speed, c.scale, c.health, c.maxHealth}) h.addf(v);
+  h.add(int(c.mode), 1);
+  for (float v : {c.modeTime, c.think, c.hold}) h.addf(v);
+  h.add(c.target, 4);
+  addV(h, c.goal);
+  for (float v : {c.cooldown, c.windup, c.struck}) h.addf(v);
+  h.add(c.strikes, 1);
+  h.addf(c.anger);
+  h.add(c.angerAt, 4);
+  for (float v : {c.hunger, c.gait, c.hurt, c.stunned, c.deadTime, c.warned, c.zig}) h.addf(v);
+  h.add(std::uint32_t(c.avoid), 4);
+  h.add(c.rng, 8);
+  for (bool b : {c.tame, c.prowler, c.stay, c.lured}) h.add(b, 1);
+  h.add(std::uint32_t(c.fed), 4);
+  h.add(std::uint32_t(c.feedsNeeded), 4);
+  addStr(h, c.name);
+  addV(h, c.stayAt);
+  for (bool b : {c.flying, c.perched, c.perchDest, c.swimming}) h.add(b, 1);
+  addV(h, c.dest);
+  for (float v : {c.vy, c.flap, c.glide}) h.addf(v);
+  h.add(std::uint32_t(c.eggs), 4);
+  addD(h, c.laid);
+  h.add(std::uint64_t(c.crowed), 8);
+  h.add(c.female, 1);
+  for (float v : {c.grow, c.adultScale}) h.addf(v);
+  addD(h, c.milked);
+  addD(h, c.shornAt);
+  h.add(c.shorn, 1);
+}
+
+static void printCreature(const life::Ecosystem& e, const life::Creature& c) {
+  Fnv h;
+  addCreature(h, c);
+  std::printf("c %u %s %s %llx %llx %llx %x %x %u %llx\n", c.id, e.species().def(c.species).id.c_str(),
+              life::modeName(c.mode), dbits(c.pos.x), dbits(c.pos.y), dbits(c.pos.z), fbits(c.yaw), fbits(c.health),
+              c.target, (unsigned long long)h.h);
+}
+
+static void printHit(const char* what, const life::HitEvent& x) {
+  Fnv h;
+  addV(h, x.point);
+  addV(h, x.dir);
+  addV(h, x.knock);
+  std::printf("%s %u %u %u %x %d %x %d %llx\n", what, x.attacker, x.victim, unsigned(x.victimSpecies), fbits(x.damage),
+              int(x.type), fbits(x.venom), int(x.killed), (unsigned long long)h.h);
+}
+
+// A test landscape: terraced hills, lakes, biomes in 120 m squares, a tree trunk in every 23 m square, berry bushes.
+struct Land : life::Habitat {
+  double amp;
+  explicit Land(double a) : amp(a) {}
+  double groundY(double x, double z) const override {
+    const double h = amp * (std::sin(x * 0.031) + 0.8 * std::cos(z * 0.027)) + 0.3 * std::sin((x - z) * 0.11);
+    return std::floor(h / 0.12) * 0.12;
+  }
+  bool water(double x, double z) const override { return std::sin(x * 0.013) + std::cos(z * 0.017) > 1.25; }
+  double waterY(double x, double z) const override { return groundY(x, z) + 0.4; }
+  world::Biome biome(double x, double z) const override {
+    static const world::Biome kB[] = {world::Biome::Grasslands, world::Biome::TemperateForest, world::Biome::Savannah,
+                                      world::Biome::Taiga,      world::Biome::Jungle,          world::Biome::Desert,
+                                      world::Biome::Swamp,      world::Biome::Tundra,          world::Biome::TropicalCoast,
+                                      world::Biome::Mountains};
+    const long long bx = (long long)std::floor(x / 120), bz = (long long)std::floor(z / 120);
+    return kB[((bx * 7 + bz * 13) % 10 + 10) % 10];
+  }
+  static void trunk(long long i, long long j, double& cx, double& cz) {
+    cx = i * 23.0 + 5 + (j % 3) * 4;
+    cz = j * 23.0 + 7 + (i % 2) * 6;
+  }
+  bool blocked(DVec3 lo, DVec3 hi) const override {
+    const long long i0 = (long long)std::floor((lo.x - 22) / 23), i1 = (long long)std::floor((hi.x + 4) / 23);
+    const long long j0 = (long long)std::floor((lo.z - 22) / 23), j1 = (long long)std::floor((hi.z + 4) / 23);
+    for (long long i = i0; i <= i1; ++i)
+      for (long long j = j0; j <= j1; ++j) {
+        double cx, cz;
+        trunk(i, j, cx, cz);
+        const double base = groundY(cx, cz);
+        if (lo.x < cx + 0.35 && cx - 0.35 < hi.x && lo.z < cz + 0.35 && cz - 0.35 < hi.z && lo.y < base + 6 && base < hi.y)
+          return true;
+      }
+    return false;
+  }
+  bool nearestTrunk(DVec3 near, double radius, double up, DVec3& at) const {
+    double best = radius;
+    bool found = false;
+    const long long i0 = (long long)std::floor((near.x - radius - 22) / 23), i1 = (long long)std::floor((near.x + radius + 4) / 23);
+    const long long j0 = (long long)std::floor((near.z - radius - 22) / 23), j1 = (long long)std::floor((near.z + radius + 4) / 23);
+    for (long long i = i0; i <= i1; ++i)
+      for (long long j = j0; j <= j1; ++j) {
+        double cx, cz;
+        trunk(i, j, cx, cz);
+        const double d = std::hypot(cx - near.x, cz - near.z);
+        if (d < best) {
+          best = d;
+          at = {cx, groundY(cx, cz) + up, cz};
+          found = true;
+        }
+      }
+    return found;
+  }
+  bool findFood(Food f, DVec3 near, double radius, DVec3& at) const override {
+    if (f == Food::TallTree) return nearestTrunk(near, radius, 0, at);
+    double best = radius;
+    bool found = false;
+    const long long i0 = (long long)std::floor((near.x - radius - 4) / 17), i1 = (long long)std::floor((near.x + radius + 4) / 17);
+    const long long j0 = (long long)std::floor((near.z - radius - 12) / 17), j1 = (long long)std::floor((near.z + radius + 4) / 17);
+    for (long long i = i0; i <= i1; ++i)
+      for (long long j = j0; j <= j1; ++j) {
+        if (((i * 5 + j * 3) % 4 + 4) % 4 != 0) continue;
+        const double bx = i * 17.0 + 3, bz = j * 17.0 + 11;
+        const double d = std::hypot(bx - near.x, bz - near.z);
+        if (d < best) {
+          best = d;
+          at = {bx, groundY(bx, bz), bz};
+          found = true;
+        }
+      }
+    return found;
+  }
+  bool findPerch(DVec3 near, double radius, DVec3& at) const override { return nearestTrunk(near, radius, 6, at); }
+};
+
+static void printAll(const life::Ecosystem& e) {
+  std::printf("creatures %zu tame %d\n", e.creatures().size(), e.tameCount());
+  for (const life::Creature& c : e.creatures()) printCreature(e, c);
+}
+
+static unsigned long long summary(const life::Ecosystem& e) {
+  Fnv h;
+  for (const life::Creature& c : e.creatures()) addCreature(h, c);
+  return (unsigned long long)h.h;
+}
+
+// The nearest living animal within `r` of p (the first in the list on a tie), or null. `tameable`: only wild ones that
+// can be tamed.
+static const life::Creature* nearest(const life::Ecosystem& e, DVec3 p, double r, bool tameToo, bool tameable = false) {
+  const life::Creature* best = nullptr;
+  double bd = r;
+  for (const life::Creature& c : e.creatures()) {
+    if (!c.alive() || (c.tame && !tameToo)) continue;
+    if (tameable && (c.tame || !e.species().def(c.species).tameable())) continue;
+    const double d = std::hypot(c.pos.x - p.x, c.pos.z - p.z);
+    if (d < bd) {
+      bd = d;
+      best = &c;
+    }
+  }
+  return best;
+}
+
+// Sixteen kinds of animal, alone or in groups, in a ring round `at`.
+static void menagerie(life::Ecosystem& e, const life::SpeciesLibrary& lib, const Land& land, DVec3 at) {
+  const char* const ids[] = {"pb:deer",  "pb:wolf",     "pb:bear",          "pb:seagull", "pb:swan",  "pb:wild_chicken",
+                             "pb:cow",   "pb:sheep",    "pb:elephant",      "pb:lion",    "pb:duck",  "pb:giant_spider",
+                             "pb:goose", "pb:horse",    "pb:giant_scorpion", "pb:boar"};
+  int k = 0;
+  for (const char* id : ids) {
+    const life::SpeciesIndex s = lib.find(id);
+    const std::uint32_t g = e.newGroup();
+    const int n = 1 + k % 3;
+    for (int i = 0; i < n; ++i) {
+      const double a = k * 0.7 + i * 0.3, r = 10 + k * 1.5 + i;
+      const double x = at.x + std::sin(a) * r, z = at.z + std::cos(a) * r;
+      const std::uint32_t c = e.spawn(s, {x, land.water(x, z) ? land.waterY(x, z) : land.groundY(x, z), z}, n > 1 ? g : 0,
+                                      i == 0 && n > 1, i == 2);
+      if (k == 5 || k == 6 || k == 7) e.makeTame(c, 100);  // the chickens, cows and sheep are someone's
+    }
+    ++k;
+  }
+  std::printf("menagerie %zu\n", e.creatures().size());
+}
+
+// One long run: the player walks over the land through days and nights and does things to the animals.
+static void lifeRun(const life::SpeciesLibrary& lib, std::uint64_t seed, double amp, float radius, int maxCreatures,
+                    float safe, bool sunGiven, int steps) {
+  using namespace pb::life;
+  std::printf("run %llu %x %x %d %x %d\n", (unsigned long long)seed, fbits(float(amp)), fbits(radius), maxCreatures,
+              fbits(safe), int(sunGiven));
+  const Land land(amp);
+  Ecosystem e(lib);
+  e.setSeed(seed);
+  e.spawnRadius = radius;
+  e.despawnRadius = radius + 64;
+  e.maxCreatures = std::size_t(maxCreatures);
+  e.safeRadius = safe;
+  e.safeCentre = {10, 0, 5};
+  e.healthScale = 1.25f;
+  e.enemySpawnScale = 1.5f;
+  Clock clk;
+  clk.daySeconds = 240;
+  clk.time = 100;
+  const char* const held[] = {"", "pb:berries", "pb:raw_meat", "pb:wild_grain", "pb:bread"};
+  const float dt = 0.05f;
+  Observer o;
+  for (int step = 0; step < steps; ++step) {
+    const double t = step * double(dt);
+    clk.time += dt;
+    if (step == steps / 2) clk.time += 0.4 * clk.daySeconds;  // slept
+    const double day = clk.time / clk.daySeconds;
+    clk.timeOfDay = float(std::fmod(day, 1.0));
+    clk.season = std::uint8_t(int(day) % 4);
+    if (sunGiven) {
+      clk.sunHeight = float(std::sin(2 * 3.14159265358979323846 * (double(clk.timeOfDay) - 0.25)) * 0.8 - 0.1);
+      clk.sunNoon = 0.7f;
+    }
+    double px = 30 * std::sin(t * 0.02) + t * 0.5, pz = 25 * std::cos(t * 0.031);
+    if (step >= steps / 3 && step < steps / 3 + 60) px += 5000;  // off far away, and back
+    o.pos = {px, land.groundY(px, pz), pz};
+    o.present = step % 500 < 470;
+    o.sprinting = std::fmod(t, 20.0) < 3;
+    o.sneaking = std::fmod(t, 20.0) >= 10 && std::fmod(t, 20.0) < 13;
+    o.held = held[int(t / 15) % 5];
+    o.heldFood = !o.held.empty();
+    if (step == 10 || step == steps * 2 / 3) menagerie(e, lib, land, o.pos);
+    e.update(dt, land, o, clk);
+    for (const HitEvent& x : e.takeHits()) printHit("hit", x);
+    for (const Notice& n : e.takeNotices()) std::printf("notice %u %d %s\n", n.creature, int(n.always), n.text.c_str());
+    for (std::uint32_t th : e.takeThefts()) std::printf("theft %d %u\n", step, th);
+    if (step % 70 == 35) {
+      if (const Creature* c = nearest(e, o.pos, 120, false)) {
+        const std::uint32_t id = c->id;
+        double dx = c->pos.x - o.pos.x, dz = c->pos.z - o.pos.z;
+        const double l = std::hypot(dx, dz);
+        if (l > 1e-9) dx /= l, dz /= l;
+        else dx = 1, dz = 0;
+        const bool ok = e.hit(id, 8.0f + float(step % 5) * 3, DamageType(step % 6), e.center(*c), {dx, 0, dz}, clk);
+        std::printf("strike %d %u %d\n", step, id, int(ok));
+        for (const HitEvent& x : e.takeHits()) printHit("hit", x);
+      }
+    }
+    if (step % 110 == 55)
+      if (const Creature* c = nearest(e, o.pos, 120, false)) {
+        std::printf("stagger %d %u\n", step, c->id);
+        e.stagger(c->id, 1.5f);
+      }
+    if (step % 50 == 20 && !o.held.empty())
+      if (const Creature* c = nearest(e, o.pos, 25, true)) {
+        const std::uint32_t id = c->id;
+        const FeedResult r = e.feed(id, o.held, o, clk, 0.7f);
+        std::printf("feed %d %u %s %d %d %d\n", step, id, o.held.c_str(), int(r.what), r.fed, r.needed);
+      }
+    if (step % 100 == 70)
+      if (const Creature* c = nearest(e, o.pos, 25, false, true)) {
+        const std::uint32_t id = c->id;
+        const std::string food = e.species().def(c->species).tameFoods[0];
+        const FeedResult r = e.feed(id, food, o, clk, 0.5f);
+        std::printf("feed %d %u %s %d %d %d\n", step, id, food.c_str(), int(r.what), r.fed, r.needed);
+      }
+    if (step % 400 == 200) std::printf("call %d %d\n", step, e.callTame(o.pos, 60));
+    if (step % 300 == 150) e.disturb(o.pos, 18);
+    if (step % 600 == 300) {  // three more animals tamed on the spot
+      std::vector<std::uint32_t> ids;
+      for (const Creature& c : e.creatures())
+        if (c.alive() && !c.tame && ids.size() < 3 && std::hypot(c.pos.x - o.pos.x, c.pos.z - o.pos.z) < 60) ids.push_back(c.id);
+      for (std::uint32_t id : ids) {
+        e.makeTame(id, clk.time);
+        std::printf("tamed %d %u\n", step, id);
+      }
+    }
+    if (step % 200 == 100) {
+      int k = 0;
+      for (const Creature& c : e.creatures()) {
+        if (!c.tame) continue;
+        const std::uint32_t id = c.id;
+        std::printf("farm %d %u %d %d %d\n", step, id, e.milk(id, clk), e.shear(id, clk), e.takeEggs(id));
+        if (k == 0 && step % 400 == 100) {
+          e.setStay(id, true);
+          e.rename(id, "  Rex the  Great  ");
+        }
+        if (k == 1 && step % 800 == 500) e.release(id);
+        ++k;
+      }
+    }
+    if (step % 40 == 0) {
+      const double a = t * 0.7;
+      DVec3 d{std::cos(a), -0.1, std::sin(a)};
+      const double l = std::sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+      d = {d.x / l, d.y / l, d.z / l};
+      std::uint32_t id = 0;
+      double tt = 0;
+      const bool hitAny = e.raycast({o.pos.x, o.pos.y + 1.6, o.pos.z}, d, 30, step % 80 == 0, id, tt);
+      std::printf("ray %d %d %u %llx\n", step, int(hitAny), id, dbits(tt));
+    }
+    if (step % 20 == 19) std::printf("t %d %zu %d %llx\n", step, e.creatures().size(), e.tameCount(), summary(e));
+  }
+  printAll(e);
+  // Saved and loaded.
+  json::Writer w;
+  e.write(w);
+  std::printf("save %s\n", w.text().c_str());
+  json::Document doc;
+  std::string err;
+  if (!doc.parse(w.text(), "life", err)) std::printf("bad save %s\n", err.c_str());
+  Ecosystem e2(lib);
+  e2.setSeed(seed + 1);
+  e2.read(doc.root(), err);
+  std::printf("loaded %s\n", err.c_str());
+  printAll(e2);
+  for (int step = 0; step < 60; ++step) {
+    clk.time += dt;
+    e2.update(dt, land, o, clk);
+    e2.takeHits();
+    e2.takeNotices();
+  }
+  std::printf("after %zu %llx\n", e2.creatures().size(), summary(e2));
+  // Forgotten (a new world) and filled again: the active regions' map keeps its buckets.
+  e.clear();
+  for (int step = 0; step < 60; ++step) {
+    clk.time += dt;
+    o.pos.x += 0.2;
+    e.update(dt, land, o, clk);
+    e.takeHits();
+    e.takeNotices();
+  }
+  std::printf("cleared %zu %llx\n", e.creatures().size(), summary(e));
+}
+
+static int lifeMode() {
+  using namespace pb::life;
+  SpeciesLibrary lib;
+  std::string errors;
+  if (!lib.load("data/life/species.json", errors)) {
+    std::printf("%s", errors.c_str());
+    return 1;
+  }
+  for (const SpeciesDef& d : lib.defs()) {
+    Fnv h;
+    for (float v : d.density) h.addf(v);
+    for (float v : {d.width, d.height, d.length, d.scaleMin, d.scaleMax, d.youngChance, d.health, d.walk, d.run, d.fly,
+                    d.cruise, d.turn, d.stepHeight, d.sight, d.hearing, d.personalSpace, d.attack.damage, d.attack.reach,
+                    d.attack.cooldown, d.attack.windup, d.attack.venom, d.attack.knock, d.attack.toss, d.hungerHours,
+                    d.butcherSeconds, d.regrowDays, d.growDays, d.milk.days, d.wool.days})
+      h.addf(v);
+    for (SpeciesIndex s : d.prey) h.add(s, 2);
+    h.add(0xffff, 2);
+    for (SpeciesIndex s : d.fears) h.add(s, 2);
+    for (const SpeciesDrop& x : d.drops) {
+      addStr(h, x.item);
+      h.add(std::uint32_t(x.min), 4);
+      h.add(std::uint32_t(x.max), 4);
+    }
+    for (const std::string& f : d.tameFoods) addStr(h, f);
+    for (int i = 0; i < 3; ++i) h.add(d.blood[i], 1), h.add(d.color[i], 1);
+    std::printf("species %s|%s|%s|%x %d %d %d %d %d %d %d %d %d %d %d|%s|%s|%s %d|%s %d|%llx\n", d.id.c_str(),
+                d.name.c_str(), d.model.c_str(), d.traits, int(d.temperament), int(d.schedule), int(d.diet),
+                int(d.attack.type), int(d.attack.style), int(d.kind), d.groupMin, d.groupMax, d.tameMin, d.tameMax,
+                int(d.bleeds), d.warning.c_str(), d.lays.c_str(), d.milk.item.c_str(), d.milk.count, d.wool.item.c_str(),
+                d.wool.count, (unsigned long long)h.h);
+  }
+  lifeRun(lib, 42, 1.5, 112, 140, 0, false, 3600);
+  lifeRun(lib, 7, 4.0, 400, 600, 50, true, 2400);
+  lifeRun(lib, 1234567, 0.2, 200, 300, 0, false, 2400);
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string errors;
   if (!g_lib.loadPack("data", errors)) {
@@ -340,6 +721,7 @@ int main(int argc, char** argv) {
   std::string mode = argc > 1 ? argv[1] : "";
   if (mode == "core") return core();
   if (mode == "world") return worldMode();
-  std::fprintf(stderr, "usage: pbref core|world\n");
+  if (mode == "life") return lifeMode();
+  std::fprintf(stderr, "usage: pbref core|world|life\n");
   return 2;
 }

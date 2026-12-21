@@ -153,6 +153,24 @@ public static partial class G {
 	public static string toStr(double v) => sprintf("%f", v);
 	public static double atof(string s) { double.TryParse(lead(s, true), NumberStyles.Float, CultureInfo.InvariantCulture, out double v); return v; }
 	public static int atoi(string s) { long.TryParse(lead(s, false), NumberStyles.Integer, CultureInfo.InvariantCulture, out long v); return (int)v; }
+	// std::strtoull(s, nullptr, 10): leading space, a sign, then digits; too big reads as the largest; '-' negates
+	// (modulo 2^64).
+	public static ulong strtoull(string s) {
+		if (s == null) return 0;
+		int i = 0;
+		while (i < s.Length && (s[i] == ' ' || (s[i] >= '\t' && s[i] <= '\r'))) i++;
+		bool neg = false;
+		if (i < s.Length && (s[i] == '+' || s[i] == '-')) neg = s[i++] == '-';
+		ulong v = 0;
+		bool over = false;
+		for (; i < s.Length && s[i] >= '0' && s[i] <= '9'; ++i) {
+			ulong digit = (ulong)(s[i] - '0');
+			if (v > (ulong.MaxValue - digit) / 10) over = true;
+			else v = v * 10 + digit;
+		}
+		if (over) return ulong.MaxValue;
+		return neg ? unchecked(0 - v) : v;
+	}
 	static string lead(string s, bool fl) {   // the number at the start of s, as atof/atoi read it
 		if (s == null) return "";
 		int i = 0; while (i < s.Length && char.IsWhiteSpace(s[i])) i++;

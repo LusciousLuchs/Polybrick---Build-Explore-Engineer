@@ -59,7 +59,10 @@ checked against the C++ (the same worlds, the same animals, the same saves).
   (strings with `newMap<V>()`: ordinal order, as C++). `std::set<std::string>` -> `newSet()`. `std::unordered_map` ->
   `Dictionary`, `std::unordered_set` -> `HashSet`, **but** their iteration order differs from libstdc++'s: where the
   C++ iterates one and the order shows (what's saved, which one is picked first, the order of random draws), sort or use
-  a `SortedDictionary` and note it. `std::deque` -> `List` (front removal with `RemoveAt(0)`) unless it's hot.
+  a `SortedDictionary` and note it. Where the C++ order itself has to be kept (the ecosystem's active regions: which
+  animal is swap-removed first, which region's prowlers spawn first), use `StdHashMap<K, V>` (Code/Core/StdHashMap.cs):
+  libstdc++'s `unordered_map` step for step (identity hash for integers, prime bucket counts, insert at the bucket's
+  front, rehash relinking, `clear()` keeping the buckets), so it walks in the same order as the C++. `std::deque` -> `List` (front removal with `RemoveAt(0)`) unless it's hot.
   `std::pair` -> a value tuple `(A a, B b)`. `std::span<T>` -> `T[]`/`List<T>` with an offset and count, or `Span<T>`.
   `std::optional<T>` -> `T?` (structs) or null (classes). `std::function` -> `Func<>`/`Action<>`.
 - Enums: `enum class X : std::uint8_t` -> `public enum X : byte`. Arithmetic on them needs casts as in C++.

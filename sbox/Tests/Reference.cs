@@ -285,6 +285,391 @@ static class Reference {
 		return 0;
 	}
 
+	// ---- life ----
+
+	static void addStr(Fnv h, string s) {
+		byte[] b = System.Text.Encoding.UTF8.GetBytes(s);
+		foreach (byte ch in b) h.add(ch, 1);
+		h.add((ulong)b.Length, 4);
+	}
+	static void addD(Fnv h, double v) => h.add(dbits(v), 8);
+	static void addV(Fnv h, DVec3 v) {
+		addD(h, v.x);
+		addD(h, v.y);
+		addD(h, v.z);
+	}
+	static ulong bit(bool b) => b ? 1ul : 0ul;
+
+	// Every field of an animal.
+	static void addCreature(Fnv h, life.Creature c) {
+		h.add(c.id, 4);
+		h.add(c.species, 2);
+		h.add(c.home, 8);
+		h.add(c.group, 4);
+		h.add(bit(c.leader), 1);
+		h.add(bit(c.young), 1);
+		addV(h, c.pos);
+		foreach (float v in new[] { c.yaw, c.speed, c.scale, c.health, c.maxHealth }) h.addf(v);
+		h.add((ulong)(int)c.mode, 1);
+		foreach (float v in new[] { c.modeTime, c.think, c.hold }) h.addf(v);
+		h.add(c.target, 4);
+		addV(h, c.goal);
+		foreach (float v in new[] { c.cooldown, c.windup, c.struck }) h.addf(v);
+		h.add(c.strikes, 1);
+		h.addf(c.anger);
+		h.add(c.angerAt, 4);
+		foreach (float v in new[] { c.hunger, c.gait, c.hurt, c.stunned, c.deadTime, c.warned, c.zig }) h.addf(v);
+		h.add((uint)c.avoid, 4);
+		h.add(c.rng, 8);
+		foreach (bool b in new[] { c.tame, c.prowler, c.stay, c.lured }) h.add(bit(b), 1);
+		h.add((uint)c.fed, 4);
+		h.add((uint)c.feedsNeeded, 4);
+		addStr(h, c.name);
+		addV(h, c.stayAt);
+		foreach (bool b in new[] { c.flying, c.perched, c.perchDest, c.swimming }) h.add(bit(b), 1);
+		addV(h, c.dest);
+		foreach (float v in new[] { c.vy, c.flap, c.glide }) h.addf(v);
+		h.add((uint)c.eggs, 4);
+		addD(h, c.laid);
+		h.add((ulong)c.crowed, 8);
+		h.add(bit(c.female), 1);
+		foreach (float v in new[] { c.grow, c.adultScale }) h.addf(v);
+		addD(h, c.milked);
+		addD(h, c.shornAt);
+		h.add(bit(c.shorn), 1);
+	}
+
+	static void printCreature(life.Ecosystem e, life.Creature c) {
+		var h = new Fnv();
+		addCreature(h, c);
+		printf("c %u %s %s %llx %llx %llx %x %x %u %llx\n", c.id, e.species().def(c.species).id, life.modeName(c.mode),
+		       dbits(c.pos.x), dbits(c.pos.y), dbits(c.pos.z), fbits(c.yaw), fbits(c.health), c.target, h.h);
+	}
+
+	static void printHit(string what, life.HitEvent x) {
+		var h = new Fnv();
+		addV(h, x.point);
+		addV(h, x.dir);
+		addV(h, x.knock);
+		printf("%s %u %u %u %x %d %x %d %llx\n", what, x.attacker, x.victim, (uint)x.victimSpecies, fbits(x.damage),
+		       (int)x.type, fbits(x.venom), x.killed ? 1 : 0, h.h);
+	}
+
+	// A test landscape: terraced hills, lakes, biomes in 120 m squares, a tree trunk in every 23 m square, berry bushes.
+	sealed class Land : life.Habitat {
+		readonly double amp;
+		public Land(double a) { amp = a; }
+		public override double groundY(double x, double z) {
+			double h = amp * (Math.Sin(x * 0.031) + 0.8 * Math.Cos(z * 0.027)) + 0.3 * Math.Sin((x - z) * 0.11);
+			return Math.Floor(h / 0.12) * 0.12;
+		}
+		public override bool water(double x, double z) => Math.Sin(x * 0.013) + Math.Cos(z * 0.017) > 1.25;
+		public override double waterY(double x, double z) => groundY(x, z) + 0.4;
+		static readonly world.Biome[] kB = {
+			world.Biome.Grasslands, world.Biome.TemperateForest, world.Biome.Savannah, world.Biome.Taiga, world.Biome.Jungle,
+			world.Biome.Desert, world.Biome.Swamp, world.Biome.Tundra, world.Biome.TropicalCoast, world.Biome.Mountains,
+		};
+		public override world.Biome biome(double x, double z) {
+			long bx = (long)Math.Floor(x / 120), bz = (long)Math.Floor(z / 120);
+			return kB[((bx * 7 + bz * 13) % 10 + 10) % 10];
+		}
+		static void trunk(long i, long j, out double cx, out double cz) {
+			cx = i * 23.0 + 5 + (j % 3) * 4;
+			cz = j * 23.0 + 7 + (i % 2) * 6;
+		}
+		public override bool blocked(DVec3 lo, DVec3 hi) {
+			long i0 = (long)Math.Floor((lo.x - 22) / 23), i1 = (long)Math.Floor((hi.x + 4) / 23);
+			long j0 = (long)Math.Floor((lo.z - 22) / 23), j1 = (long)Math.Floor((hi.z + 4) / 23);
+			for (long i = i0; i <= i1; ++i)
+				for (long j = j0; j <= j1; ++j) {
+					trunk(i, j, out double cx, out double cz);
+					double @base = groundY(cx, cz);
+					if (lo.x < cx + 0.35 && cx - 0.35 < hi.x && lo.z < cz + 0.35 && cz - 0.35 < hi.z && lo.y < @base + 6 && @base < hi.y)
+						return true;
+				}
+			return false;
+		}
+		bool nearestTrunk(DVec3 near, double radius, double up, ref DVec3 at) {
+			double best = radius;
+			bool found = false;
+			long i0 = (long)Math.Floor((near.x - radius - 22) / 23), i1 = (long)Math.Floor((near.x + radius + 4) / 23);
+			long j0 = (long)Math.Floor((near.z - radius - 22) / 23), j1 = (long)Math.Floor((near.z + radius + 4) / 23);
+			for (long i = i0; i <= i1; ++i)
+				for (long j = j0; j <= j1; ++j) {
+					trunk(i, j, out double cx, out double cz);
+					double d = G.hypot(cx - near.x, cz - near.z);
+					if (d < best) {
+						best = d;
+						at = new DVec3(cx, groundY(cx, cz) + up, cz);
+						found = true;
+					}
+				}
+			return found;
+		}
+		public override bool findFood(Food f, DVec3 near, double radius, ref DVec3 at) {
+			if (f == Food.TallTree) return nearestTrunk(near, radius, 0, ref at);
+			double best = radius;
+			bool found = false;
+			long i0 = (long)Math.Floor((near.x - radius - 4) / 17), i1 = (long)Math.Floor((near.x + radius + 4) / 17);
+			long j0 = (long)Math.Floor((near.z - radius - 12) / 17), j1 = (long)Math.Floor((near.z + radius + 4) / 17);
+			for (long i = i0; i <= i1; ++i)
+				for (long j = j0; j <= j1; ++j) {
+					if (((i * 5 + j * 3) % 4 + 4) % 4 != 0) continue;
+					double bx = i * 17.0 + 3, bz = j * 17.0 + 11;
+					double d = G.hypot(bx - near.x, bz - near.z);
+					if (d < best) {
+						best = d;
+						at = new DVec3(bx, groundY(bx, bz), bz);
+						found = true;
+					}
+				}
+			return found;
+		}
+		public override bool findPerch(DVec3 near, double radius, ref DVec3 at) => nearestTrunk(near, radius, 6, ref at);
+	}
+
+	static void printAll(life.Ecosystem e) {
+		printf("creatures %zu tame %d\n", e.creatures().Count, e.tameCount());
+		foreach (life.Creature c in e.creatures()) printCreature(e, c);
+	}
+
+	static ulong summary(life.Ecosystem e) {
+		var h = new Fnv();
+		foreach (life.Creature c in e.creatures()) addCreature(h, c);
+		return h.h;
+	}
+
+	// The nearest living animal within `r` of p (the first in the list on a tie), or null. `tameable`: only wild ones that
+	// can be tamed.
+	static life.Creature nearest(life.Ecosystem e, DVec3 p, double r, bool tameToo, bool tameable = false) {
+		life.Creature best = null;
+		double bd = r;
+		foreach (life.Creature c in e.creatures()) {
+			if (!c.alive() || (c.tame && !tameToo)) continue;
+			if (tameable && (c.tame || !e.species().def(c.species).tameable())) continue;
+			double d = G.hypot(c.pos.x - p.x, c.pos.z - p.z);
+			if (d < bd) {
+				bd = d;
+				best = c;
+			}
+		}
+		return best;
+	}
+
+	// Sixteen kinds of animal, alone or in groups, in a ring round `at`.
+	static void menagerie(life.Ecosystem e, life.SpeciesLibrary lib, Land land, DVec3 at) {
+		string[] ids = { "pb:deer", "pb:wolf", "pb:bear", "pb:seagull", "pb:swan", "pb:wild_chicken", "pb:cow", "pb:sheep",
+		                 "pb:elephant", "pb:lion", "pb:duck", "pb:giant_spider", "pb:goose", "pb:horse", "pb:giant_scorpion", "pb:boar" };
+		int k = 0;
+		foreach (string id in ids) {
+			ushort s = lib.find(id);
+			uint g = e.newGroup();
+			int n = 1 + k % 3;
+			for (int i = 0; i < n; ++i) {
+				double a = k * 0.7 + i * 0.3, r = 10 + k * 1.5 + i;
+				double x = at.x + Math.Sin(a) * r, z = at.z + Math.Cos(a) * r;
+				uint c = e.spawn(s, new DVec3(x, land.water(x, z) ? land.waterY(x, z) : land.groundY(x, z), z), n > 1 ? g : 0,
+				                 i == 0 && n > 1, i == 2);
+				if (k == 5 || k == 6 || k == 7) e.makeTame(c, 100);  // the chickens, cows and sheep are someone's
+			}
+			++k;
+		}
+		printf("menagerie %zu\n", e.creatures().Count);
+	}
+
+	// One long run: the player walks over the land through days and nights and does things to the animals.
+	static void lifeRun(life.SpeciesLibrary lib, ulong seed, double amp, float radius, int maxCreatures, float safe, bool sunGiven,
+	                    int steps) {
+		printf("run %llu %x %x %d %x %d\n", seed, fbits((float)amp), fbits(radius), maxCreatures, fbits(safe), sunGiven ? 1 : 0);
+		var land = new Land(amp);
+		var e = new life.Ecosystem(lib);
+		e.setSeed(seed);
+		e.spawnRadius = radius;
+		e.despawnRadius = radius + 64;
+		e.maxCreatures = maxCreatures;
+		e.safeRadius = safe;
+		e.safeCentre = new DVec3(10, 0, 5);
+		e.healthScale = 1.25f;
+		e.enemySpawnScale = 1.5f;
+		var clk = new life.Clock();
+		clk.daySeconds = 240;
+		clk.time = 100;
+		string[] held = { "", "pb:berries", "pb:raw_meat", "pb:wild_grain", "pb:bread" };
+		const float dt = 0.05f;
+		var o = new life.Observer();
+		for (int step = 0; step < steps; ++step) {
+			double t = step * (double)dt;
+			clk.time += dt;
+			if (step == steps / 2) clk.time += 0.4 * clk.daySeconds;  // slept
+			double day = clk.time / clk.daySeconds;
+			clk.timeOfDay = (float)(day % 1.0);
+			clk.season = (byte)((int)day % 4);
+			if (sunGiven) {
+				clk.sunHeight = (float)(Math.Sin(2 * 3.14159265358979323846 * ((double)clk.timeOfDay - 0.25)) * 0.8 - 0.1);
+				clk.sunNoon = 0.7f;
+			}
+			double px = 30 * Math.Sin(t * 0.02) + t * 0.5, pz = 25 * Math.Cos(t * 0.031);
+			if (step >= steps / 3 && step < steps / 3 + 60) px += 5000;  // off far away, and back
+			o.pos = new DVec3(px, land.groundY(px, pz), pz);
+			o.present = step % 500 < 470;
+			o.sprinting = t % 20.0 < 3;
+			o.sneaking = t % 20.0 >= 10 && t % 20.0 < 13;
+			o.held = held[(int)(t / 15) % 5];
+			o.heldFood = o.held.Length != 0;
+			if (step == 10 || step == steps * 2 / 3) menagerie(e, lib, land, o.pos);
+			e.update(dt, land, o, clk);
+			foreach (life.HitEvent x in e.takeHits()) printHit("hit", x);
+			foreach (life.Notice n in e.takeNotices()) printf("notice %u %d %s\n", n.creature, n.always ? 1 : 0, n.text);
+			foreach (uint th in e.takeThefts()) printf("theft %d %u\n", step, th);
+			if (step % 70 == 35) {
+				life.Creature c = nearest(e, o.pos, 120, false);
+				if (c != null) {
+					uint id = c.id;
+					double dx = c.pos.x - o.pos.x, dz = c.pos.z - o.pos.z;
+					double l = G.hypot(dx, dz);
+					if (l > 1e-9) { dx /= l; dz /= l; }
+					else { dx = 1; dz = 0; }
+					bool ok = e.hit(id, 8.0f + (float)(step % 5) * 3, (life.DamageType)(step % 6), e.center(c), new DVec3(dx, 0, dz), clk);
+					printf("strike %d %u %d\n", step, id, ok ? 1 : 0);
+					foreach (life.HitEvent x in e.takeHits()) printHit("hit", x);
+				}
+			}
+			if (step % 110 == 55) {
+				life.Creature c = nearest(e, o.pos, 120, false);
+				if (c != null) {
+					printf("stagger %d %u\n", step, c.id);
+					e.stagger(c.id, 1.5f);
+				}
+			}
+			if (step % 50 == 20 && o.held.Length != 0) {
+				life.Creature c = nearest(e, o.pos, 25, true);
+				if (c != null) {
+					uint id = c.id;
+					life.FeedResult r = e.feed(id, o.held, o, clk, 0.7f);
+					printf("feed %d %u %s %d %d %d\n", step, id, o.held, (int)r.what, r.fed, r.needed);
+				}
+			}
+			if (step % 100 == 70) {
+				life.Creature c = nearest(e, o.pos, 25, false, true);
+				if (c != null) {
+					uint id = c.id;
+					string food = e.species().def(c.species).tameFoods[0];
+					life.FeedResult r = e.feed(id, food, o, clk, 0.5f);
+					printf("feed %d %u %s %d %d %d\n", step, id, food, (int)r.what, r.fed, r.needed);
+				}
+			}
+			if (step % 400 == 200) printf("call %d %d\n", step, e.callTame(o.pos, 60));
+			if (step % 300 == 150) e.disturb(o.pos, 18);
+			if (step % 600 == 300) {  // three more animals tamed on the spot
+				var ids = new List<uint>();
+				foreach (life.Creature c in e.creatures())
+					if (c.alive() && !c.tame && ids.Count < 3 && G.hypot(c.pos.x - o.pos.x, c.pos.z - o.pos.z) < 60) ids.Add(c.id);
+				foreach (uint id in ids) {
+					e.makeTame(id, clk.time);
+					printf("tamed %d %u\n", step, id);
+				}
+			}
+			if (step % 200 == 100) {
+				int k = 0;
+				IReadOnlyList<life.Creature> cs = e.creatures();
+				for (int ci = 0; ci < cs.Count; ++ci) {
+					life.Creature c = cs[ci];
+					if (!c.tame) continue;
+					uint id = c.id;
+					int milk = e.milk(id, clk), wool = e.shear(id, clk), eggs = e.takeEggs(id);
+					printf("farm %d %u %d %d %d\n", step, id, milk, wool, eggs);
+					if (k == 0 && step % 400 == 100) {
+						e.setStay(id, true);
+						e.rename(id, "  Rex the  Great  ");
+					}
+					if (k == 1 && step % 800 == 500) e.release(id);
+					++k;
+				}
+			}
+			if (step % 40 == 0) {
+				double a = t * 0.7;
+				var d = new DVec3(Math.Cos(a), -0.1, Math.Sin(a));
+				double l = Math.Sqrt(d.x * d.x + d.y * d.y + d.z * d.z);
+				d = new DVec3(d.x / l, d.y / l, d.z / l);
+				uint id = 0;
+				double tt = 0;
+				bool hitAny = e.raycast(new DVec3(o.pos.x, o.pos.y + 1.6, o.pos.z), d, 30, step % 80 == 0, ref id, ref tt);
+				printf("ray %d %d %u %llx\n", step, hitAny ? 1 : 0, id, dbits(tt));
+			}
+			if (step % 20 == 19) printf("t %d %zu %d %llx\n", step, e.creatures().Count, e.tameCount(), summary(e));
+		}
+		printAll(e);
+		// Saved and loaded.
+		var w = new json.Writer();
+		e.write(w);
+		printf("save %s\n", w.text());
+		var doc = new json.Document();
+		string err = "";
+		if (!doc.parse(w.text(), "life", ref err)) printf("bad save %s\n", err);
+		var e2 = new life.Ecosystem(lib);
+		e2.setSeed(seed + 1);
+		e2.read(doc.root(), ref err);
+		printf("loaded %s\n", err);
+		printAll(e2);
+		for (int step = 0; step < 60; ++step) {
+			clk.time += dt;
+			e2.update(dt, land, o, clk);
+			e2.takeHits();
+			e2.takeNotices();
+		}
+		printf("after %zu %llx\n", e2.creatures().Count, summary(e2));
+		// Forgotten (a new world) and filled again: the active regions' map keeps its buckets.
+		e.clear();
+		for (int step = 0; step < 60; ++step) {
+			clk.time += dt;
+			o.pos.x += 0.2;
+			e.update(dt, land, o, clk);
+			e.takeHits();
+			e.takeNotices();
+		}
+		printf("cleared %zu %llx\n", e.creatures().Count, summary(e));
+	}
+
+	static int lifeMode() {
+		var lib = new life.SpeciesLibrary();
+		string errors = "";
+		if (!lib.load("data/life/species.json", ref errors)) {
+			Console.Write(errors);
+			return 1;
+		}
+		foreach (life.SpeciesDef d in lib.defs()) {
+			var h = new Fnv();
+			foreach (float v in d.density) h.addf(v);
+			foreach (float v in new[] { d.width, d.height, d.length, d.scaleMin, d.scaleMax, d.youngChance, d.health, d.walk, d.run,
+			                            d.fly, d.cruise, d.turn, d.stepHeight, d.sight, d.hearing, d.personalSpace, d.attack.damage,
+			                            d.attack.reach, d.attack.cooldown, d.attack.windup, d.attack.venom, d.attack.knock,
+			                            d.attack.toss, d.hungerHours, d.butcherSeconds, d.regrowDays, d.growDays, d.milk.days,
+			                            d.wool.days })
+				h.addf(v);
+			foreach (ushort s in d.prey) h.add(s, 2);
+			h.add(0xffff, 2);
+			foreach (ushort s in d.fears) h.add(s, 2);
+			foreach (life.SpeciesDrop x in d.drops) {
+				addStr(h, x.item);
+				h.add((uint)x.min, 4);
+				h.add((uint)x.max, 4);
+			}
+			foreach (string f in d.tameFoods) addStr(h, f);
+			for (int i = 0; i < 3; ++i) {
+				h.add(d.blood[i], 1);
+				h.add(d.color[i], 1);
+			}
+			printf("species %s|%s|%s|%x %d %d %d %d %d %d %d %d %d %d %d|%s|%s|%s %d|%s %d|%llx\n", d.id, d.name, d.model, d.traits,
+			       (int)d.temperament, (int)d.schedule, (int)d.diet, (int)d.attack.type, (int)d.attack.style, (int)d.kind,
+			       d.groupMin, d.groupMax, d.tameMin, d.tameMax, d.bleeds ? 1 : 0, d.warning, d.lays, d.milk.item, d.milk.count,
+			       d.wool.item, d.wool.count, h.h);
+		}
+		lifeRun(lib, 42, 1.5, 112, 140, 0, false, 3600);
+		lifeRun(lib, 7, 4.0, 400, 600, 50, true, 2400);
+		lifeRun(lib, 1234567, 0.2, 200, 300, 0, false, 2400);
+		return 0;
+	}
+
 	public static int Run(string[] args) {
 		string errors = "";
 		g_lib = new PartLibrary();
@@ -295,7 +680,8 @@ static class Reference {
 		string mode = args.Length > 1 ? args[1] : "";
 		if (mode == "core") return core();
 		if (mode == "world") return worldMode();
-		Console.Error.WriteLine("usage: ref core|world");
+		if (mode == "life") return lifeMode();
+		Console.Error.WriteLine("usage: ref core|world|life");
 		return 2;
 	}
 }
