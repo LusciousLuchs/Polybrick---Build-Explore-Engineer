@@ -32,6 +32,14 @@ jobs:
           (cd sbox/Tests && dotnet run -c Release)
           sbox/tools/build_pbref.sh
           sbox/tools/compare_ref.sh
+      - name: s&box code rules
+        # The C# core against the code-access rules in s&box's own engine source (sbox/PORTING.md).
+        run: |
+          git clone -q --depth 1 --filter=blob:none --sparse https://github.com/Facepunch/sbox-public "$RUNNER_TEMP/sbox"
+          git -C "$RUNNER_TEMP/sbox" sparse-checkout set engine/Sandbox.Compiling/Compiler/Access/Rules
+          (cd sbox/tools/sboxcheck/core && dotnet build -c Release -v q)
+          cd sbox/tools/sboxcheck && dotnet run -c Release -- "$RUNNER_TEMP/sbox/engine/Sandbox.Compiling/Compiler/Access/Rules" \
+            core/bin/Release/net8.0/PolyBrickCore.dll
       - name: Windows build
         run: |
           cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DPOLYBRICK_BUILD_TESTS=OFF \

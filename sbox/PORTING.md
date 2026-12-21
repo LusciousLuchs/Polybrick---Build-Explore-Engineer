@@ -131,7 +131,10 @@ framework type, method and field the compiled code uses:
     cd tools/sboxcheck/core && dotnet build -c Release && cd ..
     dotnet run -c Release -- <sbox-public>/engine/Sandbox.Compiling/Compiler/Access/Rules core/bin/Release/net8.0/PolyBrickCore.dll
 
-It should print "Nothing s&box would refuse."
+It should print "Nothing s&box would refuse." CI runs it on every push, with the rules fetched from sbox-public.
+(`Array.Clone` and `MemberwiseClone` are the usual offenders: copy with `copyArr` and `Clone()`. A `delegate`
+declaration is fine: s&box checks base classes in the source, where a delegate has none, so the checker doesn't hold its
+compiled `MulticastDelegate` base against it.)
 
 ## The s&box side (Code/Game)
 

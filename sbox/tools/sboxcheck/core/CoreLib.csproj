@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Code/Core alone as a library, for the s&box rule check. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>disable</ImplicitUsings>
+    <NoWarn>CS0162;CS0168;CS0219;CS0414;CS0649;CS0169;CS8981;CS1717</NoWarn>
+    <AssemblyName>PolyBrickCore</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="../../../Code/Core/**/*.cs" />
+    <Compile Include="../../../Code/Assembly.cs" />
+  </ItemGroup>
+</Project>

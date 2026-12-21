@@ -1,0 +1,13 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Checks a built assembly against s&box's code-access rules (read from the engine's own rule files).
+       run: dotnet run -c Release [double dash] <engine>/Sandbox.Compiling/Compiler/Access/Rules <assembly.dll> -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Remove="core/**" />
+  </ItemGroup>
+</Project>
