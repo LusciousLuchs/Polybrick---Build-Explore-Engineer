@@ -670,6 +670,485 @@ static class Reference {
 		return 0;
 	}
 
+	// ---- survival ----
+
+	static survival.Rules g_rules;
+	static life.SpeciesLibrary g_species;
+
+	static bool loadSurvival() {
+		string errors = "";
+		g_features = new world.FeatureLibrary();
+		g_rules = new survival.Rules();
+		g_species = new life.SpeciesLibrary();
+		if (!g_features.load("data/world/features.json", ref errors) || !g_rules.load("data/survival", g_lib, ref errors) ||
+		    !g_species.load("data/life/species.json", ref errors)) {
+			Console.Write(errors);
+			return false;
+		}
+		return true;
+	}
+
+	static string slurp(string path) => G.files.read(path) ?? "";
+
+	static void addStack(Fnv h, survival.ItemStack s) {
+		h.add(s.item, 2);
+		h.add((uint)s.count, 4);
+		h.addf(s.durability);
+		h.addf(s.fresh);
+	}
+	static void addJobs(Fnv h, List<survival.Job> q) {
+		h.add((ulong)q.Count, 4);
+		foreach (survival.Job j in q) {
+			h.add(j.process, 4);
+			h.add((uint)j.batches, 4);
+			h.addf(j.progress);
+			h.addf(j.fresh);
+		}
+	}
+	static void addTray(Fnv h, survival.Tray t) {
+		foreach (var (it, n) in t.items) { h.add(it, 2); h.add((uint)n, 4); }
+		h.add(0xffff, 2);
+		foreach (var (it, f) in t.fresh) { h.add(it, 2); h.addf(f); }
+		h.add(0xffff, 2);
+		foreach (var (k, n) in t.parts) { h.add(k.first, 4); h.add(k.second, 2); h.add((uint)n, 4); }
+		h.add(0xffff, 2);
+	}
+
+	static ulong playerHash(survival.Player p) {
+		var h = new Fnv();
+		addV(h, p.pos);
+		h.addf(p.yaw);
+		h.addf(p.pitch);
+		addV(h, p.spawn);
+		survival.Needs n = p.needs;
+		foreach (float v in new[] { n.health, n.hunger, n.thirst, n.stamina, n.warmth }) h.addf(v);
+		for (int i = 0; i < 4; ++i) h.addf(n.diet[i]);
+		foreach (survival.ItemStack s in p.inv.slots) addStack(h, s);
+		foreach (var (k, c) in p.inv.parts) { h.add(k.first, 4); h.add(k.second, 2); h.add((uint)c, 4); }
+		h.add((uint)p.hotbar, 4);
+		addJobs(h, p.handQueue);
+		addTray(h, p.handOutput);
+		h.add(bit(p.dead), 1);
+		foreach (float v in new[] { p.poison, p.swing, p.draw, p.sick, p.tipsy, p.retch }) h.addf(v);
+		addStr(h, p.killedBy);
+		foreach (var (food, f) in p.fatigue) { addStr(h, food); h.addf(f); }
+		foreach (survival.ItemStack s in p.worn) addStack(h, s);
+		h.add(bit(p.blocking), 1);
+		addV(h, p.facing);
+		foreach (float v in p.skills) h.addf(v);
+		return h.h;
+	}
+
+	static ulong stationHash(survival.Station s) {
+		var h = new Fnv();
+		h.add(s.id, 4);
+		h.add(s.def, 2);
+		h.add(s.vessel, 4);
+		h.add((ulong)s.cell.x, 8);
+		h.add((ulong)s.cell.y, 8);
+		h.add((ulong)s.cell.z, 8);
+		h.add((uint)s.rot, 4);
+		h.addf(s.fuel);
+		h.add(bit(s.lit), 1);
+		addJobs(h, s.queue);
+		addTray(h, s.output);
+		foreach (survival.ItemStack x in s.items) addStack(h, x);
+		addD(h, s.updated);
+		return h.h;
+	}
+
+	static ulong stationsHash(survival.SurvivalWorld w) {
+		var h = new Fnv();
+		foreach (survival.Station s in w.stations()) h.add(stationHash(s), 8);
+		return h.h;
+	}
+
+	static void printResult(string what, int step, survival.Result r) => printf("%s %d %d %s\n", what, step, r.ok ? 1 : 0, r.message);
+
+	static int slotOf(survival.SurvivalWorld w, string id) {
+		ItemIndex it = g_rules.findItem(id);
+		survival.ItemStack[] slots = w.player().inv.slots;
+		for (int i = 0; i < slots.Length; ++i)
+			if (slots[i].item == it && slots[i].count > 0) return i;
+		return -1;
+	}
+
+	// The standing feature nearest the player (by x and z) within `r` metres, in the chunks round them.
+	static bool nearestFeature(survival.SurvivalWorld w, double r, ref world.Feature @out) {
+		DVec3 p = w.player().pos;
+		long pcx = floorDiv((long)G.floor(p.x / world.kCellM), world.kChunkCells);
+		long pcz = floorDiv((long)G.floor(p.z / world.kCellM), world.kChunkCells);
+		var fs = new List<world.Feature>();
+		double best = r;
+		bool found = false;
+		for (long i = -1; i <= 1; ++i)
+			for (long k = -1; k <= 1; ++k) {
+				fs.Clear();
+				w.standingFeatures(pcx + i, pcz + k, fs);
+				foreach (world.Feature f in fs) {
+					double d = G.hypot(f.x - p.x, f.z - p.z);
+					if (d < best) {
+						best = d;
+						@out = f;
+						found = true;
+					}
+				}
+			}
+		return found;
+	}
+
+	static void printSave(string dir, bool vessels) {
+		foreach (string f in new[] { "world.json", "terrain.json", "build.pbb" }) printf("== %s\n%s", f, slurp(dir + "/" + f));
+		if (!vessels) return;
+		foreach (string n in G.files.list(dir + "/vessels", "")) printf("== vessels/%s\n%s", n, slurp(dir + "/vessels/" + n));
+	}
+
+	// One long scripted play: walking along a wavy line, harvesting, digging, building up terrain, crafting by hand and
+	// at stations, eating and drinking, tilling, with animals about or not; then saved, loaded and run on.
+	static void survivalRun(ulong seed, int version, survival.Difficulty diff, bool animals, int steps) {
+		var info = new survival.WorldInfo();
+		info.name = "Reference " + seed;
+		info.gen.seed = seed;
+		info.gen.generatorVersion = version;
+		info.difficulty = diff;
+		var w = new survival.SurvivalWorld(g_rules, g_features, info, animals ? g_species : null);
+		w.startNew();
+		survival.Player pl = w.player();
+		printf("survival %llu v%d %d %d spawn %llx %llx %llx time %llx day %d tod %x\n", seed, version, (int)diff, animals ? 1 : 0,
+		       dbits(pl.pos.x), dbits(pl.pos.y), dbits(pl.pos.z), dbits(w.time()), w.day(), fbits(w.timeOfDay()));
+		var kit = new (string id, int n)[] { ("pb:fiber", 60), ("pb:cordage", 20), ("pb:stone", 40), ("pb:stick", 30), ("pb:flint", 4),
+		                                     ("pb:log", 16), ("pb:berries", 12), ("pb:raw_meat", 6), ("pb:dirt", 10), ("pb:clay", 6),
+		                                     ("pb:stone_axe", 1), ("pb:stone_pick", 1), ("pb:wooden_hoe", 1), ("pb:carrot_seeds", 8) };
+		foreach (var k in kit) pl.inv.add(g_rules.findItem(k.id), k.n);
+		string[] hand = { "twist_cordage", "make_stone_axe", "make_stone_pick", "knap_flint_knife", "build_workbench",
+		                  "build_campfire", "make_wooden_shovel", "make_wooden_hoe", "make_stone_hammer", "whittle_sticks" };
+		const float dt = 0.25f;
+		DVec3 home = pl.pos;
+		for (int step = 0; step < steps; ++step) {
+			double t = step * (double)dt;
+			double x = home.x + t * 0.4, z = home.z + 6 * G.sin(t * 0.03);
+			long cx = (long)G.floor(x / world.kCellM), cz = (long)G.floor(z / world.kCellM);
+			long top = w.terrain().surfaceY(cx, cz);
+			pl.pos = new DVec3(x, (double)top * kPlateM, z);
+			pl.yaw = (float)(t * 0.1);
+			var act = new survival.Activity();
+			act.sprinting = step % 80 < 16;
+			act.working = step % 80 >= 40 && step % 80 < 56;
+			act.sneaking = step % 160 >= 144;
+			act.swimming = top < 0;
+			if (step % 50 == 10) {
+				string p = hand[(step / 50) % 10];
+				survival.Result r = w.queue(0, g_rules.findProcess(p), 1 + step % 3);
+				printf("queue %d %s %d %s\n", step, p, r.ok ? 1 : 0, r.message);
+			}
+			if (step % 200 == 140 && pl.handQueue.Count != 0) printResult("cancel", step, w.cancel(0, pl.handQueue.Count - 1));
+			if (step % 60 == 30) {
+				var f = new world.Feature();
+				if (nearestFeature(w, 14, ref f)) {
+					long fx = (long)G.floor((f.x - 1) / world.kCellM), fz = (long)G.floor(f.z / world.kCellM);
+					pl.pos = new DVec3(f.x - 1, (double)w.terrain().surfaceY(fx, fz) * kPlateM, f.z);
+					float secs = 0;
+					survival.Result can = w.canHarvest(f.id, ref secs);
+					survival.Result r = w.harvest(f.id);
+					printf("harvest %d %llu %d %d %x %s | %d %s\n", step, f.id, (int)f.def, can.ok ? 1 : 0, fbits(secs), can.message,
+					       r.ok ? 1 : 0, r.message);
+				}
+			}
+			if (step % 40 == 20) {
+				var c = new world.CellPos(cx + 1, w.terrain().surfaceY(cx + 1, cz) - 1, cz);
+				float secs = 0;
+				var cells = new List<world.CellPos>();
+				bool one = step % 80 == 20;
+				survival.Result can = w.canDig(c, Dir.PosY, one, ref secs, cells);
+				survival.Result r = w.dig(c, Dir.PosY, one);
+				printf("dig %d %lld %lld %lld %d %d %x %zu %s | %d %s\n", step, c.x, c.y, c.z, one ? 1 : 0, can.ok ? 1 : 0, fbits(secs),
+				       cells.Count, can.message, r.ok ? 1 : 0, r.message);
+			}
+			if (step % 90 == 45) {
+				int slot = slotOf(w, step % 180 == 45 ? "pb:dirt" : "pb:stone");
+				if (slot >= 0) {
+					var c = new world.CellPos(cx - 4, w.terrain().surfaceY(cx - 4, cz), cz);
+					printResult("place", step, w.placeTerrain(c, slot));
+				}
+			}
+			if (step % 100 == 55) {
+				int slot = slotOf(w, step % 200 == 55 ? "pb:berries" : "pb:raw_meat");
+				if (slot >= 0) printResult("eat", step, w.consume(slot));
+			}
+			if (step % 120 == 60) printResult("drink", step, w.drinkWater());
+			if (step % 200 == 170) {
+				long tx = cx - 2;
+				var c = new world.CellPos(tx, w.terrain().surfaceY(tx, cz) - 1, cz);
+				printResult("till", step, w.till(c));
+				int seeds = slotOf(w, "pb:carrot_seeds");
+				if (seeds >= 0) printResult("sow", step, w.sow(c, seeds));
+			}
+			if (step % 150 == 100)
+				foreach (string id in new[] { "pb:workbench", "pb:campfire" }) {
+					int slot = slotOf(w, id);
+					if (slot < 0) continue;
+					long sx = cx + (id[3] == 'w' ? 3 : 6), sz = cz + 2;
+					var c = new world.CellPos(sx, w.terrain().surfaceY(sx, sz), sz);
+					int rot = (step / 150) % 4;
+					survival.Result can = w.canPlaceStation(slot, c, rot);
+					survival.Result r = w.placeStation(slot, c, rot);
+					printf("station %d %s %d %s | %d %s\n", step, id, can.ok ? 1 : 0, can.message, r.ok ? 1 : 0, r.message);
+				}
+			if (step % 150 == 110) {
+				var ids = new List<uint>();
+				foreach (survival.Station st in w.stations()) ids.Add(st.id);
+				foreach (uint id in ids) {
+					survival.Station s = w.station(id);
+					if (s == null) continue;
+					string def = g_rules.station(s.def).id;
+					if (def == "pb:workbench") printResult("planks", step, w.queue(id, g_rules.findProcess("split_planks"), 2));
+					if (def == "pb:campfire") {
+						int fuel = slotOf(w, "pb:log");
+						if (fuel >= 0) printResult("fuel", step, w.addFuel(id, fuel, 2));
+						printResult("light", step, w.setLit(id, true));
+						printResult("roast", step, w.queue(id, g_rules.findProcess("roast_meat"), 1));
+					}
+					printResult("take", step, w.takeOutput(id));
+				}
+				printResult("take", step, w.takeOutput(0));
+			}
+			if (step % 600 == 590 && w.stations().Count != 0) printResult("pickup", step, w.pickUpStation(w.stations()[0].id));
+			w.tick(dt, act);
+			foreach (life.HitEvent h in w.takeHits()) printHit("hit", h);
+			foreach (life.Notice n in w.takeNotices()) printf("notice %u %d %s\n", n.creature, n.always ? 1 : 0, n.text);
+			if (pl.dead) {
+				printf("dead %d %s\n", step, pl.killedBy);
+				w.respawn();
+			}
+			if (step % 20 == 19)
+				printf("t %d %llx %llx %llx %zu %zu %llx\n", step, dbits(w.time()), playerHash(pl), stationsHash(w), w.stations().Count,
+				       w.terrain().edits().Count, animals ? summary(w.life()) : 0ul);
+		}
+		foreach (survival.Station s in w.stations())
+			printf("station %u %s %lld %lld %lld %d %llx\n", s.id, g_rules.station(s.def).id, s.cell.x, s.cell.y, s.cell.z, s.rot,
+			       stationHash(s));
+		const string dir = "build/ref_survival_cs";
+		G.files.remove(dir);
+		string errors = "";
+		bool saved = w.save(dir, ref errors);
+		printf("saved %d %s\n", saved ? 1 : 0, errors);
+		printSave(dir, false);
+		var info2 = new survival.WorldInfo();
+		double t2 = 0;
+		errors = "";
+		bool read = survival.SurvivalWorld.readInfo(dir, ref info2, ref t2, ref errors);
+		printf("info %d %s %llu %d %llx %s\n", read ? 1 : 0, info2.name, info2.gen.seed, (int)info2.difficulty, dbits(t2), errors);
+		var w2 = new survival.SurvivalWorld(g_rules, g_features, info2, animals ? g_species : null);
+		errors = "";
+		bool loaded = w2.load(dir, ref errors);
+		printf("loaded %d %s %llx %llx %zu %llx\n", loaded ? 1 : 0, errors, playerHash(w2.player()), stationsHash(w2),
+		       w2.terrain().edits().Count, animals ? summary(w2.life()) : 0ul);
+		for (int step = 0; step < 120; ++step) {
+			w2.tick(dt, new survival.Activity());
+			w2.takeHits();
+			w2.takeNotices();
+		}
+		printf("after %llx %llx %llx %llx\n", dbits(w2.time()), playerHash(w2.player()), stationsHash(w2),
+		       animals ? summary(w2.life()) : 0ul);
+		G.files.remove(dir);
+	}
+
+	static int survivalMode() {
+		if (!loadSurvival()) return 1;
+		survivalRun(2024, 5, survival.Difficulty.Normal, true, 2400);
+		survivalRun(77, 4, survival.Difficulty.Demanding, true, 1600);
+		survivalRun(5, 3, survival.Difficulty.Relaxed, false, 1200);
+		return 0;
+	}
+
+	// ---- vessels in the world ----
+
+	static PartId putWorld(survival.SurvivalWorld w, string id, IVec3 pos) => putWorld(w, id, pos, new Orientation());
+	static PartId putWorld(survival.SurvivalWorld w, string id, IVec3 pos, Orientation rot) {
+		var p = new PartInstance();
+		p.id = w.scene().allocateId();
+		p.def = g_lib.findPart(id);
+		p.pos = pos;
+		p.rot = rot;
+		p.material = g_lib.findMaterial("pb:wood");
+		var opt = new PlacementOptions();
+		opt.requireConnection = false;
+		string why = "";
+		if (!w.scene().addPart(p, opt, ref why)) {
+			printf("can't put %s: %s\n", id, why);
+			return 0;
+		}
+		w.scene().takeEvents();
+		return p.id;
+	}
+
+	static void printVessel(string what, int step, survival.Vessel v) {
+		printf("%s %d %u %llx %llx %llx | %llx %llx %llx %llx | %llx %llx %llx | %llx %llx %llx | %x %d %d %d %llx %llx %llx\n", what,
+		       step, v.id, dbits(v.pos.x), dbits(v.pos.y), dbits(v.pos.z), dbits(v.rot.w), dbits(v.rot.x), dbits(v.rot.y),
+		       dbits(v.rot.z), dbits(v.vel.x), dbits(v.vel.y), dbits(v.vel.z), dbits(v.spin.x), dbits(v.spin.y), dbits(v.spin.z),
+		       fbits(v.flooded()), v.aground() ? 1 : 0, v.capsized() ? 1 : 0, v.anchored ? 1 : 0, dbits(v.speed()), dbits(v.heading()),
+		       dbits(v.submergedShare()));
+	}
+
+	// A boat built on the sea near a start: launched, ridden, built on, rowed, steered, sailed, anchored, saved and loaded.
+	static void vesselRun(ulong seed, int version, int steps) {
+		var info = new survival.WorldInfo();
+		info.name = "Harbour " + seed;
+		info.gen.seed = seed;
+		info.gen.generatorVersion = version;
+		var w = new survival.SurvivalWorld(g_rules, g_features, info);
+		w.startNew();
+		world.Terrain t = w.terrain();
+		bool deep(long x, long z) => t.column(x, z).height <= -10 && t.openWater(x, -1, z);
+		long sx = (long)G.floor(w.player().pos.x / world.kCellM);
+		long sz = (long)G.floor(w.player().pos.z / world.kCellM);
+		long bx = 0, bz = 0;
+		bool found = false;
+		for (int r = 0; r < 400 && !found; ++r)
+			for (long i = -r; i <= r && !found; ++i)
+				for (long k = -r; k <= r && !found; ++k) {
+					if (Math.Max(Math.Abs(i), Math.Abs(k)) != r) continue;
+					long x = sx + i * 24, z = sz + k * 24;
+					if (!deep(x, z)) continue;
+					bool all = true;
+					for (long dx = -40; dx <= 40 && all; dx += 5)
+						for (long dz = -40; dz <= 40 && all; dz += 5) all = deep(x + dx, z + dz);
+					if (all) { bx = x; bz = z; found = true; }
+				}
+		printf("harbour %llu v%d %d %lld %lld\n", seed, version, found ? 1 : 0, bx, bz);
+		if (!found) return;
+		var B = new IVec3(bx * 10, 0, bz * 10);
+		const int bw = 6, bl = 8, bricks = 3;
+		const long top = 4 + bricks * 12;
+		int parts = putWorld(w, "pb:plate_6x8", B) != 0 ? 1 : 0;
+		for (int b = 0; b < bricks; ++b)
+			for (int x = 0; x < bw; ++x)
+				for (int z = 0; z < bl; ++z)
+					if (x == 0 || z == 0 || x == bw - 1 || z == bl - 1) parts += putWorld(w, "pb:brick_1x1", new IVec3(B.x + x * 10, 4 + b * 12, B.z + z * 10)) != 0 ? 1 : 0;
+		PartId rudder = putWorld(w, "pb:rudder", new IVec3(B.x + (bw / 2) * 10, top - 30, B.z - 20));
+		parts += rudder != 0 ? 1 : 0;
+		parts += putWorld(w, "pb:oar", new IVec3(B.x + (bw - 1) * 10 - 20, top - 27, B.z + (bl / 2) * 10)) != 0 ? 1 : 0;
+		parts += putWorld(w, "pb:oar", new IVec3(B.x + 30, top - 27, B.z + (bl / 2) * 10 + 10), Orientation.yaw(2)) != 0 ? 1 : 0;
+		parts += putWorld(w, "pb:anchor", new IVec3(B.x + (bw - 1) * 10, top - 20, B.z + 30)) != 0 ? 1 : 0;
+		parts += putWorld(w, "pb:mast", new IVec3(B.x + 20, 4, B.z + 60)) != 0 ? 1 : 0;
+		parts += putWorld(w, "pb:sail", new IVec3(B.x + 20 + 5 - 32, 4 + 116 - 74, B.z + 60)) != 0 ? 1 : 0;
+		survival.Player pl = w.player();
+		pl.pos = new DVec3((B.x + 45) * kTickM, 4 * kTickM, (B.z + 40) * kTickM);
+		pl.inv.add(g_rules.findItem("pb:workbench"), 1);
+		PartIndex brick = g_lib.findPart("pb:brick_1x1");
+		MaterialIndex wood = g_lib.findMaterial("pb:wood");
+		pl.inv.addPart(brick, wood, 4);
+		printResult("canlaunch", 0, w.canLaunch(rudder));
+		uint vid = 0;
+		survival.Result launched = w.launch(rudder, ref vid);
+		printf("launch %d %d %s %u %zu %zu\n", parts, launched.ok ? 1 : 0, launched.message, vid, w.vessels().Count,
+		       w.scene().partCount());
+		survival.Vessel v = w.vessel(vid);
+		if (v == null) return;
+		survival.VesselStats st = v.stats();
+		printf("stats %llx %llx %d %d %d %d %llx\n", dbits(st.massKg), dbits(st.displacementKg), st.oars, st.sails, st.rudders,
+		       st.anchors, dbits(st.sailArea));
+		var o = new IVec3(G.lround(v.pos.x / kTickM), G.lround(v.pos.y / kTickM), G.lround(v.pos.z / kTickM));
+		var deck = new DVec3((B.x - o.x + 45) * kTickM, (4 - o.y) * kTickM, (B.z - o.z + 40) * kTickM);
+		var act = new survival.Activity();
+		act.aboard = vid;
+		bool atHelm = false;
+		uint benchId = 0;
+		for (int step = 0; step < steps; ++step) {
+			DVec3 feet = v.toWorld(deck);
+			if (atHelm) w.helmSpot(vid, ref feet);
+			pl.pos = feet;
+			if (step == 200) {
+				int bench = slotOf(w, "pb:workbench");
+				var bl0 = new IVec3(B.x + 10 - o.x, 4 - o.y, B.z + 10 - o.z);
+				var benchCell = new world.CellPos(floorDiv(bl0.x, 10), floorDiv(bl0.y, 4), floorDiv(bl0.z, 10));
+				printResult("air", step, w.canPlaceStationOn(vid, bench, new world.CellPos(benchCell.x, benchCell.y + 6, benchCell.z), 1));
+				printResult("bench", step, w.placeStationOn(vid, bench, benchCell, 1));
+				if (w.stations().Count != 0) benchId = w.stations()[^1].id;
+			}
+			if (step == 250) {
+				var extra = new PartInstance();
+				extra.def = brick;
+				extra.material = wood;
+				extra.pos = new IVec3(B.x - o.x, top - o.y, B.z + 50 - o.z);
+				printResult("aboard", step, w.placePartOn(vid, extra));
+				extra.pos.y += 40;
+				printResult("floating", step, w.canPlacePartOn(vid, extra));
+				PartId added = 0;
+				foreach (PartInstance p in v.scene().parts()) added = Math.Max(added, p.id);
+				printResult("off", step, w.dismantleFrom(vid, added));
+			}
+			if (step == 300) {
+				printResult("helm", step, w.takeHelm(vid));
+				atHelm = w.helm() == vid;
+				w.steer(new survival.Helm { rudder = 0, row = 1, sails = false });
+			}
+			if (step == 460) w.steer(new survival.Helm { rudder = 1, row = 1, sails = false });
+			if (step == 540) w.steer(new survival.Helm { rudder = -0.5f, row = 0, sails = true });
+			if (step == 800) w.steer(new survival.Helm { rudder = 0, row = -1, sails = false });
+			if (step == 900) {
+				w.leaveHelm();
+				atHelm = false;
+				printResult("anchor", step, w.toggleAnchor(vid));
+			}
+			if (step == 1100) printResult("right", step, w.rightVessel(vid));
+			w.tick(0.05f, act);
+			w.takeHits();
+			w.takeNotices();
+			if (step % 10 == 9) printVessel("v", step, v);
+			if (step % 100 == 50) {
+				DVec3 f = v.toWorld(deck);
+				double under = 0;
+				uint which = 0;
+				bool solid = w.vesselSolid(new DVec3(f.x - 0.08, f.y - 0.1, f.z - 0.08), new DVec3(f.x + 0.08, f.y + 0.05, f.z + 0.08), ref under, ref which);
+				uint hitV = 0;
+				var hit = new RayHit();
+				bool ray = w.raycastVessel(new DVec3(f.x, f.y + 1.6, f.z), new DVec3(0.6, -0.8, 0), 8, ref hitV, ref hit);
+				printf("solid %d %d %llx %u | %d %u %u %d %llx %llx %llx\n", step, solid ? 1 : 0, dbits(under), which, ray ? 1 : 0, hitV,
+				       hit.part, (int)hit.face, dbits(hit.point.x), dbits(hit.point.y), dbits(hit.point.z));
+				var h = new DVec3();
+				double rope = 0;
+				bool hawse = v.hawse(ref h, ref rope);
+				printf("hawse %d %d %llx %llx %llx %llx | %llx\n", step, hawse ? 1 : 0, dbits(h.x), dbits(h.y), dbits(h.z), dbits(rope),
+				       playerHash(pl));
+			}
+		}
+		const string dir = "build/ref_vessels_cs";
+		G.files.remove(dir);
+		string errors = "";
+		bool saved = w.save(dir, ref errors);
+		printf("saved %d %s\n", saved ? 1 : 0, errors);
+		printSave(dir, true);
+		var info2 = new survival.WorldInfo();
+		errors = "";
+		survival.SurvivalWorld.readInfo(dir, ref info2, ref errors);
+		var w2 = new survival.SurvivalWorld(g_rules, g_features, info2);
+		bool loaded = w2.load(dir, ref errors);
+		printf("loaded %d %s %zu\n", loaded ? 1 : 0, errors, w2.vessels().Count);
+		survival.Vessel v2 = w2.vessel(vid);
+		if (v2 != null) {
+			printVessel("v2", 0, v2);
+			for (int step = 0; step < 200; ++step) {
+				w2.tick(0.05f, new survival.Activity());
+				if (step % 20 == 19) printVessel("v2", step, v2);
+			}
+		}
+		if (benchId != 0) printResult("pickup", 0, w.pickUpStation(benchId));
+		foreach (PartInstance p in new List<PartInstance>(v.scene().parts())) {
+			pl.pos = v.ticksToWorld(new DVec3(p.pos.x, p.pos.y, p.pos.z));
+			if (!w.dismantleFrom(vid, p.id).ok) printf("kept %u\n", p.id);
+		}
+		printf("gone %zu %d\n", w.vessels().Count, w.vessel(vid) == null ? 1 : 0);
+		G.files.remove(dir);
+	}
+
+	static int vesselMode() {
+		if (!loadSurvival()) return 1;
+		vesselRun(6, 5, 1200);
+		vesselRun(31, 5, 800);
+		return 0;
+	}
+
 	public static int Run(string[] args) {
 		string errors = "";
 		g_lib = new PartLibrary();
@@ -681,7 +1160,9 @@ static class Reference {
 		if (mode == "core") return core();
 		if (mode == "world") return worldMode();
 		if (mode == "life") return lifeMode();
-		Console.Error.WriteLine("usage: ref core|world|life");
+		if (mode == "survival") return survivalMode();
+		if (mode == "vessel") return vesselMode();
+		Console.Error.WriteLine("usage: ref core|world|life|survival|vessel");
 		return 2;
 	}
 }

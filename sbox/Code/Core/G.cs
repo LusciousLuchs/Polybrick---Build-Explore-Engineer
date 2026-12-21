@@ -157,6 +157,7 @@ public static partial class G {
 	public static int strcmp(string a, string b) => string.CompareOrdinal(a, b);
 	public static string toStr(int v) => v.ToString(CultureInfo.InvariantCulture);                   // std::to_string
 	public static string toStr(long v) => v.ToString(CultureInfo.InvariantCulture);
+	public static string toStr(ulong v) => v.ToString(CultureInfo.InvariantCulture);   // (without it a ulong would go to toStr(double))
 	public static string toStr(double v) => sprintf("%f", v);
 	public static double atof(string s) { double.TryParse(lead(s, true), NumberStyles.Float, CultureInfo.InvariantCulture, out double v); return v; }
 	public static int atoi(string s) { long.TryParse(lead(s, false), NumberStyles.Integer, CultureInfo.InvariantCulture, out long v); return (int)v; }

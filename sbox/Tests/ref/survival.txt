@@ -1,0 +1,1319 @@
+survival 2024 v5 1 1 spawn 40fa46f733333333 404b999999999999 40d8de1ccccccccd time 407680000f000000 day 1 tod 3e99999a
+queue 10 twist_cordage 1 Queued Twist cordage x2
+t 19 4076d0000f000000 88725c3f6e3fca3e cbf29ce484222325 0 0 7cf05c2823b26c3
+dig 20 358779 456 84884 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+harvest 30 256826159413059 1 1 41200000 Conifer (10.0 s) | 1 + 6 Log, 2 Stick, 2 Resin
+t 39 407720000f000000 df55b4904cf9c9b7 cbf29ce484222325 0 1 46892d0d0082a07a
+place 45 1 
+eat 55 1 Ate berries
+t 59 407770000f000000 6391ea0a9925904f cbf29ce484222325 0 1 4579f51b6dc87a85
+queue 60 make_stone_axe 1 Queued Haft a stone axe
+dig 60 358792 451 84890 0 1 4114b8f9 15 Stone: 15 studs (9.3 s) | 1 + 15 Stone
+drink 60 0 No water nearby
+t 79 4077c0000f000000 4a7b49f2249079a8 cbf29ce484222325 0 2 89f2feb6ba55ed9
+harvest 90 256839044314947 25 1 3fc00000 Loose stones (1.5 s) | 1 + 1 Stone
+t 99 407810000f000000 9d1d3ecf2aebbae3 cbf29ce484222325 0 2 d012573104b06755
+dig 100 358805 447 84895 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+queue 110 make_stone_pick 1 Queued Haft a stone pick x3
+take 110 0 Nothing to take
+t 119 407860000f000000 1c403364c8728503 cbf29ce484222325 0 2 ba9b659391258cbe
+place 135 1 
+t 139 4078b0000f000000 c9a902b97250b3ea cbf29ce484222325 0 3 5dfce2fff9da875
+cancel 140 1 Cancelled
+dig 140 358819 438 84898 0 1 40d93923 8 Stone: 8 studs (6.8 s) | 1 + 8 Stone
+harvest 150 256860519151429 24 1 3f800000 Fallen branches (1.0 s) | 1 + 4 Stick, 1 Mushroom
+eat 155 1 Ate raw meat. You feel queasy
+t 159 407900000f000000 c94ee1d89fd2d9a1 cbf29ce484222325 0 4 a1bba82f44bcbdf4
+queue 160 knap_flint_knife 1 Queued Knap a flint knife x2
+till 170 0 Stone can't be tilled
+sow 170 0 Sow on tilled earth
+t 179 407950000f000000 9ce25a2610935c7e cbf29ce484222325 0 4 ae7022416bca7358
+dig 180 358832 431 84901 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+drink 180 0 No water nearby
+t 199 4079a0000f000000 8d10cc25c6616f4e cbf29ce484222325 0 4 ba110350dd848cd3
+queue 210 build_workbench 1 Queued Build a workbench
+harvest 210 256869109086021 27 1 41200000 Copper outcrop (10.0 s) | 1 + 3 Copper ore, 2 Stone
+t 219 4079f0000f000000 6c73b34fbaba94c1 cbf29ce484222325 0 4 39713113aaf62b4e
+dig 220 358845 426 84901 0 1 410fadfc 14 Stone: 14 studs (9.0 s) | 1 + 14 Stone. Mining 1!
+place 225 1 
+t 239 407a40000f000000 259f6495687fb61b cbf29ce484222325 0 4 8a5f12da34b61743
+eat 255 1 Ate berries (95%: you've had a lot of it lately)
+t 259 407a90000f000000 244581b23a4939ec cbf29ce484222325 0 4 58e3c6a235d239c3
+queue 260 build_campfire 1 Queued Build a campfire x3
+dig 260 358859 422 84900 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+take 260 0 Nothing to take
+harvest 270 256881993987910 17 1 3f99999a Wild potato (1.2 s) | 1 + 1 Potato
+t 279 407ae0000f000000 1a966cd304aa5f7a cbf29ce484222325 0 5 3ba617c0cc8d8ff6
+t 299 407b30000f000000 743bde57b3889b01 cbf29ce484222325 0 5 aa80d7eb1d1e2b6f
+dig 300 358872 418 84897 0 1 41152050 16 Stone: 16 studs (9.3 s) | 1 + 16 Stone
+drink 300 0 No water nearby
+queue 310 make_wooden_shovel 0 Needs a Workbench
+place 315 1 
+t 319 407b80000f000000 b7fb221b91b9e3d3 cbf29ce484222325 0 6 bddffce63a18ed69
+harvest 330 256899173857093 29 0 0 Needs a better pick | 0 Needs a better pick
+t 339 407bd0000f000000 75efa6a081b74f9d cbf29ce484222325 0 6 324e9841dff2f6b8
+dig 340 358885 414 84892 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+eat 355 1 Ate raw meat (95%: you've had a lot of it lately). You feel queasy
+t 359 407c20000f000000 ccea3479fdd658ea cbf29ce484222325 0 7 705bc39655634850
+queue 360 make_wooden_hoe 0 Needs a Workbench
+till 370 0 Stone can't be tilled
+sow 370 0 Sow on tilled earth
+t 379 407c70000f000000 2bde3b3ee2766008 cbf29ce484222325 0 7 aa382ae75e2cb1f8
+dig 380 358899 409 84887 0 1 41152050 16 Stone: 16 studs (9.3 s) | 1 + 16 Stone
+harvest 390 256907763791684 24 1 3f4ccccd Fallen branches (0.8 s) | 1 + 4 Stick
+t 399 407cc0000f000000 1f9a6ce9f663c840 cbf29ce484222325 0 7 495a2d53e23c9277
+station 400 pb:workbench 1 Workbench | 1 Placed Workbench
+station 400 pb:campfire 0 Another workstation is in the way | 0 Another workstation is in the way
+place 405 1 
+queue 410 make_stone_hammer 1 Queued Haft a stone hammer x3
+planks 410 1 Queued Split a log into planks x2
+take 410 0 Nothing to take
+take 410 0 Nothing to take
+t 419 407d10000f000000 6a479b359dfd2011 ab34ac1a58dcf939 1 7 c267c64b61f85428
+dig 420 358912 406 84881 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+drink 420 0 No water nearby
+t 439 407d60000f000000 d092a6dfa6623748 dcbcd04eb01c5a7f 1 8 7150326333cf12bf
+harvest 450 256929238628161 13 1 3f99999a Wild barley (1.2 s) | 1 + 1 Plant fibre
+eat 455 1 Ate berries (91%: you've had a lot of it lately)
+t 459 407db0000f000000 1ef06b52fb67a54a e1179f4f2d3fed04 1 8 f84d21e0f1a57924
+queue 460 whittle_sticks 0 Needs a Workbench
+dig 460 358925 405 84875 0 1 413a6867 25 Stone: 25 studs (11.7 s) | 1 + 25 Stone
+t 479 407e00000f000000 6fba14fc210d29d8 d9258739dcdbc48c 1 8 ec18ffe76cd2aa47
+place 495 1 
+t 499 407e50000f000000 de240a7a2f19da70 d9258739dcdbc48c 1 8 4bc32221e223bc3a
+dig 500 358939 408 84870 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+queue 510 twist_cordage 1 Queued Twist cordage
+harvest 510 256946418497344 26 1 41000000 Boulder (8.0 s) | 1 + 9 Stone, 2 Flint
+t 519 407ea0000f000000 27324113e3f398ea 8a2b3a7dbd131b49 1 8 18ba61bd7ea726e1
+t 539 407ef0000f000000 5f2996b770fc51e8 8a2b3a7dbd131b49 1 8 2a2f710ee71f36a2
+dig 540 358952 409 84865 0 1 41066ba9 13 Stone: 13 studs (8.4 s) | 1 + 13 Stone
+drink 540 0 No water nearby
+station 550 pb:campfire 0 It needs flat ground under it | 0 It needs flat ground under it
+eat 555 1 Ate raw meat (91%: you've had a lot of it lately). You feel queasy
+t 559 407f40000f000000 2680701f840b5aa8 f57fec8a7935306e 1 9 8ec2859a644705a2
+queue 560 make_stone_axe 1 Queued Haft a stone axe x3
+planks 560 0 Too far away
+take 560 1 Taken
+take 560 0 Nothing to take
+harvest 570 256963598366527 28 1 41400000 Tin outcrop (12.0 s) | 1 + 1 Tin ore, 2 Stone
+till 570 0 Stone can't be tilled
+sow 570 0 Sow on tilled earth
+t 579 407f90000f000000 d4b887342b6fb3a1 175dbf0b4dfa88f2 1 9 7389cd0c2505487b
+dig 580 358965 409 84862 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+place 585 1 
+pickup 590 0 Too far away
+t 599 407fe0000f000000 7858fa0bbc3e95c6 c74db8c62e929c67 1 10 ed1364c55a6104da
+queue 610 make_stone_pick 1 Queued Haft a stone pick x2
+t 619 4080180007800000 c1052d8d4cf0f2c c74db8c62e929c67 1 10 5340564226783efe
+dig 620 358979 403 84861 0 1 410125a8 12 Stone: 12 studs (8.1 s) | 1 + 12 Stone
+harvest 630 256963598366528 26 1 41000000 Boulder (8.0 s) | 1 + 9 Stone. Survival 1!
+t 639 4080400007800000 aecc54b97cf3881f 88870c45c2d26905 1 11 7db4bcd3bed433e9
+eat 655 1 Ate berries (86%: you've had a lot of it lately)
+t 659 4080680007800000 93321fa55965f520 88870c45c2d26905 1 11 95087766bc4e1bba
+queue 660 knap_flint_knife 1 Queued Knap a flint knife
+dig 660 358992 396 84862 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+drink 660 0 No water nearby
+place 675 1 
+t 679 4080900007800000 ba0c643d4587af7e b8abb46e7bff22e5 1 11 ccd92b8e2f10a9e1
+harvest 690 256980778235712 9 1 3fcccccd Shrub (1.6 s) | 1 + 2 Plant fibre, 1 Stick
+t 699 4080b80007800000 69826bfd3b5c1bc6 b8abb46e7bff22e5 1 11 747ff42c91d33373
+dig 700 359005 388 84864 0 1 410125a8 12 Stone: 12 studs (8.1 s) | 1 + 12 Stone
+station 700 pb:campfire 1 Campfire | 1 Placed Campfire
+queue 710 build_workbench 0 Needs 12 Stick
+planks 710 0 Too far away
+take 710 0 Nothing to take
+fuel 710 1 Added 2 fuel
+light 710 1 Lit
+roast 710 1 Queued Roast meat
+take 710 0 Nothing to take
+take 710 1 Your pack is full; some is left
+t 719 4080e00007800000 f0f7796abddd15e1 cd77acd023d03621 2 12 57a2942e5f5ee2e3
+t 739 4081080007800000 76f78ba8ae8a4ac7 2ead50329d71bba4 2 12 d923051903082bb2
+dig 740 359019 385 84868 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+harvest 750 256997958104896 10 1 3f4ccccd Tall grass (0.8 s) | 1 + 2 Plant fibre
+eat 755 1 Ate raw meat (86%: you've had a lot of it lately). You feel queasy
+t 759 4081300007800000 790439c65323cb08 90485fa333bfe953 2 13 eb677f94a7818b7
+queue 760 build_campfire 0 Needs 8 Stick
+place 765 1 
+till 770 0 Stone can't be tilled
+sow 770 0 Sow on tilled earth
+t 779 4081580007800000 b98e00de5cb3e093 33edf631c085f86b 2 13 fe7ab6f0eb2c5234
+dig 780 359032 385 84873 0 1 412281ac 19 Stone: 19 studs (10.2 s) | 1 + 19 Stone. Mining 2!
+drink 780 0 No water nearby
+t 799 4081800007800000 71ed270002c4437c bb05a084399010fc 2 13 ba9f1c0bec5541f6
+queue 810 make_wooden_shovel 0 Needs a Workbench
+harvest 810 257010843006786 25 1 3f99999a Loose stones (1.2 s) | 1 + 2 Stone
+t 819 4081a80007800000 3bb9c35124a32e37 4e54d1b1f2915d68 2 13 1a183c45d90fe127
+dig 820 359045 383 84878 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+t 839 4081d00007800000 1cec6f71cd8daaa6 957c2c45fffe0b92 2 14 441b61c06f4ebfb1
+station 850 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+place 855 1 
+eat 855 1 Ate berries (82%: you've had a lot of it lately)
+t 859 4081f80007800000 49f001fd62df88f4 1b76728b30ad3167 2 14 a918baf42a9deca0
+queue 860 make_wooden_hoe 0 Needs a Workbench
+dig 860 359059 385 84884 0 1 4119b219 18 Stone: 18 studs (9.6 s) | 1 + 18 Stone
+planks 860 0 Too far away
+take 860 0 Nothing to take
+fuel 860 1 Added 2 fuel
+light 860 1 Lit
+roast 860 0 Too far away
+take 860 1 Your pack is full; some is left
+take 860 1 Your pack is full; some is left
+harvest 870 257023727908675 10 1 3f4ccccd Tall grass (0.8 s) | 1 + 2 Plant fibre
+t 879 4082200007800000 77c1fe94143878e0 fc2801842dd599c9 2 14 a04609eef16888e0
+t 899 4082480007800000 c91ead169a123182 79882cb68cbfc1aa 2 14 d58dae538f2d3439
+dig 900 359072 384 84890 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 900 0 No water nearby
+queue 910 make_stone_hammer 0 Needs 2 Cordage
+t 919 4082700007800000 96d112b56d37de21 11b72168a9a3fd29 2 15 efb6148c5c7ab769
+harvest 930 257045202745156 26 1 41000000 Boulder (8.0 s) | 1 + 9 Stone, 2 Flint
+t 939 4082980007800000 9139af99bccaff47 e1e9b7830062d980 2 15 4d5f52d447e93f22
+dig 940 359085 378 84895 0 1 4110e7da 16 Stone: 16 studs (9.1 s) | 1 + 16 Stone
+place 945 1 
+eat 955 1 Ate raw meat (82%: you've had a lot of it lately). You feel queasy
+t 959 4082c00007800000 8299bc8993b0a322 64fe95a0a198236c 2 16 9ce35e1782d6f89b
+queue 960 whittle_sticks 0 Needs a Workbench
+till 970 0 Stone can't be tilled
+sow 970 0 Sow on tilled earth
+t 979 4082e80007800000 d5772d8d03339038 9e4cbe3a5815a229 2 16 14a025fc8c52e121
+dig 980 359099 376 84899 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+harvest 990 257049497712454 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone
+t 999 4083100007800000 5202a43f2a08f2ed b0825f98209991d 2 16 d1f26eaf7bf83ed
+station 1000 pb:campfire 1 Campfire | 1 Placed Campfire
+queue 1010 twist_cordage 1 Queued Twist cordage x3
+planks 1010 0 Too far away
+take 1010 0 Nothing to take
+fuel 1010 1 Added 2 fuel
+light 1010 1 Lit
+roast 1010 0 Too far away
+take 1010 1 Taken
+fuel 1010 1 Added 2 fuel
+light 1010 1 Lit
+roast 1010 0 Needs 1 Raw meat
+take 1010 0 Nothing to take
+take 1010 1 Your pack is full; some is left
+t 1019 4083380007800000 57ccb8d9c01e1d06 5e9798a5f2928f64 3 16 1ab6cafe8f46c0bc
+dig 1020 359112 375 84901 0 1 411de845 19 Stone: 19 studs (9.9 s) | 1 + 19 Stone
+drink 1020 0 No water nearby
+place 1035 1 
+t 1039 4083600007800000 e703fb2338d77a83 b8b3ed0c527a943f 3 17 4f0e5a289bf4708e
+harvest 1050 257062382614343 17 1 3f99999a Wild potato (1.2 s) | 1 + 1 Potato
+eat 1055 1 Ate berries (77%: you've had a lot of it lately)
+t 1059 4083880007800000 1e0fcd107333f151 d0cdb13a402e7c45 3 17 535c0d3c443cc09
+queue 1060 make_stone_axe 0 Needs 4 Cordage
+dig 1060 359125 373 84901 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+t 1079 4083b00007800000 afdd5640f6ce7e9a a45ab2555c780f7b 3 17 b1954276b70d43ef
+t 1099 4083d80007800000 1b20f9c41684eb20 e898fb4660b792ee 3 17 1da30b05b50035db
+dig 1100 359139 369 84899 0 1 4110e7da 16 Stone: 16 studs (9.1 s) | 1 + 16 Stone
+queue 1110 make_stone_pick 0 Needs 2 Cordage
+harvest 1110 257075267516230 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone, 1 Flint
+t 1119 4084000007800000 da011f694e183606 84efd23473956f59 3 18 7fe29b19d603727d
+place 1125 1 
+t 1139 4084280007800000 b7dbe6212dd6c339 a7619da259c5de8d 3 18 a0ab14659615341
+dig 1140 359152 368 84896 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 1140 0 No water nearby
+station 1150 pb:campfire 0 It needs flat ground under it | 0 It needs flat ground under it
+t 1159 4084500007800000 ff86c42ab717a079 b7551896fbb970dc 3 18 aa2bf7878686fcd0
+queue 1160 knap_flint_knife 0 Needs 3 Cordage
+planks 1160 0 Too far away
+take 1160 0 Nothing to take
+fuel 1160 1 Added 2 fuel
+light 1160 1 Lit
+roast 1160 0 Too far away
+take 1160 0 Nothing to take
+fuel 1160 1 Added 2 fuel
+light 1160 1 Lit
+roast 1160 0 Too far away
+take 1160 0 Nothing to take
+take 1160 1 Your pack is full; some is left
+harvest 1170 257096742352709 10 1 3f4ccccd Tall grass (0.8 s) | 1 + 2 Plant fibre
+till 1170 0 Stone can't be tilled
+sow 1170 0 Sow on tilled earth
+t 1179 4084780007800000 acc37b875afb5b02 7222dd4967a49494 3 18 fde936d38fd4a62b
+dig 1180 359165 365 84892 0 1 40a2026c 5 Stone: 5 studs (5.1 s) | 1 + 5 Stone
+pickup 1190 0 Too far away
+t 1199 4084a00007800000 29f7361c293c3ccf b04e1be571872621 3 19 b3bdae0575539972
+queue 1210 build_workbench 0 Needs 8 Log
+place 1215 1 
+t 1219 4084c80007800000 58f84c99fe17c2cc 73cd181cd59f55ef 3 20 645fe34a9a4adfc1
+dig 1220 359179 358 84886 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+harvest 1230 257113922221891 26 1 41000000 Boulder (8.0 s) | 1 + 9 Stone, 1 Flint
+t 1239 4084f00007800000 ba8a885068c29a1 8f5af982286cd6c8 3 20 6afddb4aa2dfbc8
+eat 1255 1 Ate berries (72%: you've had a lot of it lately)
+t 1259 4085180007800000 3aed46fefa8ea488 dba6ac470a60e9d2 3 20 2ed18bf9c4d95d40
+queue 1260 build_campfire 1 Queued Build a campfire
+dig 1260 359192 354 84880 0 1 410c4de7 15 Stone: 15 studs (8.8 s) | 1 + 15 Stone
+drink 1260 0 No water nearby
+t 1279 4085400007800000 f1a341070d618c65 5f90ab4658be6c3e 3 20 63ff9b7fc5946b9c
+harvest 1290 257126807123778 18 1 3f99999a Wild onion (1.2 s) | 1 + 1 Onion seeds
+t 1299 4085680007800000 4e8323805121eadd cecf4883bbced07a 3 20 4b31c51751a82ab6
+dig 1300 359205 353 84875 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+station 1300 pb:campfire 1 Campfire | 1 Placed Campfire
+place 1305 1 
+queue 1310 make_wooden_shovel 0 Needs a Workbench
+planks 1310 0 Too far away
+take 1310 0 Nothing to take
+fuel 1310 1 Added 2 fuel
+light 1310 1 Lit
+roast 1310 0 Too far away
+take 1310 0 Nothing to take
+fuel 1310 1 Added 2 fuel
+light 1310 1 Lit
+roast 1310 0 Too far away
+take 1310 0 Nothing to take
+light 1310 0 Add fuel first
+roast 1310 0 Needs 1 Raw meat
+take 1310 0 Nothing to take
+take 1310 1 Your pack is full; some is left
+t 1319 4085900007800000 b93d8688eebfbcd3 27df7ac517107818 4 21 65599c9471221fe3
+t 1339 4085b80007800000 74e8c2003a321afc 36cd1953bc7ef6c0 4 21 1829332fcb35efdd
+dig 1340 359219 355 84869 0 1 40e51daf 10 Stone: 10 studs (7.2 s) | 1 + 10 Stone
+harvest 1350 257143986992961 1 1 41200000 Conifer (10.0 s) | 1 + 6 Log, 2 Stick, 1 Resin
+t 1359 4085e00007800000 49e5673df5fad4b4 70930af4e69690da 4 21 2df4268a3953db16
+queue 1360 make_wooden_hoe 0 Needs a Workbench
+till 1370 0 Stone can't be tilled
+sow 1370 0 Sow on tilled earth
+t 1379 4086080007800000 cae92914d10457ad 723e41642f48cc6e 4 21 58993df052d41a56
+dig 1380 359232 360 84865 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 1380 0 No water nearby
+place 1395 1 
+t 1399 4086300007800000 37a33344046d67b8 ef3aa758655c138b 4 22 e620b8c33ba0225f
+queue 1410 make_stone_hammer 1 Queued Haft a stone hammer
+harvest 1410 257156871894849 26 1 41000000 Boulder (8.0 s) | 1 + 6 Stone, 2 Flint
+t 1419 4086580007800000 c0525eefb210b6c5 cb4186150dad07d4 4 22 aee15f0522a64914
+dig 1420 359245 366 84862 0 1 40bfb132 7 Stone: 7 studs (6.0 s) | 1 + 7 Stone
+t 1439 4086800007800000 5db98d8f8df18543 adeca3673fe117a5 4 23 490ba29ac970c3d3
+eat 1455 1 Ate berries (68%: you've had a lot of it lately)
+t 1459 4086a80007800000 f552135ef06c609f af2ddfe2515d1313 4 23 67fe4c0534b7ef8f
+queue 1460 whittle_sticks 0 Needs a Workbench
+dig 1460 359259 372 84861 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+planks 1460 0 Too far away
+take 1460 0 Nothing to take
+light 1460 1 Lit
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+light 1460 1 Lit
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+light 1460 0 Add fuel first
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+take 1460 1 Your pack is full; some is left
+harvest 1470 257165461829440 1 1 41200000 Conifer (10.0 s) | 1 + 4 Log, 2 Stick, 1 Resin
+t 1479 4086d00007800000 c37a470ebaab8b70 afb4e9d3477a2b65 4 23 e49081b51ca28a34
+place 1485 1 
+t 1499 4086f80007800000 4582e01d1c57ae3f d4b740648069a273 4 23 4fee3f1af70a4824
+dig 1500 359272 373 84862 0 1 40e51daf 10 Stone: 10 studs (7.2 s) | 1 + 10 Stone
+drink 1500 0 No water nearby
+queue 1510 twist_cordage 1 Queued Twist cordage x2
+t 1519 4087200007800000 57fd34ca4203cf88 4d590bbe4419ba6d 4 24 94d82e46fdf883fe
+harvest 1530 257182641698623 13 1 3f99999a Wild barley (1.2 s) | 1 + 1 Plant fibre
+t 1539 4087480007800000 b679fec773b2c3bc 9f589b9ac05d6910 4 24 ed607c5b370e932a
+dig 1540 359285 375 84864 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+t 1559 4087700007800000 1d2f4bb447499c45 cd4650592e71cb68 4 25 86942caeb4a2b840
+queue 1560 make_stone_axe 1 Queued Haft a stone axe
+till 1570 0 Stone can't be tilled
+sow 1570 0 Sow on tilled earth
+place 1575 1 
+t 1579 4087980007800000 5d0a7c48d3a6aa4 1c9bd193053ea95d 4 25 d2975569ff548a87
+dig 1580 359299 377 84868 0 1 40bfb132 7 Stone: 7 studs (6.0 s) | 1 + 7 Stone
+harvest 1590 257191231633216 1 1 41200000 Conifer (10.0 s) | 1 + 3 Log, 2 Stick, 1 Resin
+t 1599 4087c00007800000 b59e69122d793386 6fdf6fca4bd0ab4e 4 26 5f379d1139bc64b0
+queue 1610 make_stone_pick 0 Needs 6 Stick
+planks 1610 0 Too far away
+take 1610 0 Nothing to take
+light 1610 1 Lit
+roast 1610 0 Too far away
+take 1610 0 Nothing to take
+light 1610 1 Lit
+roast 1610 0 Too far away
+take 1610 0 Nothing to take
+light 1610 0 Add fuel first
+roast 1610 0 Too far away
+take 1610 0 Nothing to take
+take 1610 1 Your pack is full; some is left
+t 1619 4087e80007800000 5a625996edacd393 cc2fa3cd0c28dc8e 4 26 f7fed2778af9adf2
+dig 1620 359312 378 84873 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 1620 0 No water nearby
+t 1639 4088100007800000 da031c6e00873387 bfab30d9e5758a4d 4 26 f58b1c9042b25f40
+harvest 1650 257208411502403 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone, 1 Flint
+notice 22 0 The bear rears up and roars. Back away slowly.
+eat 1655 1 Ate berries (63%: you've had a lot of it lately)
+t 1659 4088380007800000 65d3e35f692dd12d df35e58a35b5b042 4 26 4bda0939ec6bb48f
+queue 1660 knap_flint_knife 1 Queued Knap a flint knife x2
+dig 1660 359325 382 84879 0 1 40d95bc5 9 Stone: 9 studs (6.8 s) | 1 + 9 Stone
+place 1665 1 
+t 1679 4088600007800000 90167e50c835cafa d2cb5b0d4e64687e 4 26 25971aa8ac1234b
+hit 22 4294967295 65535 41ef9a56 4 0 0 45369f351e5a7b6e
+hit 22 4294967295 65535 41ef9a56 4 0 0 3b1270d207cdd642
+t 1699 4088880007800000 156afae0253a1643 f4d381b003389296 4 26 cbd58fcc469e06a5
+dig 1700 359339 388 84885 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 ce2e8d2148a26d38
+queue 1710 build_workbench 0 Needs 4 Log
+harvest 1710 257221296404292 62 1 40000000 Apricot tree (2.0 s) | 1 + 1 Stick
+t 1719 4088b00007800000 af305af9e5f278aa c1c84ff552e843c8 4 27 d7c5f666f99f9617
+hit 22 4294967295 65535 41ef9a56 4 0 0 fe0ba50885ed83f
+dead 1726 Bear
+hit 22 4294967295 65535 41ef9a56 4 0 0 77d54213410849f7
+t 1739 4088d80007800000 6cf3dfc174600c24 6e94cb7a07398758 4 27 c2143534f152f6fc
+dig 1740 359352 394 84890 0 1 40cced74 8 Stone: 8 studs (6.4 s) | 1 + 8 Stone
+drink 1740 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 1847bd0977792876
+place 1755 1 
+hit 22 4294967295 65535 41ef9a56 4 0 0 1723da4d596fabcb
+t 1759 4089000007800000 ac24ac2c700d65d 1c935adfd7ffbb97 4 27 688baab03eb97378
+queue 1760 build_campfire 0 Needs 12 Stick
+planks 1760 0 Too far away
+take 1760 0 Nothing to take
+light 1760 1 Lit
+roast 1760 0 Too far away
+take 1760 0 Nothing to take
+light 1760 1 Lit
+roast 1760 0 Too far away
+take 1760 0 Nothing to take
+light 1760 0 Add fuel first
+roast 1760 0 Too far away
+take 1760 0 Nothing to take
+take 1760 1 Your pack is full; some is left
+hit 22 4294967295 65535 41ef9a56 4 0 0 ddba9b67d904911b
+dead 1767 Bear
+harvest 1770 257234181306182 27 1 41200000 Copper outcrop (10.0 s) | 1 + 2 Copper ore, 1 Stone
+till 1770 0 Stone can't be tilled
+sow 1770 0 Sow on tilled earth
+hit 22 4294967295 65535 41ef9a56 4 0 0 1fe4722b021ea557
+t 1779 4089280007800000 66eec02149e8b429 dae7a8e64641266a 4 27 609c22090d57cf30
+dig 1780 359365 398 84895 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 57bc6a7f47f3bd40
+pickup 1790 0 Too far away
+hit 22 4294967295 65535 41ef9a56 4 0 0 17cbe5d255820160
+t 1799 4089500007800000 2c947095ddd08699 934532097c5f32a4 4 28 375f869b2033033d
+hit 22 4294967295 65535 41ef9a56 4 0 0 2e878dd7e5dfc27e
+dead 1807 Bear
+queue 1810 make_wooden_shovel 0 Needs a Workbench
+hit 22 4294967295 65535 41ef9a56 4 0 0 7445a6136f70408b
+t 1819 4089780007800000 477880fdef372c1c db739452048e21e5 4 28 c62f5121354b5d85
+dig 1820 359379 402 84899 0 1 40a2026c 5 Stone: 5 studs (5.1 s) | 1 + 5 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 2ab3b825590a30e0
+harvest 1830 257251361175366 25 1 3f99999a Loose stones (1.2 s) | 1 + 2 Stone, 1 Flint
+hit 22 4294967295 65535 41ef9a56 4 0 0 4fa62147f1e1ca2b
+t 1839 4089a00007800000 664b0fbd43410a57 87e19280d95cefb9 4 29 8c507947e82a0cec
+hit 22 4294967295 65535 41ef9a56 4 0 0 a4145c15b8de9e10
+dead 1847 Bear
+eat 1855 1 Ate berries (58%: you've had a lot of it lately)
+hit 22 4294967295 65535 41ef9a56 4 0 0 5a21b1bcc16e334a
+t 1859 4089c80007800000 f3798a6c9d355f2a f8f911fe887da27d 4 29 67c8cc0e2435ec2
+queue 1860 make_wooden_hoe 0 Needs a Workbench
+dig 1860 359392 407 84901 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 1860 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 dd1ccccbc87772af
+hit 22 4294967295 65535 41ef9a56 4 0 0 5a5d01b545f92956
+t 1879 4089f00007800000 4586ce43fcafd56e 89bede758e44c128 4 30 a133ad13398a38d
+hit 22 4294967295 65535 41ef9a56 4 0 0 3dab2b7386630459
+dead 1888 Bear
+harvest 1890 257268541044550 7 1 3f99999a Bird's nest (1.2 s) | 1 + 1 Egg
+hit 22 4294967295 65535 41ef9a56 4 0 0 66218598fcc5e22
+t 1899 408a180007800000 f2e7638c880d93a6 174dc608590b73b5 4 30 5ebf7e85237e1e2
+dig 1900 359405 415 84901 0 1 40d95bc5 9 Stone: 9 studs (6.8 s) | 1 + 9 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 de447c50d8754589
+queue 1910 make_stone_hammer 0 Needs 3 Cordage
+planks 1910 0 Too far away
+take 1910 0 Nothing to take
+light 1910 1 Lit
+roast 1910 0 Too far away
+take 1910 0 Nothing to take
+light 1910 1 Lit
+roast 1910 0 Too far away
+take 1910 0 Nothing to take
+light 1910 0 Add fuel first
+roast 1910 0 Too far away
+take 1910 0 Nothing to take
+take 1910 1 Your pack is full; some is left
+hit 22 4294967295 65535 41ef9a56 4 0 0 9bee84c6ed147582
+t 1919 408a400007800000 98237cc1b547b5ad b11a24e78ef6725 4 30 2dba734210e7044e
+hit 22 4294967295 65535 41ef9a56 4 0 0 3276893314995193
+dead 1929 Bear
+place 1935 1 
+hit 22 4294967295 65535 41ef9a56 4 0 0 2a770feff35b18a0
+t 1939 408a680007800000 dcee128e35b377b9 6d679600266aabb6 4 30 db9fda45483edc7b
+dig 1940 359419 425 84899 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 79dc04642e36e363
+harvest 1950 257277130979142 29 0 0 Needs a better pick | 0 Needs a better pick
+hit 22 4294967295 65535 41ef9a56 4 0 0 14934c4512041c3f
+t 1959 408a900007800000 9fb36e8958c06f32 ebc01bea2c9f5964 4 30 b6fb31e8edd8ccfc
+queue 1960 whittle_sticks 0 Needs a Workbench
+till 1970 0 The ground isn't level
+sow 1970 0 Sow on tilled earth
+hit 22 4294967295 65535 41ef9a56 4 0 0 235ef258c80829d1
+dead 1970 Bear
+t 1979 408ab80007800000 47496a006bc9765b ff5eba85a24345bd 4 30 23644e91841af1ea
+dig 1980 359432 436 84896 0 1 40b178f4 6 Stone: 6 studs (5.5 s) | 1 + 6 Stone
+drink 1980 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 d45bada5c818f3e9
+hit 22 4294967295 65535 41ef9a56 4 0 0 2a69eba18dab9469
+t 1999 408ae00007800000 d8ed4757d5f7dffd df79e1f06f343a48 4 32 74232a8e08356402
+hit 22 4294967295 65535 41ef9a56 4 0 0 26b5c94f91e6851e
+queue 2010 twist_cordage 1 Queued Twist cordage
+harvest 2010 257298605815621 26 1 41000000 Boulder (8.0 s) | 1 + 7 Stone, 2 Flint
+hit 22 4294967295 65535 41ef9a56 4 0 0 599504beeefbc3a6
+dead 2012 Bear
+t 2019 408b080007800000 337ce4ea3be69fe2 807a56963c568410 4 32 7751a3b556d60e66
+dig 2020 359445 450 84892 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 408cba3b4dc5bac2
+hit 22 4294967295 65535 41ef9a56 4 0 0 98693e96d6c31a29
+t 2039 408b300007800000 173f6810ca6c34b6 6e138861706743be 4 32 b42fdf6f87b0ab4c
+hit 22 4294967295 65535 41ef9a56 4 0 0 975203a545d91611
+hit 22 4294967295 65535 41ef9a56 4 0 0 b6eb7e4340b5e25d
+dead 2054 Bear
+eat 2055 1 Ate berries (54%: you've had a lot of it lately)
+t 2059 408b580007800000 f4b1ce774be6723c dfe39ea7912c40c7 4 32 7e57b7ea149b2f71
+queue 2060 make_stone_axe 0 Needs 6 Stick
+dig 2060 359459 465 84886 0 1 40a2026c 5 Stone: 5 studs (5.1 s) | 1 + 5 Stone
+planks 2060 0 Too far away
+take 2060 0 Nothing to take
+light 2060 1 Lit
+roast 2060 0 Too far away
+take 2060 0 Nothing to take
+light 2060 1 Lit
+roast 2060 0 Too far away
+take 2060 0 Nothing to take
+light 2060 0 Add fuel first
+roast 2060 0 Too far away
+take 2060 0 Nothing to take
+take 2060 1 Your pack is full; some is left
+hit 22 4294967295 65535 41ef9a56 4 0 0 6ff5107086293ff2
+harvest 2070 257311490717508 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 48e49d3d548ec459
+t 2079 408b800007800000 1ed6bc6a6dda3835 cf62badb492d2bb1 4 33 81bb06181c289eb9
+hit 22 4294967295 65535 41ef9a56 4 0 0 7dd8644183452fbe
+t 2099 408ba80007800000 c840bc3e4b716a4c a0e8ed20d42a77ae 4 33 dc85d12702ee8b53
+dig 2100 359472 478 84880 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+drink 2100 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 f3e226f29dd9d149
+dead 2100 Bear
+queue 2110 make_stone_pick 0 Needs 4 Stick
+hit 22 4294967295 65535 41ef9a56 4 0 0 4305ba7cc2f16447
+place 2115 1 
+t 2119 408bd00007800000 ab181581451a9b3f ead3ac5e0de0b230 4 33 c041f41bce22708d
+hit 22 4294967295 65535 41ef9a56 4 0 0 d78f0b45eef26911
+harvest 2130 257324375619393 25 1 3f99999a Loose stones (1.2 s) | 1 + 2 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 b706078a125e620f
+t 2139 408bf80007800000 6e6bc92440f6a5f5 7eb9fdb560780c12 4 33 a5873e131543e0c8
+dig 2140 359485 489 84874 0 1 40b178f4 6 Stone: 6 studs (5.5 s) | 1 + 6 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 b9e2bda8e4525512
+dead 2141 Bear
+hit 22 4294967295 65535 41ef9a56 4 0 0 5ad99aa595ba7f3
+t 2159 408c200007800000 9f51184fd07c8154 371f3d65635f4bc0 4 33 4b91ad4355ff71a3
+queue 2160 knap_flint_knife 0 Needs 1 Cordage
+hit 22 4294967295 65535 41ef9a56 4 0 0 7171492ec88912f5
+till 2170 0 Stone can't be tilled
+sow 2170 0 Sow on tilled earth
+hit 22 4294967295 65535 41ef9a56 4 0 0 84656f5c3090c6e
+t 2179 408c480007800000 7eb995277ef1f2c4 d3a4db78b74cd7b2 4 33 6e76e73f88d87ddd
+dig 2180 359499 498 84869 1 1 4010e7da 1 Stone (2.3 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 647deeab25d93c67
+dead 2181 Bear
+harvest 2190 257337260521281 29 0 0 Needs a better pick | 0 Needs a better pick
+hit 22 4294967295 65535 41ef9a56 4 0 0 8d60f10bc3c5f5ad
+t 2199 408c700007800000 b5779f8c3a6e895c 145fd2737445829 4 34 e6192e34a20b8e28
+hit 22 4294967295 65535 41ef9a56 4 0 0 ccca795953cbb586
+queue 2210 build_workbench 0 Needs 12 Log
+planks 2210 0 Too far away
+take 2210 0 Nothing to take
+light 2210 1 Lit
+roast 2210 0 Too far away
+take 2210 0 Nothing to take
+light 2210 1 Lit
+roast 2210 0 Too far away
+take 2210 0 Nothing to take
+light 2210 0 Add fuel first
+roast 2210 0 Too far away
+take 2210 0 Nothing to take
+take 2210 1 Your pack is full; some is left
+hit 22 4294967295 65535 41ef9a56 4 0 0 b1345de0b71be38a
+t 2219 408c980007800000 4da5d0cce5131055 cbb437522562946c 4 34 b79faeecfe357410
+dig 2220 359512 502 84865 0 1 40f04c80 11 Stone: 11 studs (7.5 s) | 1 + 11 Stone. Mining 3!
+drink 2220 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 aeca15b01a085d0b
+dead 2221 Bear
+hit 22 4294967295 65535 41ef9a56 4 0 0 8695b07af591f750
+t 2239 408cc00007800000 25c7dacdbc008782 fff875abbeda8e72 4 35 b290b861b5c0df36
+hit 22 4294967295 65535 41ef9a56 4 0 0 479a25e94110ee5a
+harvest 2250 257350145423167 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 9f2cb5cd160e43be
+eat 2255 1 Ate berries (49%: you've had a lot of it lately)
+t 2259 408ce80007800000 b3475452f5ecf196 4b15b40d1a2970fe 4 35 617ac0b0d34c65f1
+queue 2260 build_campfire 0 Needs 8 Stick
+dig 2260 359525 505 84862 1 1 400ceadd 1 Stone (2.2 s) | 1 + 1 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 203182b1baab42b3
+dead 2261 Bear
+hit 22 4294967295 65535 41ef9a56 4 0 0 f1e34050a3951330
+t 2279 408d100007800000 7591e3cd6a858539 b0f48a0436a35a05 4 36 a643e44b4939f5fe
+hit 22 4294967295 65535 41ef9a56 4 0 0 d9f6b55a6ee2b31b
+hit 22 4294967295 65535 41ef9a56 4 0 0 f42454840bb52af8
+place 2295 1 
+t 2299 408d380007800000 4fc548b6e7993125 246a1f7ab904293f 4 36 d7667b06c9ed91ae
+dig 2300 359539 508 84861 0 1 40f4137e 12 Stone: 12 studs (7.6 s) | 1 + 12 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 20136c0206a27d7
+dead 2301 Bear
+queue 2310 make_wooden_shovel 0 Needs a Workbench
+harvest 2310 257367325292352 25 1 3f99999a Loose stones (1.2 s) | 1 + 2 Stone, 1 Flint
+hit 22 4294967295 65535 41ef9a56 4 0 0 cacc834ab8767bc
+t 2319 408d600007800000 b1de455404676907 2596cf474d381df4 4 36 d726ce9be2a72bdb
+hit 22 4294967295 65535 41ef9a56 4 0 0 25808940703fc0fe
+hit 22 4294967295 65535 41ef9a56 4 0 0 bb93e4a4969a3558
+t 2339 408d880007800000 229a13a251356375 74f77e923f81a5e 4 36 36f490442340f2ed
+dig 2340 359552 511 84862 1 1 400ceadd 1 Stone (2.2 s) | 1 + 1 Stone
+drink 2340 0 No water nearby
+hit 22 4294967295 65535 41ef9a56 4 0 0 b1adde725d781c2e
+dead 2341 Bear
+hit 22 4294967295 65535 41ef9a56 4 0 0 d918b1c69b8c1b1c
+t 2359 408db00007800000 8495e281f25c0398 ae0e7b5c7e1d3db0 4 37 6d6e1e658193ac98
+queue 2360 make_wooden_hoe 0 Needs a Workbench
+planks 2360 0 Too far away
+take 2360 0 Nothing to take
+light 2360 1 Lit
+roast 2360 0 Too far away
+take 2360 0 Nothing to take
+light 2360 1 Lit
+roast 2360 0 Too far away
+take 2360 0 Nothing to take
+light 2360 0 Add fuel first
+roast 2360 0 Too far away
+take 2360 0 Nothing to take
+take 2360 1 Your pack is full; some is left
+hit 22 4294967295 65535 41ef9a56 4 0 0 c590cc13e3a4e7f7
+harvest 2370 257380210194238 10 1 3f4ccccd Tall grass (0.8 s) | 1 + 2 Plant fibre
+till 2370 0 Stone can't be tilled
+sow 2370 0 Sow on tilled earth
+hit 22 4294967295 65535 41ef9a56 4 0 0 a3077a5e675ae2a3
+t 2379 408dd80007800000 af209051eb6490d5 eaaaa36f558e7505 4 37 7b023654809cf161
+dig 2380 359565 515 84864 0 1 40e9af62 11 Stone: 11 studs (7.3 s) | 1 + 11 Stone
+hit 22 4294967295 65535 41ef9a56 4 0 0 6c607e7036c41d7d
+dead 2381 Bear
+pickup 2390 0 Too far away
+hit 22 4294967295 65535 41ef9a56 4 0 0 1e166d11bb289b03
+t 2399 408e000007800000 4f309a8d9716297f 5bd9937bc9f44e19 4 38 2d3d720d0386ee26
+station 1 pb:workbench 358907 408 84886 2 6a4f93b62bf9406b
+station 2 pb:campfire 359010 387 84866 0 330bab226052ebc5
+station 3 pb:campfire 359110 376 84902 2 f693610f477fcec7
+station 4 pb:campfire 359210 352 84877 0 996cceea6f5dcd6c
+saved 1 
+== world.json
+{"format":"polybrick.world","version":1,"name":"Reference 2024","created":"","game":"",
+ "generator":{"seed":"2024","sizeKm":4,"resourceAbundance":1,"vegetation":1,"mountains":1,"hills":1,"landAmount":0.5,"generatorVersion":5},"difficulty":"normal","dayMinutes":20,"seasonDays":12,"spoilage":"normal","time":960.0000143051147,"rolls":"37",
+ "player":{"pos":[107871.34999999999,62.04,25459.914489274575],"spawn":[107631.45,55.199999999999996,25464.45],"yaw":59.974998474121094,"pitch":0,"hotbar":0,"needs":{"health":70.19966125488281,"hunger":69.92034912109375,"thirst":69.86363220214844,"stamina":100,"warmth":99.90280151367188,"diet":{"protein":69.95317077636719,"starch":69.95317077636719,"produce":69.95317077636719,"fat":69.95317077636719}},"fatigue":{"pb:berries":2.7858099937438965,"pb:raw_meat":0.7204952239990234},"spent":[],"worn":[null,null,null],"dead":false,"skills":{"mining":192.5,"farming":0,"husbandry":0,"crafting":51,"survival":74},
+  "slots":[["pb:fiber",45,0],["pb:cooked_meat",1,0,0.824561357498169],["pb:stone_pick",1,3.5534512996673584],["pb:stone",50,0],["pb:stick",3,0],["pb:flint",12,0],["pb:stone",50,0],["pb:stone",50,0],["pb:stone",50,0],["pb:flint_knife",1,120],["pb:clay",6,0],["pb:stone_axe",1,93],["pb:stone_pick",1,56.48727035522461],["pb:wooden_hoe",1,100],["pb:carrot_seeds",8,0],["pb:copper_ore",5,0],["pb:resin",5,0],["pb:stone_pick",1,100],["pb:stone_axe",1,100],["pb:stone",50,0],["pb:mushroom",1,0,0.8931876420974731],["pb:flint_knife",1,120],["pb:flint_knife",1,120],["pb:stone_hammer",1,150],["pb:potato",2,0,0.9918808341026306],["pb:flint_knife",1,120],["pb:stone_axe",1,100],["pb:stone",50,0],["pb:stone_hammer",1,150],["pb:stone",50,0],["pb:stone_hammer",1,150],["pb:plank",8,0],["pb:tin_ore",1,0],["pb:stone_axe",1,100],["pb:stone_axe",1,100],["pb:stone",50,0]],
+  "parts":[],"handQueue":[],"handOutput":{"items":[["pb:log",13],["pb:cordage",1],["pb:stone",36],["pb:egg",1,0.9965360164642334],["pb:onion_seeds",1],["pb:flint_knife",1],["pb:stone_axe",1],["pb:stone_pick",1],["pb:stone_hammer",1],["pb:campfire",1]],"parts":[]}},
+ "stations":[
+  {"id":1,"station":"pb:workbench","cell":[358907,408,84886],"rot":2,"fuel":0,"lit":false,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":2,"station":"pb:campfire","cell":[359010,387,84866],"rot":0,"fuel":477.5,"lit":true,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":3,"station":"pb:campfire","cell":[359110,376,84902],"rot":2,"fuel":192.5,"lit":true,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":4,"station":"pb:campfire","cell":[359210,352,84877],"rot":0,"fuel":0,"lit":false,"queue":[],"output":{"items":[],"parts":[]}}],"nextStation":5,
+ "vessels":[],"nextVessel":1,
+ "harvested":[["257367325292352",937.5000143051147],["257350145423167",922.5000143051147],["257311490717508",877.5000143051147],["257298605815621",862.5000143051147],["257268541044550",832.5000143051147],["257251361175366",817.5000143051147],["256907763791684",457.50001430511475],["257234181306182",802.5000143051147],["257113922221891",667.5000143051147],["256929238628161",472.50001430511475],["257045202745156",592.5000143051147],["256881993987910",427.50001430511475],["256946418497344",487.50001430511475],["257010843006786",562.5000143051147],["256980778235712",532.5000143051147],["256860519151429",397.50001430511475],["256963598366528",517.5000143051147],["257062382614343",622.5000143051147],["257324375619393",892.5000143051147],["257165461829440",727.5000143051147],["256963598366527",502.50001430511475],["256839044314947",382.50001430511475],["256869109086021",412.50001430511475],["257182641698623",742.5000143051147],["257023727908675",577.5000143051147],["256826159413059",367.50001430511475],["257049497712454",607.5000143051147],["257380210194238",952.5000143051147],["257191231633216",757.5000143051147],["257221296404292",787.5000143051147],["257075267516230",637.5000143051147],["257143986992961",697.5000143051147],["257208411502403",772.5000143051147],["257126807123778",682.5000143051147],["257096742352709",652.5000143051147],["256997958104896",547.5000143051147],["257156871894849",712.5000143051147]],
+ "plots":[],
+ "life":{"kills":[],"tame":[]}}
+== terrain.json
+{"format":"polybrick.terrain","version":1,"materials":["pb:air","pb:grass","pb:forest_grass","pb:dry_grass","pb:jungle_grass","pb:moss","pb:snow","pb:ice","pb:sand","pb:dirt","pb:stone","pb:gravel","pb:clay","pb:red_rock","pb:basalt","pb:mud","pb:tilled","pb:tilled_wet"],
+ "cells":[
+  358779,456,84884,0,358782,456,84888,9,358791,451,84888,0,358791,451,84889,0,358791,451,84890,0,358791,451,84891,0,358791,451,84892,0,358792,451,84888,0,
+  358792,451,84889,0,358792,451,84890,0,358792,451,84891,0,358792,451,84892,0,358793,451,84888,0,358793,451,84889,0,358793,451,84890,0,358793,451,84891,0,
+  358793,451,84892,0,358805,447,84895,0,358812,444,84898,10,358818,438,84900,0,358819,438,84896,0,358819,438,84897,0,358819,438,84898,0,358819,438,84899,0,
+  358819,438,84900,0,358820,438,84896,0,358820,438,84897,0,358832,431,84901,0,358842,428,84901,9,358845,426,84899,0,358845,426,84900,0,358845,426,84901,0,
+  358845,426,84902,0,358846,426,84899,0,358846,426,84900,0,358846,426,84901,0,358846,426,84902,0,358846,426,84903,0,358847,426,84899,0,358847,426,84900,0,
+  358847,426,84901,0,358847,426,84902,0,358847,426,84903,0,358859,422,84900,0,358871,418,84895,0,358871,418,84896,0,358871,418,84899,0,358872,418,84896,0,
+  358872,418,84897,0,358872,418,84898,0,358872,418,84899,0,358873,418,84895,0,358873,418,84896,0,358873,418,84897,0,358873,418,84898,0,358873,418,84899,0,
+  358874,418,84897,0,358874,418,84898,0,358874,418,84899,0,358885,414,84892,0,358898,409,84885,0,358898,409,84886,0,358898,409,84887,0,358899,409,84885,0,
+  358899,409,84886,0,358899,409,84887,0,358899,409,84888,0,358899,409,84889,0,358900,409,84885,0,358900,409,84886,0,358900,409,84887,0,358900,409,84888,0,
+  358900,409,84889,0,358901,409,84886,0,358901,409,84887,0,358901,409,84888,0,358902,409,84883,9,358912,406,84881,0,358923,405,84873,0,358923,405,84874,0,
+  358923,405,84875,0,358923,405,84876,0,358923,405,84877,0,358924,405,84873,0,358924,405,84874,0,358924,405,84875,0,358924,405,84876,0,358924,405,84877,0,
+  358925,405,84873,0,358925,405,84874,0,358925,405,84875,0,358925,405,84876,0,358925,405,84877,0,358926,405,84873,0,358926,405,84874,0,358926,405,84875,0,
+  358926,405,84876,0,358926,405,84877,0,358927,405,84873,0,358927,405,84874,0,358927,405,84875,0,358927,405,84876,0,358927,405,84877,0,358932,407,84870,10,
+  358939,408,84870,0,358950,409,84866,0,358950,409,84867,0,358951,409,84866,0,358951,409,84867,0,358952,409,84865,0,358952,409,84866,0,358952,409,84867,0,
+  358953,409,84865,0,358953,409,84866,0,358953,409,84867,0,358954,409,84865,0,358954,409,84866,0,358954,409,84867,0,358962,411,84862,9,358965,409,84862,0,
+  358978,403,84862,0,358978,403,84863,0,358979,403,84860,0,358979,403,84861,0,358979,403,84862,0,358979,403,84863,0,358980,403,84859,0,358980,403,84860,0,
+  358980,403,84861,0,358980,403,84862,0,358981,403,84859,0,358981,403,84860,0,359005,388,84864,0,359005,388,84865,0,359005,388,84866,0,359006,388,84862,0,
+  359006,388,84863,0,359006,388,84864,0,359006,388,84865,0,359006,388,84866,0,359007,388,84862,0,359007,388,84863,0,359007,388,84864,0,359007,388,84865,0,
+  359019,385,84868,0,359022,386,84871,9,359030,385,84872,0,359030,385,84873,0,359030,385,84874,0,359030,385,84875,0,359031,385,84872,0,359031,385,84873,0,
+  359031,385,84874,0,359031,385,84875,0,359032,385,84871,0,359032,385,84872,0,359032,385,84873,0,359032,385,84874,0,359033,385,84871,0,359033,385,84872,0,
+  359033,385,84873,0,359033,385,84874,0,359034,385,84871,0,359034,385,84872,0,359034,385,84873,0,359045,383,84878,0,359052,384,84884,10,359057,385,84882,0,
+  359058,385,84882,0,359058,385,84883,0,359058,385,84884,0,359058,385,84885,0,359059,385,84882,0,359059,385,84883,0,359059,385,84884,0,359059,385,84885,0,
+  359059,385,84886,0,359060,385,84882,0,359060,385,84883,0,359060,385,84884,0,359060,385,84885,0,359060,385,84886,0,359061,385,84884,0,359061,385,84885,0,
+  359061,385,84886,0,359072,384,84890,0,359082,380,84895,9,359084,378,84893,0,359084,378,84894,0,359084,378,84895,0,359085,378,84893,0,359085,378,84894,0,
+  359085,378,84895,0,359085,378,84896,0,359085,378,84897,0,359086,378,84893,0,359086,378,84894,0,359086,378,84895,0,359086,378,84896,0,359086,378,84897,0,
+  359087,378,84895,0,359087,378,84896,0,359087,378,84897,0,359099,376,84899,0,359110,375,84899,0,359110,375,84900,0,359110,375,84901,0,359111,375,84899,0,
+  359111,375,84900,0,359111,375,84901,0,359112,375,84899,0,359112,375,84900,0,359113,375,84899,0,359113,375,84900,0,359113,375,84901,0,359113,375,84902,0,
+  359113,375,84903,0,359114,375,84899,0,359114,375,84900,0,359114,375,84901,0,359114,375,84902,0,359114,375,84903,0,359125,373,84901,0,359137,369,84899,0,
+  359137,369,84900,0,359137,369,84901,0,359138,369,84898,0,359138,369,84899,0,359138,369,84900,0,359138,369,84901,0,359139,369,84897,0,359139,369,84898,0,
+  359139,369,84899,0,359139,369,84900,0,359140,369,84897,0,359140,369,84898,0,359140,369,84899,0,359141,369,84897,0,359141,369,84898,0,359142,369,84898,9,
+  359152,368,84896,0,359165,365,84890,0,359165,365,84891,0,359165,365,84892,0,359165,365,84893,0,359165,365,84894,0,359172,362,84887,10,359179,358,84886,0,
+  359190,354,84882,0,359191,354,84880,0,359191,354,84881,0,359191,354,84882,0,359192,354,84879,0,359192,354,84880,0,359192,354,84881,0,359192,354,84882,0,
+  359193,354,84878,0,359193,354,84879,0,359193,354,84880,0,359193,354,84881,0,359194,354,84878,0,359194,354,84879,0,359194,354,84880,0,359202,354,84874,9,
+  359205,353,84875,0,359217,355,84869,0,359217,355,84870,0,359218,355,84869,0,359218,355,84870,0,359219,355,84869,0,359219,355,84870,0,359220,355,84869,0,
+  359220,355,84870,0,359221,355,84869,0,359221,355,84870,0,359232,361,84864,10,359232,360,84865,0,359243,366,84861,0,359244,366,84861,0,359244,366,84862,0,
+  359245,366,84862,0,359246,366,84863,0,359247,366,84863,0,359247,366,84864,0,359259,372,84861,0,359262,374,84861,9,359270,373,84862,0,359270,373,84863,0,
+  359271,373,84862,0,359271,373,84863,0,359272,373,84862,0,359272,373,84863,0,359273,373,84862,0,359273,373,84863,0,359274,373,84862,0,359274,373,84863,0,
+  359285,375,84864,0,359292,376,84867,10,359297,377,84866,0,359298,377,84867,0,359299,377,84867,0,359299,377,84868,0,359300,377,84868,0,359301,377,84868,0,
+  359301,377,84869,0,359312,378,84873,0,359322,381,84879,9,359323,382,84877,0,359324,382,84877,0,359324,382,84878,0,359325,382,84878,0,359325,382,84879,0,
+  359326,382,84879,0,359326,382,84880,0,359327,382,84880,0,359327,382,84881,0,359339,388,84885,0,359351,394,84888,0,359351,394,84889,0,359352,394,84889,0,
+  359352,394,84890,0,359352,393,84892,10,359353,394,84890,0,359353,394,84891,0,359354,394,84891,0,359354,394,84892,0,359365,398,84895,0,359377,402,84898,0,
+  359378,402,84898,0,359379,402,84899,0,359380,402,84900,0,359381,402,84900,0,359392,407,84901,0,359403,415,84899,0,359404,415,84899,0,359404,415,84900,0,
+  359405,415,84900,0,359405,415,84901,0,359406,415,84901,0,359406,415,84902,0,359407,415,84902,0,359407,415,84903,0,359412,420,84900,10,359419,425,84899,0,
+  359430,436,84894,0,359431,436,84895,0,359431,436,84896,0,359432,436,84896,0,359432,436,84897,0,359433,436,84898,0,359445,450,84892,0,359458,465,84884,0,
+  359458,465,84885,0,359459,465,84886,0,359459,465,84887,0,359459,465,84888,0,359472,480,84878,10,359472,478,84880,0,359484,489,84872,0,359484,489,84873,0,
+  359484,489,84874,0,359485,489,84874,0,359485,489,84875,0,359485,489,84876,0,359499,498,84869,0,359510,502,84863,0,359510,502,84864,0,359511,502,84863,0,
+  359511,502,84864,0,359511,502,84865,0,359512,502,84864,0,359512,502,84865,0,359513,502,84864,0,359513,502,84865,0,359514,502,84864,0,359514,502,84865,0,
+  359525,505,84862,0,359532,507,84861,10,359537,508,84859,0,359537,508,84860,0,359538,508,84859,0,359538,508,84860,0,359539,508,84859,0,359539,508,84860,0,
+  359539,508,84861,0,359540,508,84860,0,359540,508,84861,0,359541,508,84860,0,359541,508,84861,0,359541,508,84862,0,359552,511,84862,0,359563,515,84862,0,
+  359564,515,84862,0,359564,515,84863,0,359565,515,84862,0,359565,515,84863,0,359565,515,84864,0,359566,515,84863,0,359566,515,84864,0,359566,515,84865,0,
+  359567,515,84864,0,359567,515,84865,0]}
+== build.pbb
+{
+ "format":"polybrick.blueprint","version":1,"game":"0.1.0",
+ "meta":{"name":"Reference 2024","author":"","category":"","description":"Constructions in a survival world","created":"","tags":[]},
+ "parts_table":[],
+ "colors_table":[],
+ "materials_table":[],
+ "frames":[{"id":0,"parent":-1,"pos":[0,0,0],"rot":[0,0,0,1]}],
+ "parts":[
+ ],
+ "connections":[
+ ],
+ "sections":{}
+}
+info 1 Reference 2024 2024 1 408e000007800000 
+loaded 1  4f309a8d9716297f 5bd9937bc9f44e19 38 cbf29ce484222325
+after 408ef00007800000 e47db2a96acc9c3d 2693743d962807b9 1cdc9e7f5ca62481
+survival 77 v4 2 1 spawn 40c6102ccccccccd 3ffae147ae147ae1 40b06dd999999999 time 407680000f000000 day 1 tod 3e99999a
+queue 10 twist_cordage 1 Queued Twist cordage x2
+t 19 4076d0000f000000 916d09f774a7ed61 cbf29ce484222325 0 0 f7fb2a0063ae5261
+dig 20 37662 13 14022 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 30 26963804686625 3 1 41000000 Palm (8.0 s) | 1 + 3 Log, 2 Plant fibre
+t 39 407720000f000000 85a393055cd42003 cbf29ce484222325 0 1 376a0606adee4978
+place 45 1 
+eat 55 1 Ate berries
+t 59 407770000f000000 e9b1bffdefacf3d cbf29ce484222325 0 2 a6cbd221d7b0c374
+queue 60 make_stone_axe 1 Queued Haft a stone axe
+dig 60 37675 13 14028 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 60 0 No water nearby
+t 79 4077c0000f000000 d6e5a68ebca7949e cbf29ce484222325 0 2 fae00e75f778792a
+harvest 90 26972394621220 24 1 3f800000 Fallen branches (1.0 s) | 1 + 4 Stick
+t 99 407810000f000000 7650924b8eef2aef cbf29ce484222325 0 2 598685e5a33f5cfc
+dig 100 37688 13 14033 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+queue 110 make_stone_pick 1 Queued Haft a stone pick x3
+take 110 0 Nothing to take
+t 119 407860000f000000 4f375bb8cddbf2bb cbf29ce484222325 0 2 2aec3eb282f8f426
+place 135 1 
+t 139 4078b0000f000000 834b7bd9bcbca1fe cbf29ce484222325 0 2 453aaeaff3fafcac
+cancel 140 1 Cancelled
+dig 140 37702 14 14036 0 0 0 0 Shrub is in the way | 0 Shrub is in the way
+harvest 150 26985279523107 9 1 40000000 Shrub (2.0 s) | 1 + 3 Plant fibre, 2 Stick
+eat 155 1 Ate raw meat. You feel queasy
+t 159 407900000f000000 5c2a17e92b2df956 cbf29ce484222325 0 2 e6a2adbe204750fe
+queue 160 knap_flint_knife 1 Queued Knap a flint knife x2
+till 170 0 Sand can't be tilled
+sow 170 0 Sow on tilled earth
+t 179 407950000f000000 207139ead014481a cbf29ce484222325 0 2 ec054c83d76c6cfb
+dig 180 37715 14 14039 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 180 0 No water nearby
+t 199 4079a0000f000000 690ccc63e429a105 cbf29ce484222325 0 3 df9d9a2ad498aa7a
+queue 210 build_workbench 1 Queued Build a workbench
+harvest 210 26998164424997 31 1 3f99999a Driftwood (1.2 s) | 1 + 3 Stick
+t 219 4079f0000f000000 e8009465156dff51 cbf29ce484222325 0 3 a3a44e889ae59ec9
+dig 220 37728 13 14039 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+place 225 1 
+t 239 407a40000f000000 3f9bd2400f61d7da cbf29ce484222325 0 4 976aa2d2e6e7aef7
+eat 255 1 Ate berries (94%: you've had a lot of it lately)
+t 259 407a90000f000000 62739d25f7bc12c6 cbf29ce484222325 0 4 8f9928f17e5ab3b2
+queue 260 build_campfire 1 Queued Build a campfire x3
+dig 260 37742 12 14038 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+take 260 0 Nothing to take
+harvest 270 27015344294178 11 1 3f99999a Reeds (1.2 s) | 1 + 3 Plant fibre, 2 Reed root
+t 279 407ae0000f000000 ef55ac8b339a7bc5 cbf29ce484222325 0 4 bb4c06198d5ace61
+t 299 407b30000f000000 7b51b6e53349138c cbf29ce484222325 0 4 bef31e9a680e644b
+dig 300 37755 11 14035 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 300 0 No water nearby
+queue 310 make_wooden_shovel 0 Needs a Workbench
+place 315 1 
+t 319 407b80000f000000 8cc8708def41635b cbf29ce484222325 0 4 91428ad8f089b37
+harvest 330 27028229196066 32 1 40000000 Salt flat (2.0 s) | 1 + 3 Salt
+t 339 407bd0000f000000 3633b92cda3774b7 cbf29ce484222325 0 4 45a238157bba1797
+dig 340 37768 10 14030 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+eat 355 1 Ate raw meat (94%: you've had a lot of it lately). You feel queasy
+t 359 407c20000f000000 589804a61d42b8b4 cbf29ce484222325 0 5 c006d91bff69a369
+queue 360 make_wooden_hoe 0 Needs a Workbench
+till 370 0 Sand can't be tilled
+sow 370 0 Sow on tilled earth
+t 379 407c70000f000000 1d95040484afc79d cbf29ce484222325 0 5 a0b205d3a8056fb8
+dig 380 37782 11 14025 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 390 27049704032544 3 1 41000000 Palm (8.0 s) | 1 + 2 Log, 4 Plant fibre
+t 399 407cc0000f000000 62f08f2b3be0cfaf cbf29ce484222325 0 5 887758b58c53e636
+station 400 pb:workbench 1 Workbench | 1 Placed Workbench
+station 400 pb:campfire 0 Another workstation is in the way | 0 Another workstation is in the way
+place 405 1 
+queue 410 make_stone_hammer 1 Queued Haft a stone hammer x3
+planks 410 1 Queued Split a log into planks x2
+take 410 0 Nothing to take
+take 410 0 Nothing to take
+t 419 407d10000f000000 f8e5cc7fe321130 7dfbd0730fee2a2c 1 5 322081d6651c0641
+dig 420 37795 11 14019 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 420 0 No water nearby
+t 439 407d60000f000000 6fbbcd7f78f65f14 546bf726c91fa5bf 1 6 893f5457c6527ffa
+harvest 450 27053998999839 0 1 41200000 Broadleaf tree (10.0 s) | 1 + 4 Log, 3 Stick, 3 Leaves, 2 Nuts
+eat 455 1 Ate berries (87%: you've had a lot of it lately)
+t 459 407db0000f000000 7c009701509f780d be85ff6678835795 1 6 6601fd98e6b23663
+queue 460 whittle_sticks 0 Needs a Workbench
+dig 460 37808 11 14013 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+t 479 407e00000f000000 a326fd8085a6a629 baebd747867633d1 1 7 2a4f8d61ae125fbf
+place 495 1 
+t 499 407e50000f000000 baa03ffbf7795f6c baebd747867633d1 1 7 35b86dbcbbe01be7
+dig 500 37822 11 14008 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+queue 510 twist_cordage 1 Queued Twist cordage
+harvest 510 27075473836319 20 1 3f99999a Wild beans (1.2 s) | 1 + 3 Beans
+t 519 407ea0000f000000 9bb99ba8dbcd3dfe 9b8567258cc8f2f6 1 7 b1eda1e47a2d5e6
+t 539 407ef0000f000000 1c1624d9e65c4cc8 9b8567258cc8f2f6 1 7 a48b24aaa320cdd4
+dig 540 37835 11 14003 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 540 0 No water nearby
+station 550 pb:campfire 1 Campfire | 1 Placed Campfire
+eat 555 1 Ate raw meat (87%: you've had a lot of it lately). You feel queasy
+t 559 407f40000f000000 977ba57f58c0519b 1844438bb7d34c96 2 8 2b173136d978045a
+queue 560 make_stone_axe 1 Queued Haft a stone axe x3
+planks 560 0 Too far away
+take 560 1 Taken
+fuel 560 1 Added 2 fuel
+light 560 1 Lit
+roast 560 1 Queued Roast meat
+take 560 0 Nothing to take
+take 560 0 Nothing to take
+harvest 570 27088358738204 24 1 3f4ccccd Fallen branches (0.8 s) | 1 + 2 Stick. Survival 1!
+till 570 0 Sand can't be tilled
+sow 570 0 Sow on tilled earth
+t 579 407f90000f000000 5209a38b9341c3b9 ca09f8f6155ff779 2 8 aa4fed23762827f0
+dig 580 37848 11 14000 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+place 585 1 
+pickup 590 0 Too far away
+t 599 407fe0000f000000 e8bbd0a6b5ad114b 60a901dfbe611136 2 8 a51efc38ec16132a
+queue 610 make_stone_pick 1 Queued Haft a stone pick x2
+t 619 4080180007800000 75fbfa96ae521227 1bc675f5ed0f68ff 2 8 929191031c27d3eb
+dig 620 37862 12 13999 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 630 27096948672796 8 1 3fcccccd Waterfowl nest (1.6 s) | 1 + 3 Egg, 2 Down, 1 Feather
+t 639 4080400007800000 230b92e4a83efa2f a083d71165dab3d 2 9 d82a344e2e6c815
+eat 655 1 Ate berries (81%: you've had a lot of it lately)
+t 659 4080680007800000 feaf77c9d808e9d 9c099edee49b4df0 2 9 908809712d3fb5b5
+queue 660 knap_flint_knife 1 Queued Knap a flint knife
+dig 660 37875 12 14000 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 660 0 No water nearby
+place 675 1 
+t 679 4080900007800000 ba61e3e523f32a80 9305b235d4a883b 2 9 d6ae22fad58af776
+harvest 690 27118423509277 25 1 3f99999a Loose stones (1.2 s) | 1 + 1 Stone, 1 Flint
+t 699 4080b80007800000 debdec35a2938f7e 8d19a29c26dec1a4 2 9 c8876e4b0558a01d
+dig 700 37888 12 14002 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+station 700 pb:campfire 1 Campfire | 1 Placed Campfire
+queue 710 build_workbench 0 Needs 12 Stick
+planks 710 0 Too far away
+take 710 0 Nothing to take
+fuel 710 1 Added 2 fuel
+light 710 1 Lit
+roast 710 0 Too far away
+take 710 1 Taken
+fuel 710 1 Added 2 fuel
+light 710 1 Lit
+roast 710 1 Queued Roast meat
+take 710 0 Nothing to take
+take 710 1 Your pack is full; some is left
+t 719 4080e00007800000 a063378e1cdd760d e25a17e4bff57bac 3 10 566592efd070eac0
+t 739 4081080007800000 20d1e0f5db3b7a66 777d072b7676e7fe 3 10 e0fa18d6fd53f65d
+dig 740 37902 12 14006 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 750 27131308411167 11 1 3f99999a Reeds (1.2 s) | 1 + 3 Plant fibre, 1 Reed root
+eat 755 1 Ate raw meat (81%: you've had a lot of it lately). You feel queasy
+t 759 4081300007800000 3388420171fac741 29974db5fd625429 3 10 e08a7c5be0b19a7a
+queue 760 build_campfire 0 Needs 12 Stone
+place 765 1 
+till 770 0 Sand can't be tilled
+sow 770 0 Sow on tilled earth
+t 779 4081580007800000 dee68c6449192ff8 ca3d3d5ef6c63317 3 10 c1be8352c733c12c
+dig 780 37915 12 14011 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 780 0 No water nearby
+t 799 4081800007800000 dbf5d6fbbe8fbc72 6ae6febb31353641 3 10 7a69d6b7b151277f
+queue 810 make_wooden_shovel 0 Needs a Workbench
+harvest 810 27148488280353 3 1 41000000 Palm (8.0 s) | 1 + 3 Log, 4 Plant fibre, 2 Coconut
+t 819 4081a80007800000 1d75b34dd03a4a69 465975d0356cf291 3 10 630e18fa0be68785
+dig 820 37928 12 14016 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+t 839 4081d00007800000 98ad3b84a7a86095 511a8c1e73b20970 3 11 82b1041b3e7848f9
+station 850 pb:campfire 1 Campfire | 1 Placed Campfire
+place 855 1 
+eat 855 1 Ate berries (75%: you've had a lot of it lately)
+t 859 4081f80007800000 5ed4bedc65b45f50 e1c0b8e65eac16cc 4 11 424d2cd01e042c41
+queue 860 make_wooden_hoe 0 Needs a Workbench
+dig 860 37942 11 14022 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+planks 860 0 Too far away
+take 860 0 Nothing to take
+fuel 860 1 Added 2 fuel
+light 860 1 Lit
+roast 860 0 Too far away
+take 860 0 Nothing to take
+fuel 860 1 Added 2 fuel
+light 860 1 Lit
+roast 860 0 Too far away
+take 860 1 Taken
+fuel 860 1 Added 2 fuel
+light 860 1 Lit
+roast 860 0 Needs 1 Raw meat
+take 860 0 Nothing to take
+take 860 1 Your pack is full; some is left
+harvest 870 27165668149536 24 1 3f4ccccd Fallen branches (0.8 s) | 1 + 2 Stick
+t 879 4082200007800000 8b37da8f614836ac 3d37705efbd028e7 4 11 d30e46551c902fc1
+t 899 4082480007800000 5aad9a9a023b66b1 d052550fdb6d6dc7 4 11 b63d6840278e72b0
+dig 900 37955 11 14028 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 900 0 No water nearby
+queue 910 make_stone_hammer 0 Needs 2 Stone
+t 919 4082700007800000 d44ffd9a8ea43aee ae7bbcadd59de 4 12 3943ff6a2d7fc31d
+harvest 930 27182848018722 11 1 3f99999a Reeds (1.2 s) | 1 + 3 Plant fibre, 2 Reed root
+t 939 4082980007800000 239bdd3e8db8d192 7f24d5d1f4e2929c 4 12 92cf32784d2e7af1
+dig 940 37968 12 14033 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+place 945 1 
+t 959 4082c00007800000 e073d939827cd25b cfe91264c5ac2959 4 12 b5bcad5aa9e49ac9
+queue 960 whittle_sticks 0 Needs a Workbench
+till 970 0 Sand can't be tilled
+sow 970 0 Sow on tilled earth
+t 979 4082e80007800000 d3e4f76b75d22e29 701634fc10436cba 4 12 4548598278a49e6f
+dig 980 37982 13 14037 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 990 27187142986019 3 1 41000000 Palm (8.0 s) | 1 + 2 Log, 2 Plant fibre, 1 Coconut
+t 999 4083100007800000 f4c9583dfb1ba691 de1e5317bec7fe8c 4 12 9f331fb27b5d3241
+queue 1010 twist_cordage 1 Queued Twist cordage x3
+planks 1010 0 Too far away
+take 1010 0 Nothing to take
+fuel 1010 1 Added 2 fuel
+light 1010 1 Lit
+roast 1010 0 Too far away
+take 1010 0 Nothing to take
+fuel 1010 1 Added 2 fuel
+light 1010 1 Lit
+roast 1010 0 Too far away
+take 1010 0 Nothing to take
+fuel 1010 1 Added 2 fuel
+light 1010 1 Lit
+roast 1010 0 Too far away
+take 1010 0 Nothing to take
+take 1010 1 Your pack is full; some is left
+t 1019 4083380007800000 4ee42a2c526f6f4e 59c19b8fd9f010f9 4 12 da94675c1517c812
+dig 1020 37995 14 14039 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 1020 0 No water nearby
+place 1035 1 
+t 1039 4083600007800000 52af07fd41d0ddc6 4e721b57fb54a1ef 4 13 dca63b6d64d70eed
+harvest 1050 27200027887906 3 1 41000000 Palm (8.0 s) | 1 + 2 Log, 2 Plant fibre, 1 Coconut
+eat 1055 1 Ate berries (69%: you've had a lot of it lately)
+t 1059 4083880007800000 3137a5d570eb7a8c 8bf2d9299574b9c6 4 13 40d13cddde79b809
+queue 1060 make_stone_axe 0 Needs 4 Stone
+dig 1060 38008 15 14039 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+t 1079 4083b00007800000 c76edf2403c2ec08 61b30d18ee843025 4 13 adae1a042daaad5
+t 1099 4083d80007800000 8f55750cb5df0255 931113b4a29ead65 4 13 d6aa1266db319d44
+dig 1100 38022 15 14037 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+queue 1110 make_stone_pick 0 Needs 2 Stone
+harvest 1110 27217207757090 24 1 3f4ccccd Fallen branches (0.8 s) | 1 + 2 Stick
+t 1119 4084000007800000 f794285c9f63f236 472baa15d6d9144b 4 14 d9233897b15617cb
+place 1125 1 
+t 1139 4084280007800000 d5d7ba3d8938e4f8 66a0dbccd2219b73 4 14 9ef0375309f0545b
+dig 1140 38035 14 14034 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 1140 0 No water nearby
+t 1159 4084500007800000 e28bec099d80d707 735b816801449d5d 4 14 79d17b526782b83a
+queue 1160 knap_flint_knife 0 Needs 3 Flint
+planks 1160 0 Too far away
+take 1160 0 Nothing to take
+fuel 1160 1 Added 2 fuel
+light 1160 1 Lit
+roast 1160 0 Too far away
+take 1160 0 Nothing to take
+fuel 1160 1 Added 2 fuel
+light 1160 1 Lit
+roast 1160 0 Too far away
+take 1160 0 Nothing to take
+fuel 1160 1 Added 2 fuel
+light 1160 1 Lit
+roast 1160 0 Too far away
+take 1160 0 Nothing to take
+take 1160 1 Your pack is full; some is left
+harvest 1170 27234387626275 0 1 41200000 Broadleaf tree (10.0 s) | 1 + 4 Log, 1 Stick, 4 Leaves, 3 Nuts
+till 1170 0 Sand can't be tilled
+sow 1170 0 Sow on tilled earth
+t 1179 4084780007800000 6491b7e7669a5f7c 12b98f015a4e1147 4 14 ccabe9586dad9566
+dig 1180 38048 13 14030 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+pickup 1190 0 Too far away
+t 1199 4084a00007800000 c595c2ba3047c71e fef33bb40b00c488 4 15 817d09d736b28f00
+queue 1210 build_workbench 0 Needs 8 Log
+t 1219 4084c80007800000 19046585c289ee3 2350598900bf06 4 15 6b00c7855a9d21e8
+dig 1220 38062 13 14024 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 1230 27242977560865 3 1 41000000 Palm (8.0 s) | 1 + 2 Log, 4 Plant fibre
+t 1239 4084f00007800000 a0717959c5d40aef f43cca860aa25762 4 15 8f902d15852232d4
+eat 1255 1 Ate berries (62%: you've had a lot of it lately)
+t 1259 4085180007800000 2806a2ced5001ffc 16bc22d185334ac1 4 15 24d39ca320698eaa
+queue 1260 build_campfire 0 Needs 6 Stone
+dig 1260 38075 13 14018 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 1260 0 No water nearby
+t 1279 4085400007800000 98dbe54e065a26af 5a13b174e17bb39a 4 15 79c958d834e3b4d0
+harvest 1290 27255862462751 3 1 41000000 Palm (8.0 s) | 1 + 3 Log, 4 Plant fibre, 1 Coconut
+t 1299 4085680007800000 f4356aa55a9a9905 127b6b12894381ee 4 15 b0790990aff3311d
+dig 1300 38088 14 14013 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+place 1305 1 
+queue 1310 make_wooden_shovel 0 Needs a Workbench
+planks 1310 0 Too far away
+take 1310 0 Nothing to take
+fuel 1310 1 Added 2 fuel
+light 1310 1 Lit
+roast 1310 0 Too far away
+take 1310 0 Nothing to take
+fuel 1310 1 Added 2 fuel
+light 1310 1 Lit
+roast 1310 0 Too far away
+take 1310 0 Nothing to take
+fuel 1310 1 Added 2 fuel
+light 1310 1 Lit
+roast 1310 0 Too far away
+take 1310 0 Nothing to take
+take 1310 1 Your pack is full; some is left
+t 1319 4085900007800000 630257f429faea1a 45804f989319a698 4 16 ba040d6b6acc5a6a
+t 1339 4085b80007800000 96d3d3bfe7f8e8b6 2dd84706dee6c05e 4 16 1d451e9e5e79a8cf
+dig 1340 38102 15 14007 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 1350 27273042331934 9 1 3fcccccd Shrub (1.6 s) | 1 + 2 Plant fibre, 2 Stick, 2 Wild greens
+t 1359 4085e00007800000 617dca58b531b044 a92de0acd92cf8af 4 16 5398041769557998
+queue 1360 make_wooden_hoe 0 Needs a Workbench
+till 1370 0 Sand can't be tilled
+sow 1370 0 Sow on tilled earth
+t 1379 4086080007800000 61f557ed258f301d 3c0b14ed0748ca5a 4 16 9e362a8d8494c618
+dig 1380 38115 15 14003 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 1380 0 No water nearby
+t 1399 4086300007800000 630e90013a94dd16 7e6d952837d052eb 4 17 8e19c186d97feeb1
+queue 1410 make_stone_hammer 0 Needs 1 Stone
+harvest 1410 27285927233821 77 1 40000000 Lime tree (2.0 s) | 1 + 5 Limes, 1 Lime sapling
+t 1419 4086580007800000 e003982a88a31fc5 80f98d2034704e0 4 17 b738793a1f6fbff0
+dig 1420 38128 14 14000 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+t 1439 4086800007800000 8c29014ae76ddbd1 1d5794cf32cc3922 4 17 2b09514fa2fd3579
+eat 1455 1 Ate berries (56%: you've had a lot of it lately)
+t 1459 4086a80007800000 a44c1b42d4fba51e fcb9e45dff391bad 4 17 fcb387585fbf2525
+queue 1460 whittle_sticks 0 Needs a Workbench
+dig 1460 38142 13 13999 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+planks 1460 0 Too far away
+take 1460 0 Nothing to take
+fuel 1460 1 Added 2 fuel
+light 1460 1 Lit
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+fuel 1460 1 Added 2 fuel
+light 1460 1 Lit
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+fuel 1460 1 Added 1 fuel
+light 1460 1 Lit
+roast 1460 0 Too far away
+take 1460 0 Nothing to take
+take 1460 1 Your pack is full; some is left
+harvest 1470 27303107103004 0 1 41200000 Broadleaf tree (10.0 s) | 1 + 4 Log, 2 Stick, 4 Leaves, 3 Nuts
+t 1479 4086d00007800000 b99390d66468f8ba 29e57a90df53e837 4 17 f35a6ac4d446e4fd
+place 1485 1 
+t 1499 4086f80007800000 8e905af3e74beb08 ff82fd4dece7f611 4 18 cf0be31c99d24b92
+dig 1500 38155 12 14000 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+drink 1500 0 No water nearby
+queue 1510 twist_cordage 1 Queued Twist cordage x2
+t 1519 4087200007800000 df268f18d2d99a33 1fa8be45e94be325 4 18 15bf78195ec6e70f
+harvest 1530 27320286972191 9 1 3fcccccd Shrub (1.6 s) | 1 + 3 Plant fibre, 1 Stick
+t 1539 4087480007800000 823d507c2938e84b 323ee772bc41c118 4 18 88bb70e8363f97f2
+dig 1540 38168 12 14002 1 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+t 1559 4087700007800000 7225d6b5f0b2af1e 94faa96920478b64 4 18 3fc4954e9174e55a
+queue 1560 make_stone_axe 0 Needs 2 Stone
+till 1570 0 Sand can't be tilled
+sow 1570 0 Sow on tilled earth
+t 1579 4087980007800000 6dd49e30dce64b25 b6f6130216627cf5 4 18 69329628004cb54d
+dig 1580 38182 12 14006 0 1 3f4ccccd 1 Sand (0.8 s) | 1 + 1 Sand
+harvest 1590 27324581939486 25 1 3f99999a Loose stones (1.2 s) | 1 + 2 Stone, 1 Flint
+t 1599 4087c00007800000 1334adf62e7b66d4 fbe23581b43b7752 4 19 9483a8f91675f561
+station 1 pb:workbench 37790 12 14024 2 a2137fcd89fe431
+station 2 pb:campfire 37843 12 14004 3 e8137b41025ee8ff
+station 3 pb:campfire 37893 13 14004 0 4f3f763af7b1bd23
+station 4 pb:campfire 37943 12 14023 1 c3de96302cf4916b
+saved 1 
+== world.json
+{"format":"polybrick.world","version":1,"name":"Reference 77","created":"","game":"",
+ "generator":{"seed":"77","sizeKm":4,"resourceAbundance":1,"vegetation":1,"mountains":1,"hills":1,"landAmount":0.5,"generatorVersion":4},"difficulty":"demanding","dayMinutes":20,"seasonDays":12,"spoilage":"normal","time":760.0000143051147,"rolls":"27",
+ "player":{"pos":[11456.25,1.44,4202.592679966109],"spawn":[11296.35,1.68,4205.849999999999],"yaw":39.974998474121094,"pitch":0,"hotbar":0,"needs":{"health":97.54907989501953,"hunger":98.50841522216797,"thirst":80.71530151367188,"stamina":100,"warmth":100,"diet":{"protein":89.51422119140625,"starch":66.76622772216797,"produce":99.21060943603516,"fat":71.39219665527344}},"fatigue":{"pb:berries":2.016777753829956,"pb:raw_meat":0.8416061997413635},"spent":[],"worn":[null,null,null],"dead":false,"skills":{"mining":19.5,"farming":0,"husbandry":0,"crafting":43.5,"survival":54},
+  "slots":[["pb:fiber",50,0],["pb:fiber",25,0],["pb:stone_pick",1,100],["pb:cordage",5,0],["pb:stick",18,0],["pb:flint",3,0],["pb:wild_greens",2,0,0.9498949646949768],["pb:berries",4,0,0.8383329510688782],["pb:coconut",5,0,0.993636429309845],["pb:dirt",1,0],["pb:clay",6,0],["pb:stone_axe",1,80.5],["pb:stone_pick",1,100],["pb:wooden_hoe",1,100],["pb:carrot_seeds",8,0],["pb:sand",39,0],["pb:stone_axe",1,100],["pb:stone_pick",1,100],["pb:flint_knife",1,120],["pb:flint_knife",1,120],["pb:stone_hammer",1,150],["pb:reed_root",5,0,0.9837990403175354],["pb:plank",8,0],["pb:cooked_meat",2,0,0.7310972809791565],["pb:flint_knife",1,120],["pb:salt",3,0],["pb:stone_hammer",1,150],["pb:leaves",11,0],["pb:nuts",8,0,0.9986253976821899],["pb:stone_hammer",1,150],["pb:beans",3,0,0.9961736798286438],["pb:stone_axe",1,100],["pb:stone_axe",1,100],["pb:egg",3,0,0.9795249104499817],["pb:down",2,0],["pb:feather",1,0]],
+  "parts":[],"handQueue":[],"handOutput":{"items":[["pb:log",4],["pb:stone",2],["pb:limes",5,0.9962189197540283],["pb:lime_sapling",1],["pb:stone_axe",1],["pb:stone_pick",1]],"parts":[]}},
+ "stations":[
+  {"id":1,"station":"pb:workbench","cell":[37790,12,14024],"rot":2,"fuel":0,"lit":false,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":2,"station":"pb:campfire","cell":[37843,12,14004],"rot":3,"fuel":1000,"lit":true,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":3,"station":"pb:campfire","cell":[37893,13,14004],"rot":0,"fuel":857.5,"lit":true,"queue":[],"output":{"items":[],"parts":[]}},
+  {"id":4,"station":"pb:campfire","cell":[37943,12,14023],"rot":1,"fuel":625,"lit":true,"queue":[],"output":{"items":[],"parts":[]}}],"nextStation":5,
+ "vessels":[],"nextVessel":1,
+ "harvested":[["27303107103004",727.5000143051147],["27324581939486",757.5000143051147],["27285927233821",712.5000143051147],["27273042331934",697.5000143051147],["27242977560865",667.5000143051147],["27217207757090",637.5000143051147],["27200027887906",622.5000143051147],["27187142986019",607.5000143051147],["27182848018722",592.5000143051147],["27165668149536",577.5000143051147],["26972394621220",382.50001430511475],["27320286972191",742.5000143051147],["27148488280353",562.5000143051147],["27118423509277",532.5000143051147],["26998164424997",412.50001430511475],["27075473836319",487.50001430511475],["27255862462751",682.5000143051147],["27131308411167",547.5000143051147],["27015344294178",427.50001430511475],["27053998999839",472.50001430511475],["27028229196066",442.50001430511475],["26963804686625",367.50001430511475],["27049704032544",457.50001430511475],["27234387626275",652.5000143051147],["26985279523107",397.50001430511475],["27088358738204",502.50001430511475],["27096948672796",517.5000143051147]],
+ "plots":[],
+ "life":{"kills":[],"tame":[]}}
+== terrain.json
+{"format":"polybrick.terrain","version":1,"materials":["pb:air","pb:grass","pb:forest_grass","pb:dry_grass","pb:jungle_grass","pb:moss","pb:snow","pb:ice","pb:sand","pb:dirt","pb:stone","pb:gravel","pb:clay","pb:red_rock","pb:basalt","pb:mud","pb:tilled","pb:tilled_wet"],
+ "cells":[
+  37662,13,14022,0,37665,14,14026,9,37675,13,14028,0,37688,13,14033,0,37695,15,14036,10,37715,14,14039,0,37725,14,14039,9,37728,13,14039,0,
+  37742,12,14038,0,37755,12,14033,10,37755,11,14035,0,37768,10,14030,0,37782,11,14025,0,37785,12,14021,9,37795,11,14019,0,37808,11,14013,0,
+  37815,12,14008,10,37822,11,14008,0,37835,11,14003,0,37845,12,14000,9,37848,11,14000,0,37862,12,13999,0,37875,12,14000,10,37888,12,14002,0,
+  37902,12,14006,0,37905,13,14009,9,37915,12,14011,0,37928,12,14016,0,37935,13,14022,10,37942,11,14022,0,37955,11,14028,0,37965,13,14033,9,
+  37968,12,14033,0,37982,13,14037,0,37995,14,14039,10,38008,15,14039,0,38022,15,14037,0,38025,15,14036,9,38035,14,14034,0,38048,13,14030,0,
+  38062,13,14024,0,38075,13,14018,0,38085,15,14012,9,38088,14,14013,0,38102,15,14007,0,38115,15,14003,0,38128,14,14000,0,38142,13,13999,0,
+  38145,14,13999,9,38155,12,14000,0,38168,12,14002,0,38182,12,14006,0]}
+== build.pbb
+{
+ "format":"polybrick.blueprint","version":1,"game":"0.1.0",
+ "meta":{"name":"Reference 77","author":"","category":"","description":"Constructions in a survival world","created":"","tags":[]},
+ "parts_table":[],
+ "colors_table":[],
+ "materials_table":[],
+ "frames":[{"id":0,"parent":-1,"pos":[0,0,0],"rot":[0,0,0,1]}],
+ "parts":[
+ ],
+ "connections":[
+ ],
+ "sections":{}
+}
+info 1 Reference 77 77 2 4087c00007800000 
+loaded 1  2cb89bdb229b6939 fbe23581b43b7752 19 cbf29ce484222325
+after 4088b00007800000 b42f25cede5881f3 2649e36ab6c002f2 44646f5465197e67
+survival 5 v3 0 0 spawn 40aeeb8000000000 4018f5c28f5c28f6 c0c1d31333333333 time 407680000f000000 day 1 tod 3e99999a
+queue 10 twist_cordage 1 Queued Twist cordage x2
+t 19 4076d0000f000000 5e9cf1ae5f50d579 cbf29ce484222325 0 0 0
+dig 20 13200 54 -30418 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+harvest 30 9453223013424 9 1 40000000 Shrub (2.0 s) | 1 + 2 Plant fibre, 2 Stick
+t 39 407720000f000000 b3f65f4d995e18e9 cbf29ce484222325 0 1 0
+place 45 1 
+eat 55 1 Ate berries
+t 59 407770000f000000 32eb85bea37e5dc8 cbf29ce484222325 0 1 0
+queue 60 make_stone_axe 1 Queued Haft a stone axe
+dig 60 13213 58 -30412 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+drink 60 0 No water nearby
+t 79 4077c0000f000000 7476309f05acc6d8 cbf29ce484222325 0 1 0
+harvest 90 9470402882610 2 1 41400000 Jungle tree (12.0 s) | 1 + 6 Log, 3 Stick, 2 Leaves
+t 99 407810000f000000 37f102ddc0810383 cbf29ce484222325 0 1 0
+dig 100 13226 62 -30407 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+queue 110 make_stone_pick 1 Queued Haft a stone pick x3
+take 110 0 Nothing to take
+t 119 407860000f000000 f2b32499d1496128 cbf29ce484222325 0 2 0
+place 135 1 
+t 139 4078b0000f000000 17992f1521e2d3b3 cbf29ce484222325 0 2 0
+cancel 140 1 Cancelled
+dig 140 13240 66 -30404 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+harvest 150 9483287784500 2 1 41400000 Jungle tree (12.0 s) | 1 + 5 Log, 2 Stick, 3 Leaves
+eat 155 1 Ate raw meat. You feel queasy
+t 159 407900000f000000 6b795ff4901d7ecb cbf29ce484222325 0 2 0
+queue 160 knap_flint_knife 1 Queued Knap a flint knife x2
+till 170 1 Tilled a plot
+sow 170 1 Sowed carrots: 8 days to ripen. The earth is dry: water it
+t 179 407950000f000000 f8b6b011e9911450 cbf29ce484222325 0 2 0
+dig 180 13253 70 -30401 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+drink 180 0 No water nearby
+t 199 4079a0000f000000 c73257beea0800f7 cbf29ce484222325 0 3 0
+queue 210 build_workbench 1 Queued Build a workbench
+harvest 210 9496172686388 2 1 41400000 Jungle tree (12.0 s) | 1 + 5 Log, 1 Stick, 3 Leaves
+t 219 4079f0000f000000 50d8b4c06edb544a cbf29ce484222325 0 3 0
+dig 220 13266 75 -30401 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+place 225 1 
+t 239 407a40000f000000 1e50452d6f2a807b cbf29ce484222325 0 3 0
+eat 255 1 Ate berries (98%: you've had a lot of it lately)
+t 259 407a90000f000000 61e95382a176a788 cbf29ce484222325 0 3 0
+queue 260 build_campfire 1 Queued Build a campfire x3
+dig 260 13280 82 -30402 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+take 260 0 Nothing to take
+harvest 270 9509057588277 9 1 3fcccccd Shrub (1.6 s) | 1 + 3 Plant fibre, 2 Stick, 2 Wild greens
+t 279 407ae0000f000000 77ac4b4fe9802227 cbf29ce484222325 0 4 0
+t 299 407b30000f000000 b0ea2c453205e978 cbf29ce484222325 0 4 0
+dig 300 13293 91 -30405 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+drink 300 0 No water nearby
+queue 310 make_wooden_shovel 0 Needs a Workbench
+place 315 1 
+t 319 407b80000f000000 2eb0fa1400760d9 cbf29ce484222325 0 4 0
+harvest 330 9521942490164 28 1 41400000 Tin outcrop (12.0 s) | 1 + 2 Tin ore, 1 Stone
+t 339 407bd0000f000000 545bc8b6b7880d9e cbf29ce484222325 0 4 0
+dig 340 13306 103 -30410 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+eat 355 1 Ate raw meat (98%: you've had a lot of it lately). You feel queasy
+t 359 407c20000f000000 63373509d3a12c9b cbf29ce484222325 0 4 0
+queue 360 make_wooden_hoe 0 Needs a Workbench
+till 370 0 The ground isn't level
+sow 370 0 Sow on tilled earth
+t 379 407c70000f000000 5110803601eb4305 cbf29ce484222325 0 4 0
+dig 380 13320 119 -30415 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+harvest 390 9539122359346 24 1 3f4ccccd Fallen branches (0.8 s) | 1 + 3 Stick, 1 Mushroom
+t 399 407cc0000f000000 8d981494412934db cbf29ce484222325 0 5 0
+station 400 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 400 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+place 405 1 
+queue 410 make_stone_hammer 1 Queued Haft a stone hammer x3
+take 410 0 Nothing to take
+t 419 407d10000f000000 65600b33dbc380eb cbf29ce484222325 0 5 0
+dig 420 13333 137 -30421 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+drink 420 0 No water nearby
+t 439 407d60000f000000 cfcbd5589f0374ab cbf29ce484222325 0 5 0
+harvest 450 9556302228528 20 1 3f99999a Wild beans (1.2 s) | 1 + 3 Beans
+eat 455 1 Ate berries (95%: you've had a lot of it lately)
+t 459 407db0000f000000 f6853725c3d9de68 cbf29ce484222325 0 5 0
+queue 460 whittle_sticks 0 Needs a Workbench
+dig 460 13346 158 -30427 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+t 479 407e00000f000000 96e0c8257f4b0a1b cbf29ce484222325 0 6 0
+place 495 1 
+t 499 407e50000f000000 38ed1c237f18ae92 cbf29ce484222325 0 6 0
+dig 500 13360 180 -30432 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+queue 510 twist_cordage 1 Queued Twist cordage
+harvest 510 9573482097711 9 1 3fcccccd Shrub (1.6 s) | 1 + 3 Plant fibre, 1 Stick, 2 Wild greens
+t 519 407ea0000f000000 7672434b403317bd cbf29ce484222325 0 6 0
+t 539 407ef0000f000000 2cbcf4e5e0deabd3 cbf29ce484222325 0 6 0
+dig 540 13373 202 -30437 0 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+drink 540 0 No water nearby
+station 550 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 550 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+eat 555 1 Ate raw meat (95%: you've had a lot of it lately). You feel queasy
+t 559 407f40000f000000 12a46bf4bba194c1 cbf29ce484222325 0 7 0
+queue 560 make_stone_axe 1 Queued Haft a stone axe x3
+take 560 0 Nothing to take
+harvest 570 9577777065006 2 1 41400000 Jungle tree (12.0 s) | 1 + 5 Log, 2 Stick, 2 Leaves. Survival 1!
+till 570 0 The ground isn't level
+sow 570 0 Sow on tilled earth
+t 579 407f90000f000000 30e1af6979cf4186 cbf29ce484222325 0 7 0
+dig 580 13386 223 -30440 1 1 3f800000 1 Jungle floor (1.0 s) | 1 + 1 Dirt
+place 585 1 
+t 599 407fe0000f000000 4a04240ce4cdc296 cbf29ce484222325 0 8 0
+queue 610 make_stone_pick 1 Queued Haft a stone pick x2
+t 619 4080180007800000 ae454faba87583d6 cbf29ce484222325 0 8 0
+dig 620 13400 243 -30441 0 1 4099999a 4 Stone: 4 studs (4.8 s) | 1 + 4 Stone
+harvest 630 9590661966894 0 1 41200000 Broadleaf tree (10.0 s) | 1 + 5 Log, 3 Stick, 4 Leaves
+t 639 4080400007800000 24dfd620ee251e87 cbf29ce484222325 0 8 0
+eat 655 1 Ate berries (93%: you've had a lot of it lately)
+t 659 4080680007800000 d86b71b42ae1352 cbf29ce484222325 0 8 0
+queue 660 knap_flint_knife 1 Queued Knap a flint knife
+dig 660 13413 260 -30440 1 0 0 0 Boulder is in the way | 0 Boulder is in the way
+drink 660 0 No water nearby
+place 675 0 Boulder is in the way
+t 679 4080900007800000 e5541595fc90ac99 cbf29ce484222325 0 8 0
+harvest 690 9607841836078 0 1 41200000 Broadleaf tree (10.0 s) | 1 + 6 Log, 2 Stick, 3 Leaves
+t 699 4080b80007800000 e74b2801a2952e84 cbf29ce484222325 0 8 0
+dig 700 13426 278 -30438 0 1 40abbae2 5 Stone: 5 studs (5.4 s) | 1 + 5 Stone
+station 700 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 700 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+queue 710 build_workbench 0 Needs 9 Cordage
+take 710 1 Your pack is full; some is left
+t 719 4080e00007800000 dbfd19267ddbb4b2 cbf29ce484222325 0 9 0
+t 739 4081080007800000 5431a22579febfac cbf29ce484222325 0 9 0
+dig 740 13440 297 -30434 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+harvest 750 9625021705264 10 1 3f4ccccd Tall grass (0.8 s) | 1 + 2 Plant fibre
+eat 755 1 Ate raw meat (93%: you've had a lot of it lately). You feel queasy
+t 759 4081300007800000 3ff451f4297e599f cbf29ce484222325 0 10 0
+queue 760 build_campfire 1 Queued Build a campfire x2
+place 765 1 
+till 770 0 The ground isn't level
+sow 770 0 Sow on tilled earth
+t 779 4081580007800000 21b6a0c349ed5b9d cbf29ce484222325 0 11 0
+dig 780 13453 314 -30429 0 1 4099999a 4 Stone: 4 studs (4.8 s) | 1 + 4 Stone
+drink 780 0 No water nearby
+t 799 4081800007800000 ed4cc6363bacbc0d cbf29ce484222325 0 11 0
+queue 810 make_wooden_shovel 0 Needs a Workbench
+harvest 810 9637906607152 1 1 41200000 Conifer (10.0 s) | 1 + 6 Log, 1 Stick, 1 Resin
+t 819 4081a80007800000 ec950724d61fea3 cbf29ce484222325 0 11 0
+dig 820 13466 330 -30424 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+t 839 4081d00007800000 4dd98e9ff90988e0 cbf29ce484222325 0 11 0
+station 850 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 850 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+place 855 1 
+eat 855 1 Ate berries (90%: you've had a lot of it lately)
+t 859 4081f80007800000 53d87b59fbe3aa2d cbf29ce484222325 0 12 0
+queue 860 make_wooden_hoe 0 Needs a Workbench
+dig 860 13480 347 -30418 0 1 4099999a 4 Stone: 4 studs (4.8 s) | 1 + 4 Stone
+take 860 1 Your pack is full; some is left
+harvest 870 9646496541746 9 1 3fcccccd Shrub (1.6 s) | 1 + 2 Plant fibre, 2 Stick, 2 Wild greens
+t 879 4082200007800000 1f92c9515ec5ce8e cbf29ce484222325 0 12 0
+t 899 4082480007800000 919d3bd4aec311a1 cbf29ce484222325 0 12 0
+dig 900 13493 363 -30412 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+drink 900 0 No water nearby
+queue 910 make_stone_hammer 0 Needs 2 Cordage
+t 919 4082700007800000 a7eef65faf6ca9b cbf29ce484222325 0 12 0
+harvest 930 9663676410932 26 1 41000000 Boulder (8.0 s) | 1 + 9 Stone
+t 939 4082980007800000 f851755afba76c77 cbf29ce484222325 0 12 0
+dig 940 13506 380 -30407 0 1 40850582 3 Stone: 3 studs (4.2 s) | 1 + 3 Stone
+place 945 1 
+eat 955 1 Ate raw meat (90%: you've had a lot of it lately). You feel queasy
+t 959 4082c00007800000 63041701fdb9a4a7 cbf29ce484222325 0 13 0
+queue 960 whittle_sticks 0 Needs a Workbench
+till 970 0 The ground isn't level
+sow 970 0 Sow on tilled earth
+t 979 4082e80007800000 42bc67b04dea008b cbf29ce484222325 0 13 0
+dig 980 13520 399 -30403 1 1 4019999a 1 Stone (2.4 s) | 1 + 1 Stone
+harvest 990 9685151247413 29 0 0 Needs a better pick | 0 Needs a better pick
+t 999 4083100007800000 c543d6c7fbac9af7 cbf29ce484222325 0 13 0
+station 1000 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 1000 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+queue 1010 twist_cordage 1 Queued Twist cordage x3
+take 1010 1 Your pack is full; some is left
+t 1019 4083380007800000 3e346e99e1eae099 cbf29ce484222325 0 13 0
+dig 1020 13533 418 -30401 0 1 4099999a 4 Stone: 4 studs (4.8 s) | 1 + 4 Stone. Mining 1!
+drink 1020 0 No water nearby
+place 1035 1 
+t 1039 4083600007800000 189f4894abb2784d cbf29ce484222325 0 14 0
+harvest 1050 9693741182005 17 1 3f99999a Wild potato (1.2 s) | 1 + 1 Potato
+eat 1055 1 Ate berries (88%: you've had a lot of it lately)
+t 1059 4083880007800000 ee9b728b2f0a0b80 cbf29ce484222325 0 14 0
+queue 1060 make_stone_axe 0 Needs 4 Cordage
+dig 1060 13546 437 -30401 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+t 1079 4083b00007800000 314f644d9799c28a cbf29ce484222325 0 15 0
+t 1099 4083d80007800000 bfb0db07c8d4bc0 cbf29ce484222325 0 15 0
+dig 1100 13560 457 -30403 0 1 40952050 4 Stone: 4 studs (4.7 s) | 1 + 4 Stone
+queue 1110 make_stone_pick 0 Needs 2 Cordage
+harvest 1110 9706626083893 27 1 41200000 Copper outcrop (10.0 s) | 1 + 2 Copper ore, 2 Stone
+t 1119 4084000007800000 d864cd07c73f101a cbf29ce484222325 0 15 0
+place 1125 1 
+t 1139 4084280007800000 efec8e837ef5d0da cbf29ce484222325 0 15 0
+dig 1140 13573 474 -30406 1 1 40152050 1 Stone (2.3 s) | 1 + 1 Stone
+drink 1140 0 No water nearby
+station 1150 pb:workbench 0 The ground is in the way | 0 The ground is in the way
+station 1150 pb:campfire 0 The ground is in the way | 0 The ground is in the way
+eat 1155 1 Ate raw meat (88%: you've had a lot of it lately). You feel queasy
+t 1159 4084500007800000 6024dbc928530a7b cbf29ce484222325 0 16 0
+queue 1160 knap_flint_knife 0 Needs 3 Flint
+take 1160 1 Your pack is full; some is left
+harvest 1170 9723805953077 1 1 41200000 Conifer (10.0 s) | 1 + 3 Log, 1 Stick
+till 1170 0 Stone can't be tilled
+sow 1170 0 Sow on tilled earth
+t 1179 4084780007800000 13524ed113447ca0 cbf29ce484222325 0 16 0
+dig 1180 13586 489 -30410 0 1 40a6ba69 5 Stone: 5 studs (5.2 s) | 1 + 5 Stone
+t 1199 4084a00007800000 3561251b1dfd42cf cbf29ce484222325 0 16 0
+saved 1 
+== world.json
+{"format":"polybrick.world","version":1,"name":"Reference 5","created":"","game":"",
+ "generator":{"seed":"5","sizeKm":4,"resourceAbundance":1,"vegetation":1,"mountains":1,"hills":1,"landAmount":0.5,"generatorVersion":3},"difficulty":"relaxed","dayMinutes":20,"seasonDays":12,"spoilage":"normal","time":660.0000143051147,"rolls":"19",
+ "player":{"pos":[4077.65,59.519999999999996,-9123.636358155814],"spawn":[3957.75,6.24,-9126.15],"yaw":29.975000381469727,"pitch":0,"hotbar":0,"needs":{"health":97.68743133544922,"hunger":99.87499237060547,"thirst":99.25851440429688,"stamina":100,"warmth":100,"diet":{"protein":99.92640686035156,"starch":73.20027923583984,"produce":99.75283813476562,"fat":84.4774169921875}},"fatigue":{"pb:berries":1.2320457696914673,"pb:raw_meat":1.2816487550735474},"spent":[],"worn":[null,null,null],"dead":false,"skills":{"mining":27,"farming":4,"husbandry":0,"crafting":37.5,"survival":38},
+  "slots":[["pb:fiber",50,0],["pb:fiber",4,0],["pb:stone_pick",1,88.89790344238281],["pb:stone",39,0],["pb:stick",11,0],["pb:flint",1,0],["pb:log",20,0],["pb:berries",6,0,0.9219704866409302],["pb:log",13,0],["pb:dirt",18,0],["pb:clay",6,0],["pb:stone_axe",1,95.5],["pb:stone_pick",1,98.5],["pb:wooden_hoe",1,99.5],["pb:carrot_seeds",7,0],["pb:stone_axe",1,100],["pb:log",20,0],["pb:leaves",17,0],["pb:stone_pick",1,100],["pb:flint_knife",1,120],["pb:flint_knife",1,120],["pb:workbench",1,0],["pb:wild_greens",6,0,0.9261094927787781],["pb:campfire",1,0],["pb:campfire",1,0],["pb:campfire",1,0],["pb:tin_ore",2,0],["pb:mushroom",1,0,0.952791154384613],["pb:stone_hammer",1,150],["pb:stone_hammer",1,150],["pb:beans",3,0,0.9985851049423218],["pb:stone_hammer",1,150],["pb:stone_axe",1,100],["pb:stone_axe",1,100],["pb:stone_axe",1,100],["pb:stone_pick",1,100]],
+  "parts":[],"handQueue":[],"handOutput":{"items":[["pb:cordage",3],["pb:resin",1],["pb:copper_ore",2],["pb:potato",1,0.9993086457252502],["pb:flint_knife",1],["pb:campfire",2]],"parts":[]}},
+ "stations":[],"nextStation":1,
+ "vessels":[],"nextVessel":1,
+ "harvested":[["9663676410932",592.5000143051147],["9646496541746",577.5000143051147],["9706626083893",637.5000143051147],["9637906607152",562.5000143051147],["9539122359346",457.50001430511475],["9590661966894",517.5000143051147],["9470402882610",382.50001430511475],["9723805953077",652.5000143051147],["9577777065006",502.50001430511475],["9453223013424",367.50001430511475],["9483287784500",397.50001430511475],["9496172686388",412.50001430511475],["9509057588277",427.50001430511475],["9521942490164",442.50001430511475],["9556302228528",472.50001430511475],["9573482097711",487.50001430511475],["9607841836078",532.5000143051147],["9693741182005",622.5000143051147],["9625021705264",547.5000143051147]],
+ "plots":[
+  {"cell":[13246,68,-30402],"crop":"carrots","growth":0,"water":0,"dryDays":0,"fertility":75,"ripeDays":0,"dead":false,"nearWater":false,"day":0}]}
+== terrain.json
+{"format":"polybrick.terrain","version":1,"materials":["pb:air","pb:grass","pb:forest_grass","pb:dry_grass","pb:jungle_grass","pb:moss","pb:snow","pb:ice","pb:sand","pb:dirt","pb:stone","pb:gravel","pb:clay","pb:red_rock","pb:basalt","pb:mud","pb:tilled","pb:tilled_wet"],
+ "cells":[
+  13200,54,-30418,0,13203,55,-30414,9,13213,58,-30412,0,13226,62,-30407,0,13233,65,-30404,10,13240,66,-30404,0,13246,68,-30402,16,13246,68,-30401,16,
+  13247,68,-30402,16,13247,68,-30401,16,13253,70,-30401,0,13263,75,-30401,9,13266,75,-30401,0,13280,82,-30402,0,13293,93,-30407,10,13293,91,-30405,0,
+  13306,103,-30410,0,13320,119,-30415,0,13323,125,-30419,9,13333,137,-30421,0,13346,158,-30427,0,13353,172,-30432,10,13360,180,-30432,0,13373,202,-30437,0,
+  13383,220,-30440,9,13386,223,-30440,0,13399,243,-30443,0,13400,243,-30441,0,13401,243,-30440,0,13401,243,-30439,0,13425,278,-30440,0,13425,278,-30439,0,
+  13426,278,-30438,0,13426,278,-30437,0,13427,278,-30436,0,13440,297,-30434,0,13443,301,-30431,9,13452,314,-30431,0,13453,314,-30430,0,13453,314,-30429,0,
+  13454,314,-30427,0,13466,330,-30424,0,13473,337,-30418,10,13480,347,-30419,0,13480,347,-30418,0,13481,347,-30417,0,13481,347,-30416,0,13493,363,-30412,0,
+  13503,376,-30407,9,13506,380,-30408,0,13506,380,-30407,0,13507,380,-30405,0,13520,399,-30403,0,13532,418,-30403,0,13533,418,-30402,0,13534,418,-30399,0,
+  13546,437,-30401,0,13560,457,-30405,0,13560,457,-30404,0,13560,457,-30403,0,13560,457,-30402,0,13563,462,-30404,9,13573,474,-30406,0,13586,489,-30412,0,
+  13586,489,-30411,0,13586,489,-30410,0,13586,489,-30409,0,13586,489,-30408,0]}
+== build.pbb
+{
+ "format":"polybrick.blueprint","version":1,"game":"0.1.0",
+ "meta":{"name":"Reference 5","author":"","category":"","description":"Constructions in a survival world","created":"","tags":[]},
+ "parts_table":[],
+ "colors_table":[],
+ "materials_table":[],
+ "frames":[{"id":0,"parent":-1,"pos":[0,0,0],"rot":[0,0,0,1]}],
+ "parts":[
+ ],
+ "connections":[
+ ],
+ "sections":{}
+}
+info 1 Reference 5 5 0 4084a00007800000 
+loaded 1  3561251b1dfd42cf cbf29ce484222325 16 0
+after 4085900007800000 672337162d43a2d4 cbf29ce484222325 0
