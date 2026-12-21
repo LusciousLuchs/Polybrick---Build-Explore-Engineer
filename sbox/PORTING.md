@@ -1,0 +1,131 @@
+# PolyBrick on s&box: porting rules
+
+The C++ game (`src/`) is translated to C# here, the way PolyGun's was (Project-Gunsmith-3D's `sbox/`). **`Code/Core`**
+is the game itself in plain C#: the part library and construction model, world generation, wildlife, the survival
+rules, vessels, the editor's placing logic. It never uses `Sandbox` types, so it also builds outside s&box: `Tests/`
+compiles it with the .NET 8 SDK and runs the C++ test suites translated to C#, plus comparisons with the C++ game's own
+output (`cd sbox/Tests && dotnet run -c Release`). **`Code/Game`** is the s&box side: components, input, UI and the
+meshes s&box draws, with `using Sandbox;` at the top of each file. s&box draws, lights, plays sound and networks.
+
+What's ported: everything under `src/core`, `src/world`, `src/life`, `src/survival` and `src/editor`, and the player's
+walking (`src/game/Walker`). The client (`src/game/SurvivalGame`, the main menu) is rebuilt on s&box components and
+panels, reading the same core. Not ported: Foundry and the renderers in `src/render` (s&box draws: their mesh-building
+and animation maths is ported where the s&box side needs it), `src/net` (s&box networks), the updater, paths,
+installers and the settings window (s&box has its own).
+
+The translation is close to line for line, so a change in one game can be carried to the other, and the C# can be
+checked against the C++ (the same worlds, the same animals, the same saves).
+
+## Names and layout
+
+- One C# file per C++ file (or a few for a big one), under `Code/Core/<module>`, named after it: `src/life/Ecosystem.cpp`
+  becomes `Code/Core/Life/Ecosystem.cs`, plus `Ecosystem.Think.cs` and so on when it's long. A header and its source
+  go in the same C# file unless the header is big enough to stand alone (`Ecosystem.Types.cs`).
+- Everything is in `namespace PolyBrick;` (file-scoped).
+- **Names stay exactly as in C++**: types, fields (with their trailing `_`), functions, parameters, enum values,
+  constants (`kFeedReach`). Don't rename to C# style. C# keywords get an `@` (`@out`, `@in`, `@ref`, `@base`, `@fixed`,
+  `@params`, `@object`, `@event`, `@lock`, `@checked`, `@operator`, `@string`, `@default`, `@const`, `@is`, `@as`).
+- `pb`'s own types are top-level types in `PolyBrick`. `pb`'s **free functions and constants** go in
+  `public static partial class G` (imported everywhere by `global using static PolyBrick.G;`).
+- A **C++ namespace** under `pb` becomes `public static partial class <namespace>` with the same lowercase name
+  (`world`, `life`, `survival`, `json`, `noise`). Its types are nested inside it (`world.Terrain`, `life.Creature`,
+  `survival.SurvivalWorld`) and so are its free functions (`world.chunkKey(...)`, `life.modeName(...)`). Code inside the
+  namespace sees them unqualified, as in C++; code outside writes `life.Creature`, as `life::Creature`.
+- **File-local C++** (`static` functions and variables, anonymous namespaces, function-level `static` locals) goes in a
+  `file static class L { ... }` at the bottom of the same C# file and is called as `L.name(...)`. Function-level static
+  locals (caches) become static fields of `L`.
+- Keep the C++ comments: they are the documentation.
+
+## Types
+
+- A C++ struct of plain values (numbers, enums, strings, other such structs) becomes a **C# `struct`** with public
+  fields. Give it `public X() { }` when it has field initializers, so `new X()` sets the defaults. `default(X)`,
+  `new X[n]` and `resize(list, n)` do **not** run initializers: use `new X()`, `arrayOf(n, () => new X())` or
+  `resize(list, n, () => new X())`. C++ aggregate initialization `{a, b, c}` becomes a constructor call
+  (`new IVec3(a, b, c)`) or an object initializer (`new Yield { item = "pb:milk", count = 4 }`).
+- Elements of a `List<struct>` can't be changed in place (`list[i].w = 1` won't compile): copy, change and put it back
+  (`var c = list[i]; c.w = 1; list[i] = c;`), or keep it in an array (`ref var c = ref arr[i];`).
+- A C++ struct **with containers** (vectors, maps, arrays), or one the C++ holds in a vector and changes in place
+  through references and pointers (`Creature`, `Vessel`, plots), becomes a **class**. When the C++ copies one anywhere,
+  make it a `public record class X : ICloneable<X>` with an explicit `X ICloneable<X>.Clone()`: `var c = this with { };`
+  then a deep copy of each container and each class member (`c.drops = copyList(drops);`). `x.Clone()` reads as it
+  does on any class (`G.Clone` is an extension; null stays null). Every new container field goes into `Clone()`.
+- **Copies.** C++ copies these by value; C# shares them. Wherever the C++ copies a class-type value (a local declared
+  without `&` from an existing value, a by-value parameter that is changed, a member assigned from another object, a
+  vector of them copied), call `.Clone()` (or `cloneList(list)` for `std::vector<Class>`, `copyList(list)` for
+  `std::vector<struct or primitive>`). `const X&`, `X&` and `X*` are plain references: no clone.
+- Records compare by value with `==`. To ask "the same object", as C++ does with pointers, use `ReferenceEquals(a, b)`.
+- `std::vector<T>` -> `List<T>`. `std::array<T, N>` and `T x[N]` -> `T[]`. `std::map<K, V>` -> `SortedDictionary<K, V>`
+  (strings with `newMap<V>()`: ordinal order, as C++). `std::set<std::string>` -> `newSet()`. `std::unordered_map` ->
+  `Dictionary`, `std::unordered_set` -> `HashSet`, **but** their iteration order differs from libstdc++'s: where the
+  C++ iterates one and the order shows (what's saved, which one is picked first, the order of random draws), sort or use
+  a `SortedDictionary` and note it. `std::deque` -> `List` (front removal with `RemoveAt(0)`) unless it's hot.
+  `std::pair` -> a value tuple `(A a, B b)`. `std::span<T>` -> `T[]`/`List<T>` with an offset and count, or `Span<T>`.
+  `std::optional<T>` -> `T?` (structs) or null (classes). `std::function` -> `Func<>`/`Action<>`.
+- Enums: `enum class X : std::uint8_t` -> `public enum X : byte`. Arithmetic on them needs casts as in C++.
+- Pointers: a `T*` that may be null -> a class reference that may be null, or an index. `T&` out-parameters -> `ref`
+  (or `out` when only written). `std::unique_ptr`/`std::shared_ptr` -> a plain reference.
+- Integers: `std::int64_t` -> `long`, `std::uint64_t` -> `ulong`, `std::uint32_t` -> `uint`, `std::int32_t` -> `int`,
+  `std::uint16_t` -> `ushort`, `std::uint8_t` -> `byte`, `std::int8_t` -> `sbyte`, `std::size_t` -> `int` for counts and
+  indexes (`ulong` where it is hashed). Integer overflow wraps as in C++ (C# is unchecked by default). C++ promotes
+  small integer types to `int` in arithmetic, as C# does; assigning back needs a cast in C#.
+- `float` stays `float` and `double` stays `double`: the game's numbers depend on which. A C++ `float x = 0.5;` is
+  `float x = 0.5f;`. Mixed `float * double` is `double` in both languages.
+- `std::string` -> `string` (immutable: `s += x` is fine). `s.empty()` -> `empty(s)`, `s.size()` -> `s.Length`,
+  `std::string::npos` -> `-1` with `find(s, x)`, `substr(s, pos, len)`. `std::string_view` -> `string`.
+
+## Behaviour that has to match
+
+- **Maths through `G`**, never `Math.*`/`MathF.*` directly: `sqrt`, `sin`, `cos`, `tan`, `asin`, `acos`, `atan2`, `exp`,
+  `log`, `pow`, `floor`, `ceil`, `fabs`, `abs`, `fmod`, `hypot`, `cbrt`, `erfc`, `lround`, `llround`, `round`. Each has
+  a `float` and a `double` overload, so a call picks the same precision the C++ overload did (`std::sin(float)` is
+  `sinf`); integer arguments go to the `double` one, as in C++. `clamp`, `max`, `min` behave as C++'s (`std::max` picks
+  by `<`, `std::round` rounds halves away from zero, `std::clamp` doesn't throw). `hypot` is glibc's, bit for bit.
+- **Sorting**: `std::sort` -> `G.sort(list, less)` and `std::stable_sort` -> `G.stableSort(list, less)`, with the C++
+  comparator as a `Func<T, T, bool>` "less". `G.sort` is libstdc++'s introsort, step for step, so elements that compare
+  equal end up in the same order as in the C++ game (List.Sort's order differs).
+- `printf`/`snprintf` -> `sprintf("%.1f m", v)`: keep the C format strings as they are. It always writes a dot for
+  decimals. `std::to_string` -> `toStr`. Don't use `$"..."` or `ToString()` for numbers the player reads or files store.
+- JSON: `json.Value`, `json.Document`, `json.Writer` and `json.toText` (`Json.cs`) behave as the C++ ones over yyjson:
+  the same number types (a whole number reads with `asInt`, a real doesn't), member order, error text, and the writer's
+  bytes (`std::to_chars` shortest numbers: `1e+20`, `1.5e-07`).
+- Files: never `System.IO` (s&box forbids it). Use `G.files` (`read`, `write`, `exists`, `list`...), which the host
+  sets: s&box's mounted and data file systems in the game, the disk in `Tests/`. `std::filesystem` path work -> string
+  work with '/'.
+- No threads, locks, `unsafe`, pointers, reflection or `MemberwiseClone` in `Code/Core` (s&box's rules). Work the C++ did
+  on a thread runs in line here; the s&box side may move it off the main thread.
+- Exceptions: `try { } catch (...) { }` -> `catch (Exception)`.
+
+## Checking
+
+`sbox/Tests` builds `Code/Core` with the .NET 8 SDK and runs the C++ test suites translated to C# (`tests/*.cpp` ->
+`Tests/<Suite>.cs`, the same checks in the same order, `CHECK(cond)` printing the failing expression and line). Every
+translated file must build with no errors. `dotnet run -c Release [suite]` runs one suite (`core`, `parts`, `scene`,
+`command`, `placer`, `world`, `life`, `survival`, `vessel`) or all.
+
+`dotnet run -c Release ref <mode>` prints what `tools/pbref <mode>` (the same script in C++, `tools/pbref.cpp`, linked
+against the native build's libraries) prints: `core` is random edit runs with their state hashes and blueprints, and
+every part in every orientation checked against a brick; later modes add worlds (heights, biomes, rivers, features at
+sample points for several seeds), wildlife runs, survival play-throughs and vessel runs. `tools/build_pbref.sh` builds
+pbref and writes its output to `Tests/ref/<mode>.txt`; `tools/compare_ref.sh` runs the C# modes and diffs them with
+those files: they must match byte for byte. CI does both on every push, from the C++ of that same commit.
+
+A reference script calls random numbers one at a time into named variables: C++ leaves the order of function
+arguments unspecified, so `f(pick(3), pick(4))` can differ between the two compilers' builds.
+
+## Checking against s&box's code rules
+
+s&box refuses game code that uses parts of .NET outside its allow list. `tools/sboxcheck` reads that list from the
+engine's own rule files (`engine/Sandbox.Compiling/Compiler/Access/Rules` in Facepunch's sbox-public) and checks every
+framework type, method and field the compiled code uses:
+
+    cd tools/sboxcheck/core && dotnet build -c Release && cd ..
+    dotnet run -c Release -- <sbox-public>/engine/Sandbox.Compiling/Compiler/Access/Rules core/bin/Release/net8.0/PolyBrickCore.dll
+
+It should print "Nothing s&box would refuse."
+
+## The s&box side (Code/Game)
+
+s&box itself doesn't run here, so `tools/sboxshim/Shim.cs` stands in for the parts of its interface Code/Game uses,
+each member copied from the engine source (names, namespaces, parameters, defaults). Add a member only after finding
+it there. `dotnet build tools/sboxshim/GameCheck.csproj` type-checks Code/Core and Code/Game together against it.

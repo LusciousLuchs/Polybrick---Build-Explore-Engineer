@@ -1,4 +1,4 @@
-# Builds and tests every push: the tests natively on Linux, the game for Windows with MinGW.
+# Builds and tests every push: the tests natively on Linux, the s&box port's checks, the game for Windows with MinGW.
 name: CI
 on:
   push:
@@ -23,6 +23,15 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
           cmake --build build -j"$(nproc)"
           ctest --test-dir build --output-on-failure
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: s&box port
+        # The C# translation (sbox/): its own copies of the C++ tests, then its output against the C++'s, case by case.
+        run: |
+          (cd sbox/Tests && dotnet run -c Release)
+          sbox/tools/build_pbref.sh
+          sbox/tools/compare_ref.sh
       - name: Windows build
         run: |
           cmake -S . -B build-win -DCMAKE_BUILD_TYPE=Release -DPOLYBRICK_BUILD_TESTS=OFF \
