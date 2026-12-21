@@ -146,6 +146,15 @@ public static partial class survival {
 		public float tipsy = 0;           // drink in you, 0..100: fades over kTipsyFadeSeconds
 		public float retch = 0;           // seconds until you next lose some of what you've eaten
 		public float[] skills = new float[kSkills];  // experience in each skill (by Skill)
+		// C++ `player_ = Player{}`: the same object takes the other's values, so a reference to the world's player stays
+		// good (the client and the tests hold one across startNew and load).
+		public void assign(Player o) {
+			Player c = o.Clone();
+			pos = c.pos; yaw = c.yaw; pitch = c.pitch; spawn = c.spawn; needs = c.needs; inv = c.inv; hotbar = c.hotbar;
+			handQueue = c.handQueue; handOutput = c.handOutput; dead = c.dead; poison = c.poison; swing = c.swing; draw = c.draw;
+			killedBy = c.killedBy; fatigue = c.fatigue; worn = c.worn; blocking = c.blocking; facing = c.facing; sick = c.sick;
+			tipsy = c.tipsy; retch = c.retch; skills = c.skills;
+		}
 		Player ICloneable<Player>.Clone() {
 			var c = this with { };
 			c.inv = inv.Clone();

@@ -242,7 +242,7 @@ public static partial class survival {
 			rolls_ = G.strtoull(r.str("rolls", "0"));
 
 			json.Value p = r.get("player");
-			player_ = new Player();
+			player_.assign(new Player());
 			player_.inv.setRules(rules_);
 			player_.pos = SaveL.readVec(p.get("pos"));
 			player_.spawn = SaveL.readVec(p.get("spawn"), player_.pos);

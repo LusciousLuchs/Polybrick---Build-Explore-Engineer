@@ -7,12 +7,14 @@
 //   ./pbref life            species, and animals living, fighting and being tamed on a test landscape, as exact bits
 //   ./pbref survival        scripted survival play (harvest, dig, craft, stations, needs, animals), saved and loaded
 //   ./pbref vessel          a boat built, launched, rowed, sailed and anchored in a survival world, saved and loaded
+//   ./pbref walker          the first-person body walking, sprinting, sneaking, climbing, jumping, flying and swimming
 #include <algorithm>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <filesystem>
+#include <limits>
 #include <random>
 #include <string>
 #include <vector>
@@ -20,6 +22,7 @@
 #include "core/blueprint/Blueprint.hpp"
 #include "core/command/Commands.hpp"
 #include "core/util/Json.hpp"
+#include "game/Walker.hpp"
 #include "life/Ecosystem.hpp"
 #include "survival/SurvivalWorld.hpp"
 #include "world/Climate.hpp"
@@ -1216,6 +1219,68 @@ static int vesselMode() {
   return 0;
 }
 
+// ---- the walking body ----
+
+// A floor at y = 0, a wall from x = 3, a low step from z = 3, a ramp of steps from x = -10, and water below y = 0 over a
+// bed 6 m down where x < -20.
+static bool walkSolid(DVec3 lo, DVec3 hi, double* top) {
+  bool hit = false;
+  double t = -1e9;
+  auto box = [&](DVec3 a, DVec3 b) {
+    if (lo.x < b.x && a.x < hi.x && lo.y < b.y && a.y < hi.y && lo.z < b.z && a.z < hi.z) {
+      hit = true;
+      t = std::max(t, b.y);
+    }
+  };
+  box({-20, -1, -50}, {50, 0, 50});
+  box({-80, -7, -50}, {-20, -6, 50});
+  box({3, 0, -50}, {4, 5, 50});
+  box({-50, 0, 3}, {2, 0.32, 40});
+  for (int i = 0; i < 6; ++i) box({-10.0 - i, 0, -10}, {-9.0 - i, 0.3 * (i + 1), -4});
+  if (hit && top) *top = t;
+  return hit;
+}
+
+static void printWalker(const char* what, int i, const Walker& w) {
+  std::printf("%s %d %llx %llx %llx | %llx %llx %llx | %d%d%d%d%d %x %x %x %x\n", what, i, dbits(w.pos.x), dbits(w.pos.y),
+              dbits(w.pos.z), dbits(w.vel.x), dbits(w.vel.y), dbits(w.vel.z), int(w.grounded), int(w.swimming), int(w.sprinting),
+              int(w.sneaking), int(w.flying), fbits(w.bob), fbits(w.crouch), fbits(w.yaw), fbits(w.pitch));
+}
+
+static int walkerMode() {
+  auto water = [](DVec3 p) { return p.y < 0 && p.x < -20; };
+  for (int run = 0; run < 4; ++run) {
+    Walker w;
+    w.pos = {run * 1.5 - 4, 0.5 + run, -3.0 + run};
+    if (run == 3) w.pos = {-30, -2, 0};
+    for (int i = 0; i < 900; ++i) {
+      WalkInput in;
+      const int ph = (i / 60 + run) % 8;
+      in.forward = ph == 0 || ph == 1 || ph == 4 ? 1 : ph == 5 ? -0.5 : 0;
+      in.side = ph == 2 ? 1 : ph == 3 ? -1 : ph == 6 ? 0.3 : 0;
+      in.jump = (i % 97) < 3 || ph == 7;
+      in.sprint = ph == 1 || ph == 4;
+      in.sneak = ph == 5 || (run == 3 && ph == 6);
+      if (i % 50 == 0) w.look(float(i % 7) * 3 - 9, float(i % 5) * 2 - 4, 1.2f, run % 2 == 1);
+      if (run == 2 && i == 300) w.setFlying(true);
+      if (run == 2 && i == 600) w.setFlying(false);
+      if (run == 3) {
+        w.waterSurface = w.pos.x < -20 ? 0.2 * std::sin(i * 0.05) : std::numeric_limits<double>::quiet_NaN();
+        w.drift = {0.3, 0, -0.2};
+      }
+      w.canSprint = i % 300 < 250;
+      w.speedScale = i % 400 < 200 ? 1.0 : 0.8;
+      const bool jumped = w.step(in, run == 1 ? 1 / 30.0f : 1 / 60.0f, walkSolid, water);
+      if (jumped) std::printf("jumped %d %d\n", run, i);
+      if (i % 10 == 9) printWalker("w", i, w);
+    }
+    const DVec3 e = w.eye(), f = w.forward(), ff = w.flatForward(), e0 = w.eye(false);
+    std::printf("eye %llx %llx %llx %llx | %llx %llx %llx | %llx %llx\n", dbits(e.x), dbits(e.y), dbits(e.z), dbits(e0.y), dbits(f.x),
+                dbits(f.y), dbits(f.z), dbits(ff.x), dbits(ff.z));
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string errors;
   if (!g_lib.loadPack("data", errors)) {
@@ -1228,6 +1293,7 @@ int main(int argc, char** argv) {
   if (mode == "life") return lifeMode();
   if (mode == "survival") return survivalMode();
   if (mode == "vessel") return vesselMode();
-  std::fprintf(stderr, "usage: pbref core|world|life|survival|vessel\n");
+  if (mode == "walker") return walkerMode();
+  std::fprintf(stderr, "usage: pbref core|world|life|survival|vessel|walker\n");
   return 2;
 }

@@ -54,6 +54,8 @@ checked against the C++ (the same worlds, the same animals, the same saves).
   without `&` from an existing value, a by-value parameter that is changed, a member assigned from another object, a
   vector of them copied), call `.Clone()` (or `cloneList(list)` for `std::vector<Class>`, `copyList(list)` for
   `std::vector<struct or primitive>`). `const X&`, `X&` and `X*` are plain references: no clone.
+- A member object the C++ assigns whole (`player_ = Player{}`) while others hold a reference to it keeps its identity
+  in C#: give the class an `assign(X o)` that copies `o`'s values in (deep), and call `player_.assign(new Player())`.
 - Records compare by value with `==`. To ask "the same object", as C++ does with pointers, use `ReferenceEquals(a, b)`.
 - `std::vector<T>` -> `List<T>`. `std::array<T, N>` and `T x[N]` -> `T[]`. `std::map<K, V>` -> `SortedDictionary<K, V>`
   (strings with `newMap<V>()`: ordinal order, as C++). `std::set<std::string>` -> `newSet()`. `std::unordered_map` ->

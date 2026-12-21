@@ -1149,6 +1149,68 @@ static class Reference {
 		return 0;
 	}
 
+	// ---- the walking body ----
+
+	// A floor at y = 0, a wall from x = 3, a low step from z = 3, a ramp of steps from x = -10, and water below y = 0 over
+	// a bed 6 m down where x < -20.
+	static bool walkSolid(DVec3 lo, DVec3 hi, ref double top) {
+		bool hit = false;
+		double t = -1e9;
+		void box(DVec3 a, DVec3 b) {
+			if (lo.x < b.x && a.x < hi.x && lo.y < b.y && a.y < hi.y && lo.z < b.z && a.z < hi.z) {
+				hit = true;
+				t = max(t, b.y);
+			}
+		}
+		box(new DVec3(-20, -1, -50), new DVec3(50, 0, 50));
+		box(new DVec3(-80, -7, -50), new DVec3(-20, -6, 50));
+		box(new DVec3(3, 0, -50), new DVec3(4, 5, 50));
+		box(new DVec3(-50, 0, 3), new DVec3(2, 0.32, 40));
+		for (int i = 0; i < 6; ++i) box(new DVec3(-10.0 - i, 0, -10), new DVec3(-9.0 - i, 0.3 * (i + 1), -4));
+		if (hit) top = t;
+		return hit;
+	}
+
+	static void printWalker(string what, int i, Walker w) {
+		printf("%s %d %llx %llx %llx | %llx %llx %llx | %d%d%d%d%d %x %x %x %x\n", what, i, dbits(w.pos.x), dbits(w.pos.y),
+		       dbits(w.pos.z), dbits(w.vel.x), dbits(w.vel.y), dbits(w.vel.z), w.grounded ? 1 : 0, w.swimming ? 1 : 0,
+		       w.sprinting ? 1 : 0, w.sneaking ? 1 : 0, w.flying ? 1 : 0, fbits(w.bob), fbits(w.crouch), fbits(w.yaw), fbits(w.pitch));
+	}
+
+	static int walkerMode() {
+		static bool water(DVec3 p) => p.y < 0 && p.x < -20;
+		for (int run = 0; run < 4; ++run) {
+			var w = new Walker();
+			w.pos = new DVec3(run * 1.5 - 4, 0.5 + run, -3.0 + run);
+			if (run == 3) w.pos = new DVec3(-30, -2, 0);
+			for (int i = 0; i < 900; ++i) {
+				var @in = new WalkInput();
+				int ph = (i / 60 + run) % 8;
+				@in.forward = ph == 0 || ph == 1 || ph == 4 ? 1 : ph == 5 ? -0.5 : 0;
+				@in.side = ph == 2 ? 1 : ph == 3 ? -1 : ph == 6 ? 0.3 : 0;
+				@in.jump = (i % 97) < 3 || ph == 7;
+				@in.sprint = ph == 1 || ph == 4;
+				@in.sneak = ph == 5 || (run == 3 && ph == 6);
+				if (i % 50 == 0) w.look((float)(i % 7) * 3 - 9, (float)(i % 5) * 2 - 4, 1.2f, run % 2 == 1);
+				if (run == 2 && i == 300) w.setFlying(true);
+				if (run == 2 && i == 600) w.setFlying(false);
+				if (run == 3) {
+					w.waterSurface = w.pos.x < -20 ? 0.2 * sin(i * 0.05) : double.NaN;
+					w.drift = new DVec3(0.3, 0, -0.2);
+				}
+				w.canSprint = i % 300 < 250;
+				w.speedScale = i % 400 < 200 ? 1.0 : 0.8;
+				bool jumped = w.step(@in, run == 1 ? 1 / 30.0f : 1 / 60.0f, walkSolid, water);
+				if (jumped) printf("jumped %d %d\n", run, i);
+				if (i % 10 == 9) printWalker("w", i, w);
+			}
+			DVec3 e = w.eye(), f = w.forward(), ff = w.flatForward(), e0 = w.eye(false);
+			printf("eye %llx %llx %llx %llx | %llx %llx %llx | %llx %llx\n", dbits(e.x), dbits(e.y), dbits(e.z), dbits(e0.y), dbits(f.x),
+			       dbits(f.y), dbits(f.z), dbits(ff.x), dbits(ff.z));
+		}
+		return 0;
+	}
+
 	public static int Run(string[] args) {
 		string errors = "";
 		g_lib = new PartLibrary();
@@ -1162,7 +1224,8 @@ static class Reference {
 		if (mode == "life") return lifeMode();
 		if (mode == "survival") return survivalMode();
 		if (mode == "vessel") return vesselMode();
-		Console.Error.WriteLine("usage: ref core|world|life|survival|vessel");
+		if (mode == "walker") return walkerMode();
+		Console.Error.WriteLine("usage: ref core|world|life|survival|vessel|walker");
 		return 2;
 	}
 }

@@ -228,7 +228,7 @@ public static partial class survival {
 			long x = 0, z = 0;
 			gen_.findSpawn(ref x, ref z);
 			long y = terrain_.surfaceY(x, z);
-			player_ = new Player();
+			player_.assign(new Player());
 			player_.inv.setRules(rules_);
 			player_.pos = new DVec3((x + 0.5) * SWL.kCellM, y * kPlateM, (z + 0.5) * SWL.kCellM);
 			player_.spawn = player_.pos;
