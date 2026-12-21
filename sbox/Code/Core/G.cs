@@ -130,6 +130,13 @@ public static partial class G {
 	public static T popBack<T>(List<T> l) { T v = l[l.Count - 1]; l.RemoveAt(l.Count - 1); return v; }
 	public static List<T> listOf<T>(int n, T v) { var l = new List<T>(n); for (int i = 0; i < n; i++) l.Add(v); return l; }   // std::vector<T>(n, v)
 	public static List<T> listOf<T>(int n, Func<T> make) { var l = new List<T>(n); for (int i = 0; i < n; i++) l.Add(make()); return l; }
+	// A copy of an array (s&box refuses Array.Clone()).
+	public static T[] copyArr<T>(T[] a) {
+		if (a == null) return null;
+		var r = new T[a.Length];
+		Array.Copy(a, r, a.Length);
+		return r;
+	}
 	public static T[] arrayOf<T>(int n, Func<T> make) { var a = new T[n]; for (int i = 0; i < n; i++) a[i] = make(); return a; }
 
 	// ---------------------------------------------------------------- strings

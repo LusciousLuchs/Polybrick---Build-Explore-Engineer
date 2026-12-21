@@ -53,7 +53,7 @@ public static partial class G {
 			rows.Add(new long[] { p.id, parts.add(lib.part(p.def).id), p.frame, p.pos.x, p.pos.y, p.pos.z, p.rot.index(),
 			                      colors.add(lib.color(p.color).id), materials.add(lib.material(p.material).id) });
 		foreach (MissingPart m in bp.missing) {
-			var r = (long[])m.row.Clone();
+			var r = copyArr(m.row);
 			r[1] = parts.add(m.partId);
 			r[7] = colors.add(m.colorId);
 			r[8] = materials.add(m.materialId);

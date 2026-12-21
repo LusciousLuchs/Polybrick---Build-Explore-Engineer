@@ -7,6 +7,7 @@ static partial class Checks {
 		suites.Add(("command", CommandTests.Run));
 		suites.Add(("world", WorldTests.Run));
 		suites.Add(("life", LifeTests.Run));
+		suites.Add(("vessel", VesselTests.Run));
 	}
 	static partial void RefImpl(string[] args, ref int rc) {
 		rc = Reference.Run(args);

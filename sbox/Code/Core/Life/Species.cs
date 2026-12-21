@@ -207,14 +207,14 @@ public static partial class life {
 		// A copy (C++ copies a SpeciesDef by value).
 		SpeciesDef ICloneable<SpeciesDef>.Clone() {
 			var d = this with { };
-			d.density = (float[])density.Clone();
+			d.density = copyArr(density);
 			d.preyIds = new List<string>(preyIds);
 			d.fearsIds = new List<string>(fearsIds);
 			d.prey = new List<ushort>(prey);
 			d.fears = new List<ushort>(fears);
 			d.drops = new List<SpeciesDrop>(drops);
-			d.blood = (byte[])blood.Clone();
-			d.color = (byte[])color.Clone();
+			d.blood = copyArr(blood);
+			d.color = copyArr(color);
 			d.tameFoods = new List<string>(tameFoods);
 			return d;
 		}

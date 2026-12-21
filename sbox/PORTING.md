@@ -100,6 +100,7 @@ checked against the C++ (the same worlds, the same animals, the same saves).
   work with '/'.
 - No threads, locks, `unsafe`, pointers, reflection or `MemberwiseClone` in `Code/Core` (s&box's rules). Work the C++ did
   on a thread runs in line here; the s&box side may move it off the main thread.
+- Copy an array with `copyArr(a)`, never `a.Clone()`: s&box refuses `Array.Clone`.
 - Exceptions: `try { } catch (...) { }` -> `catch (Exception)`.
 
 ## Checking

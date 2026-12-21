@@ -177,7 +177,7 @@ public static partial class world {
 			}
 		double ox = (double)(cx * kChunkCells), oz = (double)(cz * kChunkCells);
 		foreach (var (key, mask) in tops) {
-			ulong[] bits = (ulong[])mask.Clone();
+			ulong[] bits = copyArr(mask);
 			MeshArrays m = @out.mesh;
 			Mat mat = (Mat)key.Item2;
 			for (int bz = 0; bz < N; ++bz)
