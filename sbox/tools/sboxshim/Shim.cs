@@ -46,6 +46,7 @@ public struct Rotation {
 	public static Rotation From(float pitch, float yaw, float roll) => default;
 	public static Rotation LookAt(Vector3 forward, Vector3 up) => default;
 	public static Rotation LookAt(Vector3 forward) => default;
+	public static Rotation FromYaw(float yaw) => default;
 	public readonly Rotation Inverse => default;
 	public readonly Vector3 Forward => default;
 	public readonly Vector3 Left => default;

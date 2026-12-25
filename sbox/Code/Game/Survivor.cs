@@ -1,6 +1,7 @@
 // Survival on s&box: the one component the scene needs. It loads the game's data, opens (or makes) the world, and runs
 // the survival client (Code/Core/Game/SurvivalClient, the C++ SurvivalGame's logic) every frame; then it shows the world
-// through s&box: the camera at the player's eye, the sun and the sky's light, the ground (TerrainView) and the HUD.
+// through s&box: the camera at the player's eye, the sun and the sky's light, the ground (TerrainView), the trees,
+// rocks, plants and workstations (NatureView) and the HUD.
 //
 // Worlds are folders under worlds/ in the game's data folder, saved as the C++ game saves them (the same files open in
 // either game).
@@ -23,7 +24,8 @@ public sealed class Survivor : Component {
 	SboxControls controls_;
 	SboxHost host_;
 	TerrainView terrain_;
-	GameObject camObj_, sunObj_, terrainRoot_;
+	NatureView nature_;
+	GameObject camObj_, sunObj_, terrainRoot_, natureRoot_;
 	CameraComponent cam_;
 	DirectionalLight sun_;
 	AmbientLight ambient_;
@@ -32,6 +34,8 @@ public sealed class Survivor : Component {
 
 	public int TerrainChunks => terrain_?.Count ?? 0;
 	public int TerrainTriangles => terrain_?.Triangles ?? 0;
+	public int NatureChunks => nature_?.Count ?? 0;
+	public int NatureTriangles => nature_?.Triangles ?? 0;
 
 	public static string WorldDir(string name) => "worlds/" + name;
 
@@ -74,6 +78,9 @@ public sealed class Survivor : Component {
 				host_ = new SboxHost(terrain_);
 				controls_ = new SboxControls(settings);
 				client = new SurvivalClient(rules_, features_, settings, controls_, host_, WorldDir(WorldName), w);
+				natureRoot_ = new GameObject(GameObject, true, "nature");
+				nature_ = new NatureView(features_, rules_, natureRoot_);
+				if (nature_.errors.Length != 0) Log.Warning($"Some models couldn't be read:\n{nature_.errors}");
 			}
 		}
 		hud_ = new Hud(this);
@@ -113,6 +120,7 @@ public sealed class Survivor : Component {
 		}
 		Space.Follow(client.eye());   // (the update may have moved the player across a step)
 		showView();
+		showNature();
 	}
 
 	void showView() {
@@ -129,9 +137,21 @@ public sealed class Survivor : Component {
 		cam_.BackgroundColor = L.sky;
 	}
 
+	// Trees and the rest: studded up close, merged per chunk further off (SurvivalGame::draw's ranges).
+	void showNature() {
+		var rg = new NatureView.Ranges();
+		rg.near = Math.Max(8f, settings.detailDistance);
+		rg.middle = Math.Max(rg.near + 10, 64f);
+		rg.far = client.natureDistance();
+		nature_.update(client.featureCache_, client.eye(), rg, client.loading_ ? 40.0 : 4.0);
+		SurvivalClient.Target t = client.target_;
+		nature_.updateStations(client.world_, t.kind == SurvivalClient.TargetKind.Station ? t.station : 0);
+	}
+
 	protected override void OnDestroy() {
 		client?.shutdown();
 		terrain_?.clear();
+		nature_?.clear();
 		Mouse.Visibility = MouseVisibility.Auto;
 	}
 }

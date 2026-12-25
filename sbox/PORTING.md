@@ -115,7 +115,8 @@ translated file must build with no errors. `dotnet run -c Release [suite]` runs 
 `dotnet run -c Release ref <mode>` prints what `tools/pbref <mode>` (the same script in C++, `tools/pbref.cpp`, linked
 against the native build's libraries) prints: `core` is random edit runs with their state hashes and blueprints, and
 every part in every orientation checked against a brick; later modes add worlds (heights, biomes, rivers, features at
-sample points for several seeds), wildlife runs, survival play-throughs and vessel runs. `tools/build_pbref.sh` builds
+sample points for several seeds), wildlife runs, survival play-throughs, vessel runs, the walking body, and the nature
+models (every model file's arrays, each feature's looks through the year, merged chunks). `tools/build_pbref.sh` builds
 pbref and writes its output to `Tests/ref/<mode>.txt`; `tools/compare_ref.sh` runs the C# modes and diffs them with
 those files: they must match byte for byte. CI does both on every push, from the C++ of that same commit.
 
@@ -154,6 +155,11 @@ with a scripted keyboard and host.
   far worlds stay precise in floats; whatever was placed is placed again when it moves (`Space.Moved`).
 - `TerrainView.cs`: the ground, chunk by chunk (TerrainRenderer's plan: missing, edited, the day's snow, then detail;
   three levels of detail by distance), meshed by the core's `world.meshChunk` within a few milliseconds a frame.
+- `NatureView.cs`: trees, bushes, rocks, ores and workstations (NatureRenderer's plan). In chunks near the camera each
+  feature is its own object with studs; further off a chunk's features are one merged model, stud-less in the middle
+  distance and as blocks far off. The models and the merging are the core's: `Code/Core/Game/NatureMesh.cs`, a port of
+  `src/render/NatureMesh.cpp` (the nature renderer's GPU-free part), checked byte for byte by the `nature` reference
+  mode. A chunk is rebuilt only when its features, their looks today or its detail change.
 - `Meshes.cs`: core mesh arrays as s&box models; colour in the vertices (`Assets/shaders/polybrick_vertex.shader`, the
   engine's vertex_color.shader with a roughness of its own).
 - `SboxControls.cs` / `ProjectSettings/Input.config`: the actions on s&box's input actions (which players can rebind
@@ -163,14 +169,16 @@ with a scripted keyboard and host.
   death, help and loading screens on s&box panels. `GameFiles.cs`: `IFiles` (data/ and art/ from the project's mounted
   Assets; everything written goes to the game's data folder).
 
-`Assets/data` is a copy of `data/`: `tools/sync_assets.sh` makes it, `--check` (CI) says whether it differs. Git keeps
-the two copies as one.
+`Assets/data` is a copy of `data/`, and `Assets/art/nature/models*` of the nature models: `tools/sync_assets.sh` makes
+them, `--check` (CI) says whether one differs. Git keeps the two copies as one. s&box publishes these loose files only
+because the project's `Resources` setting lists `data/*` and `art/*`; it also never publishes a loose file whose path
+contains `/obj/`, so the brick models (`art/bricks/export/obj`) will need another folder name in the copy.
 
 s&box itself doesn't run here, so `tools/sboxshim/Shim.cs` stands in for the parts of its interface Code/Game uses,
 each member copied from the engine source (names, namespaces, parameters, defaults). Add a member only after finding
 it there. `dotnet build tools/sboxshim/GameCheck.csproj` type-checks Code/Core and Code/Game together against it, and
 `tools/sboxcheck` checks the result against the code rules; CI does both.
 
-Not on the s&box side yet (the core has all of it): trees, rocks and plants (the nature models), the sea's surface,
-animals, parts and workstations, vessels, held items, the inventory and workstation windows, building, and the
-settings. They come next, a piece at a time.
+Not on the s&box side yet (the core has all of it): the sea's surface, animals, parts, vessels (and the workstations
+aboard them), held items, placement ghosts, the inventory and workstation windows, building, and the settings. They
+come next, a piece at a time.

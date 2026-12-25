@@ -241,7 +241,8 @@ Hud { position: absolute; left: 0; top: 0; width: 100%; height: 100%; pointer-ev
 
 		stats_.SetClass("hidden", !c.showStats_);
 		if (c.showStats_)
-			statsText_.Text = sprintf("%.0f fps\nterrain: %d chunks, %d triangles", 1.0 / Math.Max(1e-4, Time.Delta), s_.TerrainChunks, s_.TerrainTriangles);
+			statsText_.Text = sprintf("%.0f fps\nterrain: %d chunks, %d triangles\nnature: %d chunks, %d triangles", 1.0 / Math.Max(1e-4, Time.Delta),
+			                         s_.TerrainChunks, s_.TerrainTriangles, s_.NatureChunks, s_.NatureTriangles);
 	}
 
 	void hideGame() {
