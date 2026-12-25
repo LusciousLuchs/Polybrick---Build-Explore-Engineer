@@ -67,6 +67,7 @@ if(WIN32 AND TARGET foundry_imgui)
     src/render/TerrainRenderer.cpp
     src/render/WaterRenderer.cpp
     src/render/NatureRenderer.cpp
+    src/render/NatureMesh.cpp
     src/render/CreatureRenderer.cpp
     src/render/HeldRenderer.cpp
     src/render/SkyRenderer.cpp

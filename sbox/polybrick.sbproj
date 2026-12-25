@@ -7,7 +7,7 @@
   "Schema": 1,
   "HasAssets": true,
   "AssetsPath": "",
-  "Resources": null,
+  "Resources": "data/*\nart/*",
   "PublishUsedAssetsOnly": false,
   "MenuResources": "*",
   "HasCode": true,

@@ -1211,6 +1211,83 @@ static class Reference {
 		return 0;
 	}
 
+	// ---- trees, rocks and plants (Core/Game/NatureMesh: the models the nature view loads and merges per chunk) ----
+
+	static int natureMode() {
+		if (!loadSurvival()) return 1;
+		// Every model file at each level of detail.
+		var lib = new nature.Library();
+		string errors = "";
+		lib.init(g_features, g_rules, ref errors);
+		for (int id = 0; id < lib.meshes.Count; ++id)
+			for (int k = 0; k < 3; ++k) {
+				nature.Arrays a = lib.meshes[id].cpu[k];
+				var h = new Fnv();
+				foreach (float v in a.pos) h.addf(v);
+				foreach (float v in a.nrm) h.addf(v);
+				foreach (byte v in a.shade) h.add(v, 1);
+				printf("obj %d %s %d %d %zu %zu %016llx\n", id, lib.paths[id], k, lib.meshes[id].has[k] ? 1 : 0, a.pos.Count / 3,
+				       a.shade.Count, h.h);
+			}
+
+		// How each feature's models look at every leaf stage, in every season, on a few trees.
+		for (int d = 0; d < lib.features.Count; ++d) {
+			var h = new Fnv();
+			foreach (nature.Model m in lib.features[d])
+				for (int stage = 0; stage < 5; ++stage)
+					for (int s = 0; s < 4; ++s)
+						foreach (ulong id in new[] { 1ul, 77ul, 123456789ul, 0xfedcba9876543210ul }) {
+							var f = new world.Feature();
+							f.id = id;
+							f.leaves = (world.LeafStage)stage;
+							f.inSeason = (byte)(1 << s);
+							bool there = nature.look(g_features.def((ushort)d), m, f, out compat.Color c);
+							h.add(there ? 1ul : 0ul, 1);
+							h.add(c.r, 1);
+							h.add(c.g, 1);
+							h.add(c.b, 1);
+							h.add(c.a, 1);
+						}
+			printf("look %s %zu %016llx\n", g_features.def((ushort)d).id, lib.features[d].Count, h.h);
+		}
+
+		// The chunks about two worlds' spawns merged at the middle and far distances, with the features' looks spread
+		// over the year.
+		double chunkM = world.kChunkCells * world.kCellM;
+		foreach (ulong seed in new[] { 12345ul, 98765ul }) {
+			var ws = new world.WorldSettings();
+			ws.seed = seed;
+			var g = new world.WorldGen(ws, g_features);
+			long sx = 0, sz = 0;
+			g.findSpawn(ref sx, ref sz);
+			long ccx = floorDiv(sx, world.kChunkCells), ccz = floorDiv(sz, world.kChunkCells);
+			for (long j = -2; j <= 2; ++j)
+				for (long i = -2; i <= 2; ++i) {
+					var fs = new List<world.Feature>();
+					g.features(ccx + i, ccz + j, fs);
+					for (int n = 0; n < fs.Count; ++n) {
+						world.Feature f = fs[n];
+						f.leaves = (world.LeafStage)((f.id >> 3) % 5);
+						f.inSeason = (byte)(1 << (int)((f.id >> 7) % 4));
+						fs[n] = f;
+					}
+					var corner = new DVec3((double)(ccx + i) * chunkM, 0, (double)(ccz + j) * chunkM);
+					for (int lod = 1; lod <= 2; ++lod) {
+						world.MeshArrays m = lib.merge(fs, corner, lod, lod == 2);
+						var h = new Fnv();
+						foreach (float v in m.pos) h.addf(v);
+						foreach (float v in m.nrm) h.addf(v);
+						foreach (byte v in m.col) h.add(v, 1);
+						printf("merge %llu %lld %lld %d %zu %zu %016llx\n", seed, ccx + i, ccz + j, lod, fs.Count, m.pos.Count / 9, h.h);
+						if (m.pos.Count != 0)
+							printf("  first %x %x %x %x %x %x %u %u %u\n", fbits(m.pos[0]), fbits(m.pos[1]), fbits(m.pos[2]), fbits(m.nrm[0]),
+							       fbits(m.nrm[1]), fbits(m.nrm[2]), m.col[0], m.col[1], m.col[2]);
+					}
+				}
+		}
+		return 0;
+	}
+
 	public static int Run(string[] args) {
 		string errors = "";
 		g_lib = new PartLibrary();
@@ -1225,7 +1302,8 @@ static class Reference {
 		if (mode == "survival") return survivalMode();
 		if (mode == "vessel") return vesselMode();
 		if (mode == "walker") return walkerMode();
-		Console.Error.WriteLine("usage: ref core|world|life|survival|vessel|walker");
+		if (mode == "nature") return natureMode();
+		Console.Error.WriteLine("usage: ref core|world|life|survival|vessel|walker|nature");
 		return 2;
 	}
 }

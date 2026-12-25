@@ -9,6 +9,7 @@
 //   ./pbref vessel          a boat built, launched, rowed, sailed and anchored in a survival world, saved and loaded
 //   ./pbref walker          the first-person body walking, sprinting, sneaking, climbing, jumping, flying and swimming
 #include <algorithm>
+#include <array>
 #include <cinttypes>
 #include <cmath>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include <limits>
 #include <random>
 #include <string>
+#include <unordered_map>
 #include <vector>
 
 #include "core/blueprint/Blueprint.hpp"
@@ -24,6 +26,7 @@
 #include "core/util/Json.hpp"
 #include "game/Walker.hpp"
 #include "life/Ecosystem.hpp"
+#include "render/NatureMesh.hpp"
 #include "survival/SurvivalWorld.hpp"
 #include "world/Climate.hpp"
 #include "world/Terrain.hpp"
@@ -1281,6 +1284,130 @@ static int walkerMode() {
   return 0;
 }
 
+// ---- trees, rocks and plants (render/NatureMesh: the models NatureRenderer loads and merges per chunk) ----
+
+static int natureMode() {
+  using namespace pb;
+  using foundry::compat::Color;
+  if (!loadSurvival()) return 1;
+  // Every model file at each level of detail, loaded as NatureRenderer::init loads them.
+  std::unordered_map<std::string, int> byPath;
+  std::vector<std::array<nature::Arrays, 3>> lods;
+  std::vector<std::array<bool, 3>> has;
+  auto meshFor = [&](const std::string& rel) -> int {
+    auto it = byPath.find(rel);
+    if (it != byPath.end()) return it->second;
+    std::array<nature::Arrays, 3> l;
+    std::array<bool, 3> hs{false, false, false};
+    const char* dirs[3] = {"/models/", "/models_far/", "/models_lod2/"};
+    for (int k = 0; k < 3; ++k) {
+      std::string p = rel;
+      if (k > 0) {
+        const auto at = p.find(dirs[0]);
+        if (at == std::string::npos) continue;
+        p.replace(at, std::strlen(dirs[0]), dirs[k]);
+      }
+      hs[std::size_t(k)] = nature::loadObjArrays(p, l[std::size_t(k)]);
+    }
+    const int id = int(lods.size());
+    for (int k = 0; k < 3; ++k) {
+      const nature::Arrays& a = l[std::size_t(k)];
+      Fnv h;
+      for (float v : a.pos) h.addf(v);
+      for (float v : a.nrm) h.addf(v);
+      for (std::uint8_t v : a.shade) h.add(v, 1);
+      std::printf("obj %d %s %d %d %zu %zu %016" PRIx64 "\n", id, rel.c_str(), k, int(hs[std::size_t(k)]), a.pos.size() / 3,
+                  a.shade.size(), h.h);
+    }
+    lods.push_back(std::move(l));
+    has.push_back(hs);
+    byPath[rel] = id;
+    return id;
+  };
+  std::vector<std::vector<nature::Model>> models;
+  for (const world::FeatureDef& d : g_features.defs()) {
+    std::vector<nature::Model> ms;
+    for (const world::FeatureModel& fm : d.models) ms.push_back({meshFor(fm.mesh), Color{fm.r, fm.g, fm.b, 255}, fm.leaves, fm.seasons});
+    models.push_back(std::move(ms));
+  }
+  for (const survival::StationDef& d : g_rules.stations()) {
+    for (const survival::StationModel& sm : d.models) meshFor(sm.mesh);
+    for (const survival::StationModel& sm : d.modelsLit) meshFor(sm.mesh);
+  }
+
+  // How each feature's models look at every leaf stage, in every season, on a few trees.
+  for (std::size_t d = 0; d < models.size(); ++d) {
+    Fnv h;
+    for (const nature::Model& m : models[d])
+      for (int stage = 0; stage < 5; ++stage)
+        for (int s = 0; s < 4; ++s)
+          for (std::uint64_t id : {1ull, 77ull, 123456789ull, 0xfedcba9876543210ull}) {
+            world::Feature f;
+            f.id = id;
+            f.leaves = world::LeafStage(stage);
+            f.inSeason = std::uint8_t(1 << s);
+            Color c;
+            const bool there = nature::look(g_features.def(std::uint16_t(d)), m, f, c);
+            h.add(there, 1);
+            h.add(c.r, 1);
+            h.add(c.g, 1);
+            h.add(c.b, 1);
+            h.add(c.a, 1);
+          }
+    std::printf("look %s %zu %016" PRIx64 "\n", g_features.def(std::uint16_t(d)).id.c_str(), models[d].size(), h.h);
+  }
+
+  // The chunks about two worlds' spawns merged at the middle and far distances (NatureRenderer::build), with the
+  // features' looks spread over the year.
+  const double chunkM = world::kChunkCells * world::kCellM;
+  for (std::uint64_t seed : {12345ull, 98765ull}) {
+    world::WorldSettings ws;
+    ws.seed = seed;
+    world::WorldGen g(ws, &g_features);
+    std::int64_t sx = 0, sz = 0;
+    g.findSpawn(sx, sz);
+    const std::int64_t ccx = floorDiv(sx, world::kChunkCells), ccz = floorDiv(sz, world::kChunkCells);
+    for (std::int64_t j = -2; j <= 2; ++j)
+      for (std::int64_t i = -2; i <= 2; ++i) {
+        std::vector<world::Feature> fs;
+        g.features(ccx + i, ccz + j, fs);
+        for (world::Feature& f : fs) {
+          f.leaves = world::LeafStage((f.id >> 3) % 5);
+          f.inSeason = std::uint8_t(1 << ((f.id >> 7) % 4));
+        }
+        const DVec3 corner{double(ccx + i) * chunkM, 0, double(ccz + j) * chunkM};
+        for (int lod = 1; lod <= 2; ++lod) {
+          std::vector<float> pos, nrm;
+          std::vector<std::uint8_t> col;
+          for (const world::Feature& f : fs) {
+            if (f.def >= models.size()) continue;
+            const world::FeatureDef& def = g_features.def(f.def);
+            if (def.height * f.scale < 1.0f && lod == 2) continue;
+            for (const nature::Model& m : models[f.def]) {
+              if (m.mesh < 0) continue;
+              const auto& hs = has[std::size_t(m.mesh)];
+              const int k = hs[std::size_t(lod)] ? lod : lod == 1 && hs[2] ? 2 : -1;
+              if (k < 0) continue;
+              Color mc;
+              if (!nature::look(def, m, f, mc)) continue;
+              nature::append(lods[std::size_t(m.mesh)][std::size_t(k)], f, corner, mc, pos, nrm, col);
+            }
+          }
+          Fnv h;
+          for (float v : pos) h.addf(v);
+          for (float v : nrm) h.addf(v);
+          for (std::uint8_t v : col) h.add(v, 1);
+          std::printf("merge %llu %lld %lld %d %zu %zu %016" PRIx64 "\n", (unsigned long long)seed, (long long)(ccx + i),
+                      (long long)(ccz + j), lod, fs.size(), pos.size() / 9, h.h);
+          if (!pos.empty())
+            std::printf("  first %x %x %x %x %x %x %u %u %u\n", fbits(pos[0]), fbits(pos[1]), fbits(pos[2]), fbits(nrm[0]),
+                        fbits(nrm[1]), fbits(nrm[2]), col[0], col[1], col[2]);
+        }
+      }
+  }
+  return 0;
+}
+
 int main(int argc, char** argv) {
   std::string errors;
   if (!g_lib.loadPack("data", errors)) {
@@ -1294,6 +1421,7 @@ int main(int argc, char** argv) {
   if (mode == "survival") return survivalMode();
   if (mode == "vessel") return vesselMode();
   if (mode == "walker") return walkerMode();
-  std::fprintf(stderr, "usage: pbref core|world|life|survival|vessel|walker\n");
+  if (mode == "nature") return natureMode();
+  std::fprintf(stderr, "usage: pbref core|world|life|survival|vessel|walker|nature\n");
   return 2;
 }

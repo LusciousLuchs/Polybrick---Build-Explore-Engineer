@@ -23,25 +23,10 @@ double nowMs() {
   return std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now().time_since_epoch()).count();
 }
 
-// Positions, normals and, if the file has vertex colours, a shade per vertex (the colour's red, 0..255).
-bool loadObjArrays(const std::string& path, std::vector<float>& pos, std::vector<float>& nrm,
-                   std::vector<std::uint8_t>& shade) {
-  foundry::scene::ObjMesh obj;
-  std::string err;
-  if (!foundry::scene::loadObj(path, obj, err) || obj.positions.empty()) return false;
-  pos = std::move(obj.positions);
-  nrm = std::move(obj.normals);
-  if (nrm.size() != pos.size()) nrm.assign(pos.size(), 0.0f);
-  shade.clear();
-  if (obj.colors.size() == pos.size()) {
-    shade.reserve(pos.size() / 3);
-    for (std::size_t i = 0; i < obj.colors.size(); i += 3)
-      shade.push_back(std::uint8_t(std::lround(std::clamp(obj.colors[i], 0.0f, 1.0f) * 255.0f)));
-  }
-  return true;
-}
-
-Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm, const std::vector<std::uint8_t>& shade) {
+Mesh upload(const nature::Arrays& a) {
+  const std::vector<float>& pos = a.pos;
+  const std::vector<float>& nrm = a.nrm;
+  const std::vector<std::uint8_t>& shade = a.shade;
   Mesh m{};
   m.vertexCount = int(pos.size() / 3);
   m.triangleCount = m.vertexCount / 3;
@@ -63,17 +48,6 @@ Mesh upload(const std::vector<float>& pos, const std::vector<float>& nrm, const 
   return m;
 }
 
-Color mix(Color a, Color b, float t) {
-  auto l = [t](unsigned char x, unsigned char y) { return (unsigned char)std::lround(x + (y - x) * t); };
-  return {l(a.r, b.r), l(a.g, b.g), l(a.b, b.b), a.a};
-}
-
-// Where a feature stands, relative to `o` (the renderer's origin, or a chunk's corner for a merged mesh).
-Matrix featureMatrix(const world::Feature& f, DVec3 o) {
-  return MatrixMultiply(MatrixMultiply(MatrixScale(f.scale, f.scale, f.scale), MatrixRotateY(f.yaw)),
-                        MatrixTranslate(float(f.x - o.x), float(f.y - o.y), float(f.z - o.z)));
-}
-
 }  // namespace
 
 int NatureRenderer::meshFor(const std::string& rel, const std::string& root, std::string& errors) {
@@ -89,14 +63,10 @@ int NatureRenderer::meshFor(const std::string& rel, const std::string& root, std
       if (at == std::string::npos) continue;
       p.replace(at, std::strlen(dirs[0]), dirs[k]);
     }
-    if (!loadObjArrays(u8string(u8path(root) / u8path(p)), l.pos[k], l.nrm[k], l.shade[k])) continue;
-    l.gpu[k] = upload(l.pos[k], l.nrm[k], l.shade[k]);
+    if (!nature::loadObjArrays(u8string(u8path(root) / u8path(p)), l.cpu[k])) continue;
+    l.gpu[k] = upload(l.cpu[k]);
     l.has[k] = true;
-    if (k == 0) {  // only the middle and far versions are merged on the CPU
-      l.pos[0].clear();
-      l.nrm[0].clear();
-      l.shade[0].clear();
-    }
+    if (k == 0) l.cpu[0] = {};  // only the middle and far versions are merged on the CPU
   }
   if (!l.has[0] && !l.has[1]) errors += rel + ": can't load\n";
   const int id = int(meshes_.size());
@@ -148,25 +118,6 @@ void NatureRenderer::shutdown() {
   ready_ = false;
 }
 
-bool NatureRenderer::look(const world::FeatureDef& d, const Model& m, const world::Feature& f, Color& c) const {
-  c = m.color;
-  if (!(m.seasons & f.inSeason)) return false;
-  if (!m.leaves || f.leaves == world::LeafStage::Green) return true;
-  // Each tree its own autumn colour, from its id.
-  const std::uint64_t h = noise::mix64(f.id * 0x9e3779b97f4a7c15ull + 7);
-  static const Color kAutumn[4] = {{214, 168, 50, 255}, {210, 112, 38, 255}, {176, 54, 38, 255}, {168, 128, 62, 255}};
-  const Color fall = kAutumn[h % 4];
-  const Color straw{172, 150, 92, 255};
-  const bool withers = d.foliage == world::Foliage::Withers;
-  switch (f.leaves) {
-    case world::LeafStage::Budding: c = mix(m.color, Color{168, 204, 96, 255}, 0.55f); return true;
-    case world::LeafStage::Turning: c = withers ? mix(m.color, straw, 0.5f) : mix(m.color, fall, (h >> 8) % 3 == 0 ? 0.15f : 0.6f); return true;
-    case world::LeafStage::Autumn: c = withers ? mix(m.color, straw, 0.75f) : fall; return true;
-    case world::LeafStage::Bare: c = straw; return withers;  // deciduous leaves have fallen
-    default: return true;
-  }
-}
-
 void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, Matrix t, int lod, float alpha,
                                 float tint, Color tintColor, const world::Feature* f) {
   for (const Model& m : ms) {
@@ -175,8 +126,8 @@ void NatureRenderer::drawModels(BrickRenderer& r, const std::vector<Model>& ms, 
     const int k = l.has[lod] ? lod : l.has[0] ? 0 : l.has[1] ? 1 : -1;
     if (k < 0) continue;
     Color base = m.color;
-    if (f && !look(defs_->def(f->def), m, *f, base)) continue;
-    Color c = tint > 0 ? mix(base, tintColor, tint) : base;
+    if (f && !nature::look(defs_->def(f->def), m, *f, base)) continue;
+    Color c = tint > 0 ? nature::mix(base, tintColor, tint) : base;
     c.a = (unsigned char)std::lround(255 * std::clamp(alpha, 0.0f, 1.0f));
     r.drawMesh(l.gpu[k], t, c, 0.12f);
   }
@@ -190,7 +141,6 @@ void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, DV
     if (f.def >= features_.size()) continue;
     const world::FeatureDef& def = defs_->def(f.def);
     if (def.height * f.scale < 1.0f && chunkDistance > ranges.small) continue;
-    const Matrix t = featureMatrix(f, corner), rot = MatrixRotateY(f.yaw);
     for (const Model& m : features_[f.def]) {
       if (m.mesh < 0) continue;
       const Lods& l = meshes_[std::size_t(m.mesh)];
@@ -198,22 +148,8 @@ void NatureRenderer::build(Batch& b, const std::vector<world::Feature>& list, DV
       const int k = l.has[lod] ? lod : lod == 1 && l.has[2] ? 2 : -1;
       if (k < 0) continue;
       Color mc;
-      if (!look(def, m, f, mc)) continue;
-      const std::vector<float>& P = l.pos[k];
-      const std::vector<float>& N = l.nrm[k];
-      const std::vector<std::uint8_t>& S = l.shade[k];
-      for (std::size_t i = 0; i + 2 < P.size(); i += 3) {
-        const Vector3 p = Vector3Transform({P[i], P[i + 1], P[i + 2]}, t);
-        const Vector3 n = Vector3Transform({N[i], N[i + 1], N[i + 2]}, rot);
-        pos.insert(pos.end(), {p.x, p.y, p.z});
-        nrm.insert(nrm.end(), {n.x, n.y, n.z});
-        if (S.empty()) {
-          col.insert(col.end(), {mc.r, mc.g, mc.b, 255});
-        } else {
-          const unsigned g = S[i / 3];
-          col.insert(col.end(), {std::uint8_t(mc.r * g / 255), std::uint8_t(mc.g * g / 255), std::uint8_t(mc.b * g / 255), 255});
-        }
-      }
+      if (!nature::look(def, m, f, mc)) continue;
+      nature::append(l.cpu[k], f, corner, mc, pos, nrm, col);
     }
   }
   freeBatch(b);
@@ -267,7 +203,7 @@ void NatureRenderer::drawChunk(BrickRenderer& r, std::uint64_t key, const std::v
       const float h = def.height * f.scale, rad = std::max(def.radius * 3.0f, h * 0.6f) * f.scale + 0.5f;
       const BrickRenderer::Thing th(r, {p.x, p.y + h * 0.5f, p.z}, rad + h * 0.5f);
       if (!th) continue;
-      drawModels(r, features_[f.def], featureMatrix(f, o), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
+      drawModels(r, features_[f.def], nature::featureMatrix(f, o), fd < ranges.near ? 0 : 1, 1, 0, WHITE, &f);
     }
     return;
   }

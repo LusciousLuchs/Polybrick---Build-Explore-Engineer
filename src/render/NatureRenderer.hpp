@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "render/BrickRenderer.hpp"
+#include "render/NatureMesh.hpp"
 #include "survival/SurvivalWorld.hpp"
 #include "world/WorldGen.hpp"
 
@@ -49,22 +50,13 @@ class NatureRenderer {
   std::size_t batches() const { return batches_.size(); }
 
  private:
-  struct Model {
-    int mesh = -1;
-    foundry::compat::Color color{255, 255, 255, 255};
-    bool leaves = false;                       // changes colour (or falls) with the seasons
-    std::uint8_t seasons = world::kAllSeasons;  // only there in these (berries)
-  };
-  // A model's colour on a feature today; false if it isn't there (fallen leaves, berries out of season).
-  bool look(const world::FeatureDef& d, const Model& m, const world::Feature& f, foundry::compat::Color& c) const;
+  using Model = nature::Model;
   // One colour group's mesh at each level of detail (0 near, 1 middle, 2 far), on the GPU, and the middle and far
-  // versions also on the CPU, for merging. shade: a grey per vertex that multiplies the group's colour (foliage is
-  // dark inside and light at the tips); empty when the file has none.
+  // versions also on the CPU, for merging.
   struct Lods {
     foundry::compat::Mesh gpu[3]{};
     bool has[3] = {false, false, false};
-    std::vector<float> pos[3], nrm[3];
-    std::vector<std::uint8_t> shade[3];
+    nature::Arrays cpu[3];
   };
   struct Batch {
     int lod = -1;
